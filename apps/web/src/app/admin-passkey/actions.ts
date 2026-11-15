@@ -92,9 +92,10 @@ export async function passkeyRegisterOptions(code: string) {
     userName: `admin ${s.admin.ref.slice(0, 16)}`,
     attestationType: "none",
     excludeCredentials: existing.map((p) => ({ id: p.credentialId, transports: p.transports ?? undefined })) as never,
-    // A plain security key works: no need for it to store the credential or to have a PIN.
-    authenticatorSelection: { residentKey: "discouraged", userVerification: "preferred" },
-    preferredAuthenticatorType: "securityKey",
+    // A passkey, as GitHub and Google ask for one: the browser offers this device's own (Windows
+    // Hello, Touch ID), a phone or a password manager first, and a security key still works.
+    // Never steer it to a security key: that hides Windows Hello behind "insert your key".
+    authenticatorSelection: { residentKey: "preferred", userVerification: "preferred" },
   });
   await setChallenge(s.admin.ref, "register", options.challenge, s.key);
   return { options };
