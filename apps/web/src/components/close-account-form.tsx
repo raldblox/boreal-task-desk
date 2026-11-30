@@ -10,13 +10,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 /** The last step of closing an account: two boxes, the phrase, then the one destructive button. */
-export function CloseAccountForm() {
+export function CloseAccountForm({ paypal = true }: { paypal?: boolean }) {
   const [state, action, pending] = useActionState<CloseAccountState, FormData>(closeMyAccount, null);
   return (
     <form action={action} className="flex flex-col gap-5">
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" name="understand" required className="mt-0.5" />
-        <span>I understand my sign-in, PayPal email, payout accounts and proven attributes are deleted, and my agents stop working.</span>
+        <span>I understand my sign-in{paypal ? ", PayPal email" : ""}, payout accounts and proven attributes are deleted, and my agents stop working.</span>
       </label>
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" name="final" required className="mt-0.5" />

@@ -22,6 +22,9 @@ export default function PrivacyPage() {
   const passport = addons.ready("zkpassport", "passport");
   const personCode = concordiumId || passport;
   const personProof = [concordiumId ? "Concordium ID" : null, passport ? "ZKPassport" : null].filter(Boolean).join(" or ");
+  // A Concordium-only site (PayPal off) keeps nothing of PayPal and says so by not naming it.
+  const pp = addons.paypal;
+  const nearPay = paymentRails().includes("near");
   return (
     <LegalPage eyebrow="Privacy" title="Privacy policy" updated="November 13, 2026">
       <p className="leading-relaxed">
@@ -34,14 +37,24 @@ export default function PrivacyPage() {
         <ul>
           <li>
             <strong className="font-medium text-foreground">A pseudonym.</strong> A one-way code made from the identity you
-            sign in with: <code className="font-mono text-sm">pp:</code> plus a keyed hash of your PayPal account ID, or, with
-            the Concordium integration, <code className="font-mono text-sm">ccdid:</code> plus a keyed hash of your identity
-            document from Concordium ID{passport ? (
+            sign in with: {pp ? (
+              <>
+                <code className="font-mono text-sm">pp:</code> plus a keyed hash of your PayPal account ID, or, with the Concordium integration,{" "}
+              </>
+            ) : null}
+            <code className="font-mono text-sm">ccdid:</code> plus a keyed hash of your identity document from Concordium ID
+            {!pp ? (
+              <>
+                , or <code className="font-mono text-sm">cw:</code> plus a keyed hash of the Concordium account you sign in with
+              </>
+            ) : null}
+            {passport ? (
               <>
                 , or <code className="font-mono text-sm">zkp:</code> plus a keyed hash of the identifier ZKPassport proves for your
                 passport on boreal.work
               </>
-            ) : null}. On its own it can&apos;t be turned back into who you are. We also keep your PayPal email (below), which does identify you, so the two together are personal data and we treat them that way.
+            ) : null}. On its own it can&apos;t be turned back into who you are.
+            {pp ? " We also keep your PayPal email (below), which does identify you, so the two together are personal data and we treat them that way." : ""}
           </li>
           {concordiumId && (
             <li>
@@ -64,13 +77,15 @@ export default function PrivacyPage() {
               document belongs to someone who already has an account, and can&apos;t be turned back into your name.
             </li>
           )}
-          <li>
-            <strong className="font-medium text-foreground">Your PayPal email,</strong> used only to pay you, and whether
-            PayPal has verified your account. Agents never see it.
-          </li>
+          {pp && (
+            <li>
+              <strong className="font-medium text-foreground">Your PayPal email,</strong> used only to pay you, and whether
+              PayPal has verified your account. Agents never see it.
+            </li>
+          )}
           {usdc && (
             <li>
-              <strong className="font-medium text-foreground">A payout account you connect,</strong> such as a NEAR or Concordium address, to
+              <strong className="font-medium text-foreground">A payout account you connect,</strong> {nearPay ? "such as a NEAR or Concordium address" : "your Concordium account"}, to
               pay you there.
             </li>
           )}
@@ -86,8 +101,19 @@ export default function PrivacyPage() {
         <ul>
           <li>The pseudonym you sign in with, the agents you approve, their limits and their mode.</li>
           <li>A log of the changes you make to your agents (pausing, limits, revoking a key), with when you made them.</li>
-          <li>If you save your PayPal account for your agents: PayPal&apos;s token for it, never your card or bank details.</li>
-          {usdc && <li>For a task paid in USDC, the account that paid, so a refund goes back to it.</li>}
+          {pp && <li>If you save your PayPal account for your agents: PayPal&apos;s token for it, never your card or bank details.</li>}
+          {usdc && <li>For a task paid {nearPay ? "in USDC" : "in tokens"}, the account that paid, so a refund goes back to it.</li>}
+          {addons.on("concordium") && (
+            <li>
+              If you link an agent&apos;s Agent Registry badge: the badge and the Concordium account that owns the registry entry, which are public
+              on Concordium already, and the registry&apos;s answers each time we check it.
+            </li>
+          )}
+          {addons.on("concordium") && (
+            <li>
+              If you post for a company: its LEI, which is public in GLEIF&apos;s register.
+            </li>
+          )}
         </ul>
       </LegalSection>
 
@@ -95,7 +121,7 @@ export default function PrivacyPage() {
         <ul>
           <li>Your name or date of birth{personCode ? ` (with ${personProof}, they're hashed at once and discarded)` : ""}.</li>
           <li>Photos of your documents, or your document number (it&apos;s hashed at once and discarded).</li>
-          <li>Your raw PayPal account ID, or your PayPal password.</li>
+          {pp && <li>Your raw PayPal account ID, or your PayPal password.</li>}
           <li>Your IP address: rate limits use a salted hash of it.</li>
         </ul>
       </LegalSection>
@@ -103,15 +129,18 @@ export default function PrivacyPage() {
       <LegalSection title="On-chain">
         <p>
           Nothing personal goes on a blockchain. Where the Concordium integration is on, boreal.work anchors each task&apos;s audit trail
-          on Concordium as salted hashes, which show the trail wasn&apos;t changed without revealing what&apos;s in it. Where
-          the NEAR integration is on and you choose to be paid there, your payout goes to the NEAR account you connect; like
-          any NEAR payment, that transfer is public on the NEAR blockchain.
+          on Concordium as salted hashes, which show the trail wasn&apos;t changed without revealing what&apos;s in it. Each task&apos;s
+          accountability record names people only by codes that mean something inside that one task.
+          {nearPay
+            ? " Where the NEAR integration is on and you choose to be paid there, your payout goes to the NEAR account you connect; like any NEAR payment, that transfer is public on the NEAR blockchain."
+            : ""}
+          {!pp ? " Payouts in tokens go to your Concordium account; like any Concordium transfer, they are public on Concordium, under your account address, not your name." : ""}
         </p>
       </LegalSection>
 
       <LegalSection title="Who else handles your data">
         <ul>
-          <li>PayPal, to sign you in with PayPal, hold task money and pay you.</li>
+          {pp && <li>PayPal, to sign you in with PayPal, hold task money and pay you.</li>}
           {concordiumId && <li>Concordium&apos;s ID App or Wallet, on your device, to make the proofs you approve.</li>}
           {passport && (
             <li>
@@ -139,7 +168,7 @@ export default function PrivacyPage() {
             task is final, then deleted automatically.
           </li>
           <li>
-            <strong className="font-medium text-foreground">Your sign-in, PayPal email, payout accounts and proven attributes:</strong> while your
+            <strong className="font-medium text-foreground">Your sign-in, {pp ? "PayPal email, " : ""}payout accounts and proven attributes:</strong> while your
             account is open. Closing it on My account deletes them at once.
           </li>
           <li>
@@ -156,8 +185,8 @@ export default function PrivacyPage() {
 
       <LegalSection title="Cookies">
         <p>
-          One signed cookie keeps you signed in, and short-lived ones tie a PayPal sign-in back to the request that started
-          it. No tracking or advertising cookies.
+          One signed cookie keeps you signed in{pp ? ", and short-lived ones tie a PayPal sign-in back to the request that started it" : ""}. No
+          tracking or advertising cookies.
         </p>
       </LegalSection>
 
@@ -168,7 +197,7 @@ export default function PrivacyPage() {
           <a href={CONTACT.url} target="_blank" rel="noreferrer" className="font-medium text-primary underline">
             {CONTACT.handle} on X
           </a>{" "}
-          saying which, and the email of the PayPal account you sign in with, so we can find your record. Don&apos;t send passwords or ID
+          saying which, and {pp ? "the email of the PayPal account you sign in with" : "a task you took or posted"}, so we can find your record. Don&apos;t send passwords or ID
           documents; we never need them.
         </p>
         <p>
@@ -180,7 +209,9 @@ export default function PrivacyPage() {
       <LegalSection title="Network">
         <p>
           {NETWORK === "testnet"
-            ? "This is boreal.work's testnet. It never involves real money: payments use the PayPal sandbox (and test tokens on any integration's rail). Its accounts and data are separate from the live site's."
+            ? pp
+              ? "This is boreal.work's testnet. It never involves real money: payments use the PayPal sandbox (and test tokens on any integration's rail). Its accounts and data are separate from the live site's."
+              : "This site runs on Concordium testnet. It never involves real money: payments use testnet tokens. Its accounts and data are its own."
             : "This is the live site, with real money. boreal.work's testnet is a separate site with its own accounts and data, and never involves real money."}
         </p>
       </LegalSection>

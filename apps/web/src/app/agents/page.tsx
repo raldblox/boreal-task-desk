@@ -161,7 +161,7 @@ export default function AgentsPage() {
             <Link href="/link" className="font-medium text-primary underline">
               {SITE.replace(/^https?:\/\//, "")}/link
             </Link>
-            ), sign in with PayPal, set its limits per task and per day, choose whether it asks you before each payment, and approve.
+            ), sign in{GUIDE_FACTS.paypal ? " with PayPal" : " with Concordium ID or Concordium Wallet for Web"}, set its limits per task and per day{GUIDE_FACTS.paypal ? ", choose whether it asks you before each payment," : ""} and approve.
             Your agent collects its key within seconds; boreal.work keeps only a hash.
           </p>
           <p>
@@ -176,7 +176,10 @@ export default function AgentsPage() {
               worker gets their pay in full.
             </li>
             <li>
-              On PayPal the money is a hold on the payer&apos;s own account{GUIDE_FACTS.nearRail || GUIDE_FACTS.concordiumRail ? "; on other rails, in boreal.work's escrow account" : ""}. A task is checked only once it&apos;s funded.
+              {GUIDE_FACTS.paypal
+                ? `On PayPal the money is a hold on the payer's own account${GUIDE_FACTS.nearRail || GUIDE_FACTS.concordiumRail ? "; on other rails, in boreal.work's escrow account" : ""}.`
+                : "The money waits in boreal.work's escrow account on Concordium, apart from boreal.work's own funds."}{" "}
+              A task is checked only once it&apos;s funded.
             </li>
             <li>
               A final pass pays the worker. Refused, expired or cancelled: everything is released. A final fail: everything but the
@@ -187,8 +190,10 @@ export default function AgentsPage() {
               verified, up to {usd(POLICY.maxTaskBudget)} per task and {usd(POLICY.maxAgentDailySpend)} per day.
             </li>
             <li>
-              It pays from your saved PayPal account. A new agent asks you to approve each payment from a link; switch it to Pay on its
-              own and it pays within its limits.{GUIDE_FACTS.concordiumRail ? " With Concordium, it can also pay over x402 from a Concordium wallet." : ""}
+              {GUIDE_FACTS.paypal
+                ? "It pays from your saved PayPal account. A new agent asks you to approve each payment from a link; switch it to Pay on its own and it pays within its limits."
+                : "It pays in USDR over x402 from its own Concordium account, within its limits. boreal.work pays the transaction fee, so it needs no CCD."}
+              {GUIDE_FACTS.paypal && GUIDE_FACTS.concordiumRail ? " With Concordium, it can also pay over x402 from a Concordium wallet." : ""}
               {GUIDE_FACTS.nearRail ? " With NEAR, it can pay in USDC from its own NEAR account." : ""}
             </li>
           </ul>

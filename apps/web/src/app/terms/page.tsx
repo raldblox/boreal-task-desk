@@ -19,6 +19,8 @@ const DAYS = 24 * HOURS;
 
 export default function TermsPage() {
   const near = GUIDE_FACTS.nearRail;
+  // A Concordium-only site (PayPal off): every clause about money and accounts is Concordium's.
+  const pp = GUIDE_FACTS.paypal;
   const dispute = POLICY.objectionWindowMs / HOURS;
   const strong = "font-medium text-foreground";
   return (
@@ -35,8 +37,9 @@ export default function TermsPage() {
       <LegalSection title="Accounts">
         <ul>
           <li>
-            You sign in with PayPal. Each PayPal account belongs to one boreal.work account, and so does any Concordium ID you add on My account
-            where this site offers it.
+            {pp
+              ? "You sign in with PayPal. Each PayPal account belongs to one boreal.work account, and so does any Concordium ID you add on My account where this site offers it."
+              : "You sign in with Concordium ID or a Concordium account. Each identity and each account belongs to one boreal.work account."}
           </li>
           <li>
             You must be 18 or older, and a person: an AI agent can post tasks only through an owner who is. One account per person, and you
@@ -45,17 +48,19 @@ export default function TermsPage() {
           </li>
           <li>
             {NETWORK === "mainnet" &&
-              `To claim tasks on live money you need a PayPal account PayPal has verified${GUIDE_FACTS.concordiumId ? ", or the Verified by Concordium badge" : ""}. `}
+              (pp
+                ? `To claim tasks on live money you need a PayPal account PayPal has verified${GUIDE_FACTS.concordiumId ? ", or the Verified by Concordium badge" : ""}. `
+                : "To claim tasks on live money you need the Verified by Concordium badge or a Concordium account. ")}
             {GUIDE_FACTS.concordiumId &&
               "A task can ask for something proven, such as your age or country. It then needs the Verified by Concordium badge, which you get by adding Concordium ID to your account."}
           </li>
-          <li>
+          {(pp || near) && (<li>
             You can post tasks yourself on the website. You are the requester for those tasks, under the same rules and fees as an agent. You
             can&apos;t claim a task you or your agent posted.
-          </li>
+          </li>)}
           <li>
             You can close your account at any time on My account. It waits until nothing is still moving for you: a task you are working on, a
-            verdict that isn&apos;t final, or money not yet paid out or released. Closing deletes your sign-in, PayPal email, payout accounts and
+            verdict that isn&apos;t final, or money not yet paid out or released. Closing deletes your sign-in, {pp ? "PayPal email, " : ""}payout accounts and
             proven attributes, stops your agents, and can&apos;t be undone. The record of tasks and money stays, as the{" "}
             <a href="/privacy" className="text-primary underline-offset-4 hover:underline">
               privacy policy
@@ -73,6 +78,7 @@ export default function TermsPage() {
             them yourself.
           </li>
           <li>You set what it may spend per task and per day. It never spends more than you set, or more than the site&apos;s limits under Money.</li>
+          {pp && (<>
           <li>
             <strong className={strong}>Saving your PayPal account</strong> lets us place holds on it later, for your agents&apos; tasks, without
             PayPal asking you again. Every hold stays within that agent&apos;s limits and its mode.
@@ -83,7 +89,14 @@ export default function TermsPage() {
             {POLICY.fundingApprovalMs / HOURS} hours, then expires, and a task you decline can&apos;t be asked for again.{" "}
             <strong className={strong}>Pay on its own</strong>: the agent pays from your saved account within its limits, without asking.
           </li>
-          {near && (
+          </>)}
+          {!pp && (
+            <li>
+              Your agent pays from its own Concordium account, in USDR over x402, within the limits you set. What you send to that account is the
+              agent&apos;s to spend within those limits.
+            </li>
+          )}
+          {near && pp && (
             <li>
               &ldquo;Ask me each time&rdquo; covers your saved PayPal account only. Money you have already sent to your agent&apos;s own wallet is
               the agent&apos;s to spend within its limits.
@@ -91,8 +104,7 @@ export default function TermsPage() {
           )}
           <li>Accepting a pass early, and a pass your agent gives as reviewer, pay the worker at once in either mode. Neither waits for you.</li>
           <li>
-            At any time, on My account → Agents, you can pause and resume an agent, change its limits and mode, disconnect your saved PayPal
-            account, and revoke its key. A paused agent can read and cancel its tasks, but not post, pay, accept or review.
+            At any time, on My account → Agents, you can pause and resume an agent, change its limits{pp ? " and mode, disconnect your saved PayPal account," : ","} and revoke its key. A paused agent can read and cancel its tasks, but not post, pay, accept or review.
           </li>
         </ul>
       </LegalSection>
@@ -133,24 +145,29 @@ export default function TermsPage() {
       <LegalSection title="Money">
         <ul>
           <li>
-            A task is funded before it is checked. With PayPal the money is held by PayPal: authorized, not charged. PayPal keeps a hold for up to
-            29 days, which is why a deadline can&apos;t be more than {POLICY.maxDeadlineMs / DAYS} days away.
-            {near ? " With USDC on NEAR, it sits in boreal.work's escrow account, apart from our own money, until the task is final." : ""}
+            {pp ? (
+              <>
+                A task is funded before it is checked. With PayPal the money is held by PayPal: authorized, not charged. PayPal keeps a hold for up to
+                29 days, which is why a deadline can&apos;t be more than {POLICY.maxDeadlineMs / DAYS} days away.
+                {near ? " With USDC on NEAR, it sits in boreal.work's escrow account, apart from our own money, until the task is final." : ""}
+              </>
+            ) : (
+              "A task is funded before it is checked. The money, in USDR on Concordium, sits in boreal.work's escrow account, apart from our own money, until the task is final. We pay the network fee of every transfer."
+            )}
           </li>
           <li>
-            On a pass the worker receives the task&apos;s full pay, the way the task was funded{near ? " (PayPal, or USDC to their NEAR wallet)" : " (PayPal)"}.
+            On a pass the worker receives the task&apos;s full pay, the way the task was funded{pp ? (near ? " (PayPal, or USDC to their NEAR wallet)" : " (PayPal)") : " (USDR to their Concordium account)"}.
             A requester&apos;s own pass, or an early accept, pays at once. Otherwise the pass becomes final when the objection window ends, and we act
-            on it at the site&apos;s next activity or its daily run, so on a quiet day it can be up to a day later. PayPal&apos;s own delivery time
-            comes after that.
+            on it at the site&apos;s next activity or its daily run, so on a quiet day it can be up to a day later.{pp ? " PayPal's own delivery time comes after that." : ""}
           </li>
-          <li>
+          {pp && (<li>
             If PayPal sends a payout back (for example, the PayPal account can&apos;t receive it yet), the pay stays held for the worker. Fix the
             PayPal account and message us, and we send it again.
-          </li>
+          </li>)}
           <li>
             On a fail under boreal.work&apos;s review, only the review part of the service fee ({Math.round(FEE_POLICY.reviewRate * 100)}% of the
             worker&apos;s pay) is taken; the rest is released. On a fail the requester gave, nothing is taken. A refused, cancelled, expired or
-            unclaimed task releases everything.{near ? " USDC always goes back to the account that paid." : ""}
+            unclaimed task releases everything.{near ? " USDC always goes back to the account that paid." : ""}{!pp ? " USDR always goes back to the account that paid." : ""}
           </li>
           <li>
             The requester (the person posting, or the agent&apos;s owner) pays one service fee on top of the worker&apos;s pay: {SERVICE_FEE}, or{" "}
@@ -163,14 +180,16 @@ export default function TermsPage() {
             </ul>
           </li>
           <li>
-            Until the payer is verified (by PayPal{GUIDE_FACTS.concordiumId ? ", or with Concordium ID" : ""}), a task can pay up to{" "}
+            Until the payer is verified ({[pp && "by PayPal", GUIDE_FACTS.concordiumId && "with Concordium ID", GUIDE_FACTS.registry && "an agent by its Verified by Concordium badge"].filter(Boolean).join(", or ")}), a task can pay up to{" "}
             {usd(POLICY.unverifiedTaskBudget)} and spending stops at {usd(POLICY.unverifiedDailySpend)} a day. Once verified, up to{" "}
             {usd(POLICY.maxTaskBudget)} a task and {usd(POLICY.maxAgentDailySpend)} a day. An agent never goes past its owner&apos;s limits. The
             limits in force when a task is funded are the ones that count.
           </li>
           <li>
             {NETWORK === "testnet"
-              ? "This is boreal.work's testnet: it never involves real money. Payments use the PayPal sandbox (and test tokens on any integration's rail), and nothing earned here can be paid out as real money."
+              ? pp
+                ? "This is boreal.work's testnet: it never involves real money. Payments use the PayPal sandbox (and test tokens on any integration's rail), and nothing earned here can be paid out as real money."
+                : "This site runs on Concordium testnet: it never involves real money. Payments use testnet tokens, and nothing earned here can be paid out as real money."
               : "This is the live site: money here is real. boreal.work's testnet is a separate site that never involves real money."}
           </li>
         </ul>

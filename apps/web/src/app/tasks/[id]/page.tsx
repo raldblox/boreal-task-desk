@@ -78,17 +78,20 @@ function NextStep({
           <div className="flex flex-col gap-3">
             <p className="text-sm font-medium">Only verified people work on boreal.work.</p>
             <p className="text-sm text-muted-foreground">
-              PayPal hasn&apos;t verified the account you logged in with. Verify it with PayPal (it&apos;s free), then log in with
-              PayPal again{concordium ? ", or add Concordium ID on My account instead: it's free, and proves you're a real person without sharing who you are" : ""}.
+              {getAddons().paypal
+                ? `PayPal hasn't verified the account you logged in with. Verify it with PayPal (it's free), then log in with PayPal again${concordium ? ", or add Concordium ID on My account instead: it's free, and proves you're a real person without sharing who you are" : ""}.`
+                : "Add Concordium ID on My account, or sign in with a Concordium account: it's free, and proves you're a real person without sharing who you are."}
             </p>
             {concordium && (
               <Link href="/me" className={buttonVariants({ className: "w-full" })}>
                 Add Concordium ID
               </Link>
             )}
-            <a href="https://www.paypal.com/myaccount/summary" target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", className: "w-full" })}>
-              Verify with PayPal
-            </a>
+            {getAddons().paypal && (
+              <a href="https://www.paypal.com/myaccount/summary" target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", className: "w-full" })}>
+                Verify with PayPal
+              </a>
+            )}
           </div>
         );
       }
@@ -185,7 +188,9 @@ function NextStep({
             Passed. Your {usd(task.budget)} is held for you. It is paid when the {POLICY.objectionWindowMs / 3_600_000} hours to dispute end
             {windowEnds ? `, on ${when(windowEnds)}` : ""}, or at once if the requester accepts it early.
           </p>
-          <p className="text-sm">Sometimes it takes up to a day more for boreal.work to send it, then PayPal&apos;s own delivery time.</p>
+          <p className="text-sm">
+            Sometimes it takes up to a day more for boreal.work to send it{task.paymentRail === "paypal" ? ", then PayPal's own delivery time" : ""}.
+          </p>
         </div>
       );
     case "failed":

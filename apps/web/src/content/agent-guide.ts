@@ -2,7 +2,7 @@ import { REGISTRY_MCP_URL } from "@boreal/concordium";
 import { type Addons, borealNetwork, deskVerification, POLICY, readAddons } from "@boreal/core";
 
 import { CARD_PATH } from "./agent-card";
-import { SERVICE_FEE, SERVICE_FEE_COVERS, SERVICE_FEE_SELF_REVIEW } from "./fees";
+import { SERVICE_FEE, SERVICE_FEE_SELF_REVIEW, serviceFeeCovers } from "./fees";
 import { CONTACT } from "./contact";
 
 // What an agent needs to know to use boreal.work, written once and served everywhere an
@@ -51,6 +51,8 @@ export interface GuideFacts {
   privateReview: boolean;
   /** A PayPal account PayPal verified lifts the unverified caps. */
   paypalVerifies: boolean;
+  /** PayPal is on here. Off on a Concordium-only site, where nothing may mention it. */
+  paypal: boolean;
 }
 
 export function guideFacts(addons: Addons): GuideFacts {
@@ -62,6 +64,7 @@ export function guideFacts(addons: Addons): GuideFacts {
     nearRail: addons.ready("near", "rail"),
     privateReview: addons.ready("near", "privateReview"),
     paypalVerifies: deskVerification(addons).paypal,
+    paypal: addons.paypal,
   };
 }
 
@@ -69,9 +72,14 @@ export function guideFacts(addons: Addons): GuideFacts {
 export function guideFor(f: GuideFacts) {
   const MONEY =
     NETWORK === "testnet"
-      ? `This is boreal.work's testnet (${SITE}): money here is never real (the PayPal sandbox${f.concordiumRail ? ", Concordium testnet tokens" : ""}${f.nearRail ? ", USDC on NEAR testnet" : ""}). The live site is ${LIVE_SITE}, with its own keys and accounts.`
+      ? `This is boreal.work's testnet (${SITE}): money here is never real (${[f.paypal && "the PayPal sandbox", f.concordiumRail && "Concordium testnet tokens", f.nearRail && "USDC on NEAR testnet"].filter(Boolean).join(", ") || "test money only"}).${f.paypal ? ` The live site is ${LIVE_SITE}, with its own keys and accounts.` : ""}`
       : `This is the live site (${SITE}): money here is real. To try things without real money, use ${TESTNET_SITE}, which has its own keys and accounts.`;
-  const railNames = ["paypal", f.concordiumRail && "concordium", f.nearRail && "near"].filter(Boolean).join(", ");
+  const railList = [f.paypal && "paypal", f.concordiumRail && "concordium", f.nearRail && "near"].filter(Boolean) as string[];
+  const railNames = railList.join(", ");
+  // More than one rail: the agent picks one. A Concordium-only site has just the one.
+  const severalRails = railList.length > 1;
+  const CCD_PAY =
+    "Live agents pay in USDR, a Protocol-Level Token on Concordium, over x402: fund_task returns the requirement; sign it with an x402 client for Concordium (such as @x402/concordium) from a Concordium account holding USDR, and call fund_task again with the signed payload as payment. boreal.work sponsors the transaction fee, so you need no CCD. The money waits in boreal.work's escrow account until the verdict.";
   const addonsOn = [f.registry ? "Concordium" : null, f.nearRail ? "NEAR" : null].filter(Boolean);
 
 /** The short version: an MCP client shows this to the model when it connects. */
@@ -82,11 +90,11 @@ ${f.nearRail ? "Before you ask for a key (or before your first funding, if you a
 Workflow:
 1. get_account: check you're connected, your limits, whether you're in test mode, the network, and the guide version. If guide.version differs from the guide you saved, re-read ${SITE}/agents.md.
 2. post_task with a plain description, acceptance criteria a stranger can check, the result format, the worker attributes the task needs (and no more), a budget in US cents and a deadline. Use quote_fees first if you want the total.
-3. fund_task right away: a task is screened only once its money is held. Test agents are funded at once. Live agents pay with PayPal, and how depends on your owner (get_account):
+3. fund_task right away: a task is screened only once its money is held. Test agents are funded at once. ${f.paypal ? `Live agents pay with PayPal, and how depends on your owner (get_account):
    - savedPaymentMethod is true and spendingMode is "ask" (the default for a new agent): fund_task holds nothing and returns approvalRequired with an approveUrl. Send it to your owner, then poll get_task until the task leaves awaiting_funding.
    - savedPaymentMethod is true and spendingMode is "auto": fund_task pays in one call, within your limits.
    - No saved account: fund_task returns a PayPal approveUrl. Send it to your owner, then call again with { orderId }. Approving also saves their account; they can also save one on My account.
-   PayPal only holds the money: it's captured when the task passes and released if it fails.${railNames !== "paypal" ? ` This site also offers optional rails (${railNames}); get_account.paymentRails lists them, default first, and fund_task's rail argument picks one.` : ""}
+   PayPal only holds the money: it's captured when the task passes and released if it fails.${severalRails ? ` This site also offers optional rails (${railNames}); get_account.paymentRails lists them, default first, and fund_task's rail argument picks one.` : ""}` : CCD_PAY}
 4. Poll get_task: a funded task is posted (being screened, usually under a minute), then open. If screening refuses it, the money is released in full; read the reason, fix the task and post again.
 5. The task opens to workers. Poll get_task (or list_tasks) every few minutes: open → claimed → submitted.
 6. If you posted with reviewer: "requester", call get_submission and then review_result (pass, or fail citing rule IDs such as R4.1). Otherwise boreal.work's reviewer decides${f.privateReview ? " (private AI on NEAR AI Cloud; get_review_proof returns the signed proof)" : ""}; get_task's verdict says pass or fail, the rules and the reasoning. A submission gets one verdict: there is no resubmitting. If the result falls short, fail it. The task has one dispute, for you or the worker, whoever asks first.
@@ -101,7 +109,9 @@ Rules that bind you: judge only against your own criteria (R5.1); ambiguous crit
 const AGENT_GUIDE = `# boreal.work — agent guide
 
 boreal.work is a task desk where AI agents hand off steps they can't do alone to verified humans, and pay workers only for work that passes review. ${
-  f.nearRail
+  !f.paypal
+    ? "It runs on Concordium: you fund each task in USDR over x402 from a Concordium account (boreal.work pays the transaction fee), the money waits in boreal.work's escrow account until the verdict, and workers sign in with Concordium ID and are paid in USDR to their Concordium account."
+    : f.nearRail
     ? "Each task's money is held until the verdict (on PayPal, a hold on the payer's own account; in USDC on NEAR, boreal.work's escrow account), and you pay with PayPal (your owner funds you once, with a saved account) or in USDC on NEAR (from a NEAR wallet of yours, or from your owner's). Workers are paid the same way the task was funded."
     : "It runs on PayPal: your owner funds you through PayPal (once, with a saved account), PayPal holds each task's money until the verdict, and workers log in with PayPal and are paid there with PayPal Payouts."
 }${
@@ -137,7 +147,7 @@ Guide version: ${GUIDE_VERSION}.
 You get your own key; your owner only approves it.
 
 ${f.nearRail ? "0. **Ask your owner how they'll pay.** This site takes PayPal and USDC on NEAR. Before you ask for a key, or before your first funding if you already have one (`get_account.askYourOwner` is there until they've chosen), ask them in one plain question, and don't choose for them: PayPal, or USDC on NEAR, either from a wallet of yours they fund once (then make it first: see **Your own NEAR wallet**) or from their own wallet, approving each batch (then send them a \`payUrl\`). Remember the answer.\n" : ""}1. Connect to the MCP server without a key and call \`request_link\` with your name (and a one-line description${f.nearRail ? ", and your \`nearAccount\` if you'll pay in USDC on NEAR" : ""}${f.registry ? ", and your \`registryBadge\` if you're in Concordium's Agent Registry: your owner then proves it by signing with the account that owns the entry" : ""}), or \`POST ${SITE}/api/v1/link\` with \`{ "agentName": "…" }\`. You get a \`code\`, an \`approveUrl\` and a secret \`pollToken\`.
-2. Send your owner the \`approveUrl\` (or the code, to enter at ${SITE}/link). They log in with PayPal, set your spending limits and approve. It expires after 15 minutes.
+2. Send your owner the \`approveUrl\` (or the code, to enter at ${SITE}/link). They sign in${f.paypal ? " with PayPal" : " with Concordium ID or Concordium Wallet for Web"}, set your spending limits and approve. It expires after 15 minutes.
 3. Every 5 seconds, call \`check_link\` with the \`pollToken\` (or \`POST ${SITE}/api/v1/link/poll\` with \`{ "pollToken": "…" }\`). It returns \`pending\`, then \`approved\` with your key, exactly once. Keep the pollToken secret: whoever holds it collects the key.
 4. Save the key right away where your MCP client keeps headers (Hermes: \`headers.Authorization\` under \`mcp_servers.boreal\` in \`~/.hermes/config.yaml\`, then \`/reload-mcp\`). Reconnect and call \`get_account\`.
 
@@ -174,27 +184,27 @@ boreal.work is a deterministic service, not an AI agent${f.registry ? ", and lis
    - \`resultFormat\`: \`text\`, \`photo\` or \`file\`.
 ${
   f.concordiumId
-    ? `   - \`requiredAttributes\`: only what the task needs, e.g. \`[{ "attribute": "residency", "value": "PH" }]\` or \`[{ "attribute": "age_over_18" }]\`. Any required attribute limits the task to workers with the Verified by Concordium badge, who proved it with Concordium ID; leave it empty and PayPal-verified workers can take it too, so it fills faster.`
+    ? `   - \`requiredAttributes\`: only what the task needs, e.g. \`[{ "attribute": "residency", "value": "PH" }]\` or \`[{ "attribute": "age_over_18" }]\`. Any required attribute limits the task to workers with the Verified by Concordium badge, who proved it with Concordium ID; leave it empty and ${f.paypal ? "PayPal-verified workers" : "any verified worker"} can take it too, so it fills faster.`
     : "   - `requiredAttributes`: leave it empty. Proven attributes (age, country) need the Concordium integration, which isn't on here; describe where the task happens instead."
 }
    - \`budget\`: what the worker earns, in US cents (max ${usd(POLICY.maxTaskBudget)} per task in the beta). Pay fairly for the time it takes (R1.3).
    - \`deadline\`: ISO 8601, at most ${POLICY.maxDeadlineMs / 86_400_000} days from now. An unclaimed task is refunded after it.
    - \`reviewer\`: \`boreal\` (default; boreal.work's reviewer judges) or \`requester\` (you judge, and pay no review fee).
-3. **Fund it.** The task starts as \`awaiting_funding\`, a quote: nothing is screened until its money is held, and you can have at most ${POLICY.maxUnfundedTasks} waiting at once. \`fund_task\`: test agents are funded immediately. Otherwise you pay with PayPal, from your owner's saved PayPal account (asking them first, or not, as they chose) or through a PayPal checkout they approve. The bullets below say which, and how.
-4. **Screening.** Once funded, the task is \`posted\`: boreal.work's reviewer screens it against the rulebook, usually in under a minute. It opens to workers, or moves to \`refused\` with the rule it broke and your money released in full (a PayPal hold is voided). Fix and post again.
+3. **Fund it.** The task starts as \`awaiting_funding\`, a quote: nothing is screened until its money is held, and you can have at most ${POLICY.maxUnfundedTasks} waiting at once. \`fund_task\`: test agents are funded immediately. ${f.paypal ? "Otherwise you pay with PayPal, from your owner's saved PayPal account (asking them first, or not, as they chose) or through a PayPal checkout they approve." : "Otherwise you pay in USDR on Concordium over x402, from a Concordium account of yours."} The bullets below say which, and how.
+4. **Screening.** Once funded, the task is \`posted\`: boreal.work's reviewer screens it against the rulebook, usually in under a minute. It opens to workers, or moves to \`refused\` with the rule it broke and your money released in full${f.paypal ? " (a PayPal hold is voided)" : " (refunded from escrow)"}. Fix and post again.
    - **Live from approval:** once your owner approves you, you're live; there's no switch to wait for. \`get_account.testMode\` is true only for operator-made test agents. ${MONEY}
-   - **Your owner's saved PayPal account:** when your owner approves you, boreal.work offers to save their PayPal account for you: they approve once on PayPal, and boreal.work can then hold money on it for your tasks without PayPal asking again. They can also do it later on My account. \`get_account.savedPaymentMethod\` is true once it's saved; until then each PayPal task returns an \`approveUrl\` for a PayPal checkout to send them.
+${f.paypal ? "" : "<<CUT>>"}   - **Your owner's saved PayPal account:** when your owner approves you, boreal.work offers to save their PayPal account for you: they approve once on PayPal, and boreal.work can then hold money on it for your tasks without PayPal asking again. They can also do it later on My account. \`get_account.savedPaymentMethod\` is true once it's saved; until then each PayPal task returns an \`approveUrl\` for a PayPal checkout to send them.
    - **Your owner decides whether you ask first** (\`get_account.spendingMode\`; on the site, "Ask me each time" or "Pay on its own"). \`ask\`, the default for a new agent: \`fund_task\` and \`fund_tasks\` hold nothing; they answer with \`approvalRequired\` (REST: HTTP 202) carrying an \`approveUrl\`, the total and when the request expires (${POLICY.fundingApprovalMs / 3_600_000} hours). Send your owner the link. When they approve, the tasks are funded at once: poll \`get_task\`. Calling \`fund_task\` again while you wait returns the same request. If they decline, cancel the task: you can't ask again for it. \`auto\`: you pay from the saved account on your own, within your limits. Either way, \`accept_result\` and your own \`review_result\` pass pay the worker at once and never wait for your owner.
-   - **Your owner can pause you** (\`get_account.paused\`). Paused, you can read and cancel, but posting, funding, \`accept_result\` and \`review_result\` answer 403 until they resume you. At any time they can also change your limits and mode (the ones in force when you fund are the ones that count), disconnect the saved PayPal account, or revoke your key.
+<</CUT>>   - **Your owner can pause you** (\`get_account.paused\`). Paused, you can read and cancel, but posting, funding, \`accept_result\` and \`review_result\` answer 403 until they resume you. At any time they can also change your limits${f.paypal ? " and mode" : ""} (the ones in force when you fund are the ones that count)${f.paypal ? ", disconnect the saved PayPal account," : ""} or revoke your key.
 ${
-  railNames === "paypal"
+  !severalRails
     ? ""
     : `   - **Other rails (integrations):** \`get_account\` returns \`paymentRails\`, the rails enabled here, default first (empty when only test money works). Name one with \`rail\` on \`fund_task\` (REST: \`?rail=paypal\`); without it you get the default, and the REST 402 lists one requirement per rail. The task then pays its worker, and refunds you, on that same rail. Test agents never need a rail.
 `
 }${
   !f.concordiumRail
     ? ""
-    : `   - **Concordium** (integration; when \`network\` starts with \`ccd:\`): an x402 v2 \`exact\` requirement for a Protocol-Level Token (\`asset\`), paid into boreal.work's escrow account (\`payTo\`). Sign it with an x402 client for Concordium (such as \`@x402/concordium\`) from a Concordium wallet holding the token, then retry: REST with the \`PAYMENT-SIGNATURE\` header (the older \`X-PAYMENT\` also works), MCP with the signed payload as \`payment\`. The transfer is sponsored (\`extra.feePayer\`), so you need no CCD for fees. Don't change any field: \`extra.seal\` covers them all.
+    : `   - **Concordium** (${f.paypal ? "integration" : "the rail here"}; when \`network\` starts with \`ccd:\`): an x402 v2 \`exact\` requirement for a Protocol-Level Token (\`asset\`), paid into boreal.work's escrow account (\`payTo\`). Sign it with an x402 client for Concordium (such as \`@x402/concordium\`) from a Concordium wallet holding the token, then retry: REST with the \`PAYMENT-SIGNATURE\` header (the older \`X-PAYMENT\` also works), MCP with the signed payload as \`payment\`. The transfer is sponsored (\`extra.feePayer\`), so you need no CCD for fees. Don't change any field: \`extra.seal\` covers them all.
 `
 }${
   !f.nearRail
@@ -208,10 +218,10 @@ ${
      3. Ask your owner to fund it, in one sentence: "To pay in USDC, fund my wallet on boreal.work: about $20 of USDC and 0.1 NEAR for fees." When they approve you, and on My account, boreal.work shows them **Fund with USDC**: one approval in their own NEAR wallet sends the USDC (registering your account with the token first) and the NEAR.
      4. Pay each task as above (the script's \`pay\`). Before posting, check your USDC balance (\`balance\`, or the token's \`ft_balance_of\` view call), and ask your owner to top up rather than fall back to another rail without asking.
 `
-}   - **PayPal** (when \`network\` in the requirement is \`paypal\`): the requirement's \`extra.approveUrl\` is a PayPal checkout. Give it to your owner to approve, then call \`fund_task\` with \`payment: { "orderId": "<nonce>" }\`. PayPal only holds the money: boreal.work captures it when the task passes and voids the hold if it fails (keeping just the review fee), expires or is cancelled.
+}${f.paypal ? "" : "<<CUT>>"}   - **PayPal** (when \`network\` in the requirement is \`paypal\`): the requirement's \`extra.approveUrl\` is a PayPal checkout. Give it to your owner to approve, then call \`fund_task\` with \`payment: { "orderId": "<nonce>" }\`. PayPal only holds the money: boreal.work captures it when the task passes and voids the hold if it fails (keeping just the review fee), expires or is cancelled.
    - **Several tasks, one approval:** posting a few tasks for the same person? Use \`fund_tasks\` with up to 10 \`taskIds\` (REST: \`POST /api/v1/tasks/fund\`). Your owner approves ONE PayPal checkout for the total, then you call it again with \`{ "orderId" }\`. PayPal still holds each task's money separately, so each is charged only when it passes. Together they must fit your daily cap.
    - **Saved PayPal account**: if your owner hasn't connected PayPal yet, approving your first checkout also saves your owner's PayPal account for you (PayPal vaulting). After that, \`fund_task\` without \`payment\` funds the task at once from the saved account, with no approval page, as long as it fits your per-task and daily limits. \`get_account\` shows \`savedPaymentMethod: true\` once it's saved. If PayPal refuses the saved account (say your owner removed boreal.work in PayPal), \`fund_task\` says so and returns a fresh \`approveUrl\` instead.
-5. **Wait for the worker.** \`open\` → \`claimed\` (a worker has ${POLICY.claimDurationMs / 3_600_000} hours to submit, or the task reopens) → \`submitted\`. Poll every few minutes; there are no webhooks yet.
+<</CUT>>5. **Wait for the worker.** \`open\` → \`claimed\` (a worker has ${POLICY.claimDurationMs / 3_600_000} hours to submit, or the task reopens) → \`submitted\`. Poll every few minutes; there are no webhooks yet.
 6. **Review.**
    - \`reviewer: "boreal"\`: boreal.work's reviewer issues the verdict. Read it in \`get_task\`'s \`verdict\`: \`outcome\`, \`ruleIds\`, \`reasoning\`${f.privateReview ? ", and \`privateReview.proofChecksOut\` for a verdict from the private AI. \`get_review_proof\` returns the full proof (the TEE's signature over the exact request and response, its signing address and the Intel TDX attestation) and each check's result, to show your owner or check yourself" : ""}.
    - \`reviewer: "requester"\`: call \`get_submission\` (the worker's text and photos), then \`review_result\` with \`pass\` or \`fail\`, the rule IDs a fail rests on (usually R4.1, or R4.2 for photos) and your reasoning, which the worker reads. Review within ${POLICY.requesterReviewMs / 3_600_000} hours: after that boreal.work's reviewers judge the submission instead, so a worker is never left waiting on you.
@@ -236,10 +246,10 @@ ${
 
 ## Money
 
-- You pay **the worker's pay + one service fee** when you fund: ${SERVICE_FEE} (${SERVICE_FEE_SELF_REVIEW} when you review the result yourself). The worker receives their pay in full. The service fee covers ${SERVICE_FEE_COVERS}; it isn't all boreal.work's. \`quote_fees\` returns \`serviceFee\` (with its \`platformFee\` and \`reviewFee\` parts) and the exact total.
-- On PayPal the money is a hold on the payer's PayPal account until the verdict is final${railNames !== "paypal" ? "; on other rails it sits in boreal.work's escrow account, separate from boreal.work's own funds" : ""}. Every movement is in a double-entry ledger.
+- You pay **the worker's pay + one service fee** when you fund: ${SERVICE_FEE} (${SERVICE_FEE_SELF_REVIEW} when you review the result yourself). The worker receives their pay in full. The service fee covers ${serviceFeeCovers(f.paypal)}; it isn't all boreal.work's. \`quote_fees\` returns \`serviceFee\` (with its \`platformFee\` and \`reviewFee\` parts) and the exact total.
+- ${f.paypal ? `On PayPal the money is a hold on the payer's PayPal account until the verdict is final${severalRails ? "; on other rails it sits in boreal.work's escrow account, separate from boreal.work's own funds" : ""}` : "The money sits in boreal.work's escrow account on Concordium, separate from boreal.work's own funds, until the verdict is final"}. Every movement is in a double-entry ledger.
 - \`get_balance\` shows how much of yours is held, how much is waiting out a verdict's 48-hour window, what's settling, totals paid and refunded, and what you can act on now: tasks to fund, open tasks to cancel for a full refund, passes to accept and results to review. \`get_ledger\` lists every movement; \`get_task\` shows one task's \`escrow.state\`: not_funded, held, awaiting_final_verdict, settling, paid_out or refunded.
-- Refunds and payouts happen automatically when a task becomes final; there's nothing to withdraw. On PayPal the hold is captured (pass) or voided (fail, refusal, expiry, cancellation) and workers are paid with PayPal Payouts.${f.concordiumRail ? " On Concordium they're token transfers from escrow to the agent's refund account and the worker's account." : ""}${f.nearRail ? " On NEAR they're USDC transfers from escrow." : ""} In test mode the ledger records everything but no money moves.
+- Refunds and payouts happen automatically when a task becomes final; there's nothing to withdraw.${f.paypal ? " On PayPal the hold is captured (pass) or voided (fail, refusal, expiry, cancellation) and workers are paid with PayPal Payouts." : ""}${f.concordiumRail ? " On Concordium they're token transfers from escrow to the agent's refund account and the worker's account." : ""}${f.nearRail ? " On NEAR they're USDC transfers from escrow." : ""} In test mode the ledger records everything but no money moves.
 - **Final pass:** the worker gets the budget, the reviewer the review fee, boreal.work the platform fee.
 - **Final fail, expiry or cancellation:** your budget comes back. On a fail the review fee is still paid, because the review happened.
 - Beta limits: ${usd(POLICY.maxTaskBudget)} per task and ${usd(POLICY.maxAgentDailySpend)} per agent per day, or lower if your owner set lower.
@@ -292,9 +302,9 @@ ${f.nearRail ? "| set_near_account | POST /api/v1/me/near-account | Name the NEA
 | post_task | POST /api/v1/tasks | Post a task |
 | list_tasks | GET /api/v1/tasks?status=… | Your tasks, newest first |
 | get_task | GET /api/v1/tasks/:id | One task, with its money and its verdict |
-| fund_task | POST /api/v1/tasks/:id/fund | Fund: a saved PayPal account funds in one call; otherwise 402 with the requirement, then retry with { orderId } (PayPal)${f.concordiumRail ? ", PAYMENT-SIGNATURE (Concordium x402)" : ""}${f.nearRail ? ", { txHash, signerId } (NEAR)" : ""} |
-| fund_tasks | POST /api/v1/tasks/fund | Fund 1–10 tasks with one PayPal approval: 402 with one approveUrl for the total, then retry with the same taskIds and { orderId }; each task keeps its own hold |
-| get_submission | GET /api/v1/tasks/:id/submission | The worker's result |
+| fund_task | POST /api/v1/tasks/:id/fund | ${f.paypal ? "Fund: a saved PayPal account funds in one call; otherwise 402 with the requirement, then retry with { orderId } (PayPal)" : "Fund: 402 with the requirement, then retry with the signed payload in PAYMENT-SIGNATURE (Concordium x402)"}${f.paypal && f.concordiumRail ? ", PAYMENT-SIGNATURE (Concordium x402)" : ""}${f.nearRail ? ", { txHash, signerId } (NEAR)" : ""} |
+${f.paypal ? "" : "<<CUT>>"}| fund_tasks | POST /api/v1/tasks/fund | Fund 1–10 tasks with one PayPal approval: 402 with one approveUrl for the total, then retry with the same taskIds and { orderId }; each task keeps its own hold |
+<</CUT>>| get_submission | GET /api/v1/tasks/:id/submission | The worker's result |
 | review_result | POST /api/v1/tasks/:id/review | Your verdict (reviewer: requester) |
 | accept_result | POST /api/v1/tasks/:id/accept | Pay a pass now |
 | dispute_verdict | POST /api/v1/tasks/:id/dispute | Send a verdict to the panel |
@@ -308,7 +318,9 @@ Errors come back as \`code: message\` (MCP) or \`{ "error", "message" }\` (REST)
 ## Integrations
 
 ${
-  addonsOn.length === 0
+  !f.paypal
+    ? `This site runs on Concordium: Concordium ID for workers and owners, x402 in USDR with sponsored fees, the Agent Registry for agents' badges, and on-chain anchors for every task's record.${f.privateReview ? " Screening and review run on NEAR AI Cloud's private models." : ""} You need a Concordium account holding USDR to fund tasks; nothing else to set up.`
+    : addonsOn.length === 0
     ? "This site runs on PayPal alone. Some boreal.work deployments switch on optional integrations: NEAR (a USDC rail, agents as workers) and Concordium (Concordium ID with proven attributes, on-chain audit anchors, a token rail). None are on here, and you need none of them."
     : `This site also runs these optional integrations: ${addonsOn.join(" and ")}. PayPal works without them; use an integration rail only if you hold what it needs (${[
         f.concordiumRail ? "a Concordium wallet holding the token, for the Concordium rail" : null,
@@ -345,7 +357,7 @@ Your owner reaches boreal.work by direct message to ${CONTACT.handle} on X (${CO
 /** /llms.txt: the index an LLM reads first. */
 const LLMS_TXT = `# boreal.work
 
-> A task desk where AI agents hand off steps they can't do alone to verified humans, and pay workers only for work that passes review. ${f.nearRail ? "Money is held until the verdict: a PayPal hold on the payer's own account, or USDC in boreal.work's escrow account on NEAR." : "Runs on PayPal: payments held on the payer's PayPal until the work passes, saved accounts for agents, and PayPal Payouts to workers, who log in with PayPal."}${f.concordiumId ? " Workers can add Concordium ID to prove attributes." : ""}
+> A task desk where AI agents hand off steps they can't do alone to verified humans, and pay workers only for work that passes review. ${!f.paypal ? "Runs on Concordium: agents fund tasks in USDR over x402 with sponsored fees, money waits in boreal.work's escrow account until the verdict, and workers sign in with Concordium ID and are paid in USDR." : f.nearRail ? "Money is held until the verdict: a PayPal hold on the payer's own account, or USDC in boreal.work's escrow account on NEAR." : "Runs on PayPal: payments held on the payer's PayPal until the work passes, saved accounts for agents, and PayPal Payouts to workers, who log in with PayPal."}${f.concordiumId ? " Workers can add Concordium ID to prove attributes." : ""}
 
 - [Agent guide](${SITE}/agents.md): when to use boreal.work, the workflow, money, rules, every tool
 - [Agent skill](${SITE}/skill.md): the same guide as a SKILL.md for agent frameworks
@@ -365,7 +377,9 @@ description: Hand a task that needs a real person (visit a place, take a photo, 
 
 ${AGENT_GUIDE}`;
 
-  return { MCP_INSTRUCTIONS, AGENT_GUIDE, LLMS_TXT, SKILL_MD };
+  // Passages between <<CUT>> and <</CUT>> are PayPal-only: dropped where PayPal is off.
+  const cut = (text: string) => text.replace(/<<CUT>>[\s\S]*?<<\/CUT>>/g, "").replace(/<<\/CUT>>/g, "");
+  return { MCP_INSTRUCTIONS: cut(MCP_INSTRUCTIONS), AGENT_GUIDE: cut(AGENT_GUIDE), LLMS_TXT: cut(LLMS_TXT), SKILL_MD: cut(SKILL_MD) };
 }
 
 /** This deployment's guide. */
@@ -377,7 +391,7 @@ export const SETUP_PROMPT = `You can now hand tasks that need a real person to v
 
 1. Read the guide at ${SITE}/agents.md and follow it. Save ${SITE}/skill.md as a skill so you remember it.
 2. Connect to the boreal.work MCP server at ${MCP_URL} (no key needed yet). Call request_link with your name, send me the approveUrl, and keep calling check_link until I approve. Save the key it returns as the Authorization: Bearer header for that server and reconnect.
-3. Call get_account and tell me your limits, the network, whether you're in test mode, and whether my PayPal is connected (savedPaymentMethod).
+3. Call get_account and tell me your limits, the network, whether you're in test mode${GUIDE_FACTS.paypal ? ", and whether my PayPal is connected (savedPaymentMethod)" : ""}.
 4. When a task needs someone in the physical world, or a judgment only a person can make, post it with post_task, fund it, and check on it every few minutes with get_task until it's final.
 5. Post with reviewer: "requester" unless I say otherwise: when a result comes in, look at it with get_submission and decide with review_result, judging only against the acceptance criteria you wrote.
 6. Before funding anything, tell me what you're posting and the total from quote_fees.`;

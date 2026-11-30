@@ -60,12 +60,13 @@ describe("add-ons", () => {
   });
 
   it("infers the add-ons from older settings until BOREAL_ADDONS is set", () => {
-    expect(enabledAddons({ CONCORDIUM_MODE: "testnet" })).toEqual({ source: "inferred", ids: new Set(["concordium"]) });
+    expect(enabledAddons({ CONCORDIUM_MODE: "testnet" })).toEqual({ source: "inferred", ids: new Set(["concordium"]), parts: {} });
     expect(enabledAddons({ CONCORDIUM_ANCHOR_ACCOUNT: ACCOUNT, PAYMENT_RAILS: "paypal,near" })).toEqual({
       source: "inferred",
       ids: new Set(["concordium", "near"]),
+      parts: {},
     });
-    expect(enabledAddons({ BOREAL_ADDONS: "near", CONCORDIUM_MODE: "testnet" })).toEqual({ source: "explicit", ids: new Set(["near"]) });
+    expect(enabledAddons({ BOREAL_ADDONS: "near", CONCORDIUM_MODE: "testnet" })).toEqual({ source: "explicit", ids: new Set(["near"]), parts: {} });
   });
 
   it("makes every Concordium part ready once its requirements are met", () => {
@@ -186,5 +187,56 @@ describe("the EVM add-on", () => {
     expect(noFee.evm.parts[0]).toMatchObject({ state: "blocked", reason: expect.stringContaining("platform fee") });
     expect(addonEnv({ ...ready, EVM_OPERATING_ADDRESS: undefined }).PAYMENT_RAILS).toBe("paypal");
     expect(readAddons({ ...ready, EVM_TOKEN_NAME: undefined }).ready("evm", "rail")).toBe(false);
+  });
+});
+
+describe("a Concordium-only site (concordium.boreal.work)", () => {
+  const PROFILE = {
+    BOREAL_NETWORK: "testnet",
+    BOREAL_ADDONS: "concordium,near:privateReview",
+    PAYMENT_RAILS: "concordium",
+    CONCORDIUM_MODE: "testnet",
+    CONCORDIUM_ANCHOR_ACCOUNT: ACCOUNT,
+    CONCORDIUM_ANCHOR_KEY: "k",
+    CONCORDIUM_ESCROW_ACCOUNT: "escrow",
+    CONCORDIUM_ESCROW_KEY: "k",
+    CONCORDIUM_PAYMENT_SECRET: "p",
+    BOREAL_PSEUDONYM_SECRET: "s".repeat(32),
+    NEXT_PUBLIC_REOWN_PROJECT_ID: "r",
+    NEAR_AI_API_KEY: "near-ai",
+    // Left over from a copied environment: must reach nothing.
+    PAYPAL_CLIENT_ID: "id",
+    PAYPAL_CLIENT_SECRET: "secret",
+    PAYPAL_LOGIN: "on",
+    NEAR_TOKEN_CONTRACT: "usdc.near",
+  };
+
+  it("runs Concordium as its only rail, with PayPal off and its settings stripped", () => {
+    const addons = readAddons(PROFILE);
+    expect(addons.paypal).toBe(false);
+    const env = addonEnv(PROFILE);
+    expect(env.PAYMENT_RAILS).toBe("concordium");
+    expect(Object.keys(env).filter((k) => k.startsWith("PAYPAL_"))).toEqual([]);
+    expect(deskVerification(addons)).toEqual({ concordiumId: true, paypal: false, zkPassport: false });
+  });
+
+  it("turns on NEAR for private review only: no rail, no agent workers, no market", () => {
+    const addons = readAddons(PROFILE);
+    expect(addons.near.parts.map((p) => [p.id, p.state])).toEqual([
+      ["rail", "off"],
+      ["agentWorkers", "off"],
+      ["market", "off"],
+      ["privateReview", "ready"],
+    ]);
+    const env = addonEnv(PROFILE);
+    expect(env.NEAR_AI_API_KEY).toBe("near-ai");
+    expect(env.NEAR_TOKEN_CONTRACT).toBeUndefined();
+  });
+
+  it("keeps PayPal on everywhere else, and refuses a part an add-on doesn't have", () => {
+    expect(readAddons({ PAYPAL_CLIENT_ID: "id" }).paypal).toBe(true);
+    expect(readAddons({}).paypal).toBe(true);
+    expect(readAddons({ PAYMENT_RAILS: "paypal,concordium", BOREAL_ADDONS: "concordium" }).paypal).toBe(true);
+    expect(() => readAddons({ BOREAL_ADDONS: "near:payouts" })).toThrow(/part near doesn't have/);
   });
 });

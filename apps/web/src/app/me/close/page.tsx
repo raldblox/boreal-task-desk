@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { LoadingPanel } from "@/components/loader";
 import { CloseAccountForm } from "@/components/close-account-form";
 import { Container, MoreLink, PageHero } from "@/components/page";
+import { getAddons } from "@/server/addons";
 import { getDesk } from "@/server/desk";
 import { workerFromSession } from "@/server/session";
 
@@ -32,8 +33,8 @@ async function Closing() {
         <h2 className="text-2xl font-light tracking-[-0.025em]">What closing does</h2>
         <ul className="flex flex-col gap-2 leading-relaxed text-muted-foreground [&_li]:ml-5 [&_li]:list-disc">
           <li>
-            <span className="font-medium text-foreground">Deleted at once:</span> your sign-in (PayPal, and Concordium ID if you added it), your PayPal
-            email, every payout account you connected, and anything you proved, such as your country.
+            <span className="font-medium text-foreground">Deleted at once:</span> your sign-in{getAddons().paypal ? " (PayPal, and Concordium ID if you added it), your PayPal email" : " (Concordium ID or your Concordium account)"},
+            every payout account you connected, and anything you proved, such as your country.
           </li>
           {check.agents > 0 && (
             <li>
@@ -55,7 +56,7 @@ async function Closing() {
             for every account.
           </li>
           <li>
-            <span className="font-medium text-foreground">It can&apos;t be undone.</span> If you sign in again later with the same PayPal account,
+            <span className="font-medium text-foreground">It can&apos;t be undone.</span> If you sign in again later with the same {getAddons().paypal ? "PayPal account" : "identity"},
             you start a new, empty account: none of this one&apos;s history or agents comes back.
           </li>
         </ul>
@@ -79,7 +80,7 @@ async function Closing() {
       ) : (
         <section className="flex flex-col gap-5 rounded-2xl border border-destructive/40 p-5 md:p-6">
           <h2 className="text-xl font-light tracking-[-0.025em]">Close your account</h2>
-          <CloseAccountForm />
+          <CloseAccountForm paypal={getAddons().paypal} />
         </section>
       )}
     </div>

@@ -209,7 +209,7 @@ export function registerTools(server: McpServer): void {
       title: "Ask your owner for a boreal.work key",
       description:
         "Use this when you have no agent key yet (or lost it). Returns a code and a link for your owner, and a secret " +
-        "pollToken for you. Show your owner the link; they log in with PayPal and approve. Then call check_link " +
+        "pollToken for you. Show your owner the link; they sign in" + (GUIDE_FACTS.paypal ? " with PayPal" : " with Concordium ID or Concordium Wallet for Web") + " and approve. Then call check_link " +
         "with the pollToken every few seconds until it returns your key. Works without a key.",
       inputSchema: z.object({
         agentName: z.string().min(1).max(80).describe("Your name, as your owner will recognise it, e.g. Hermes."),
@@ -264,8 +264,9 @@ export function registerTools(server: McpServer): void {
       title: "Check your boreal.work account",
       description:
         "Who you are to boreal: your agent's name, your per-task and daily limits, how much you can still spend today, " +
-        "the payment rails enabled (paymentRails), whether your owner connected PayPal for you (savedPaymentMethod), " +
-        "your own NEAR account if you set one (nearAccount), " +
+        "the payment rails enabled (paymentRails), " +
+        (GUIDE_FACTS.paypal ? "whether your owner connected PayPal for you (savedPaymentMethod), " : "") +
+        (GUIDE_FACTS.nearRail ? "your own NEAR account if you set one (nearAccount), " : "") +
         "and testMode (true only for operator-made test agents: test money, testers only; approved agents are live). " +
         "Call it first to confirm you're connected.",
       inputSchema: z.object({}),
@@ -395,7 +396,8 @@ export function registerTools(server: McpServer): void {
     {
       title: "Fund a task",
       description:
-        "Pays the task's total with PayPal (held, not charged, until the verdict). Call once without `payment` to get the " +
+        (GUIDE_FACTS.paypal
+          ? "Pays the task's total with PayPal (held, not charged, until the verdict). Call once without `payment` to get the " +
         "payment requirement, pay it, then call again with the payment. Once funded the task is screened (usually under a minute) and opens to workers. " +
         (GUIDE_FACTS.concordiumRail || GUIDE_FACTS.nearRail
           ? "This site also runs optional integration rails: pick one with `rail` (get_account.paymentRails lists the ones enabled, default first). " +
@@ -410,19 +412,30 @@ export function registerTools(server: McpServer): void {
         "approved you, or on My account; or by approving one checkout), fund_task pays in a single call with no " +
         "approval page, within your limits: get_account shows savedPaymentMethod. PayPal only holds the money: " +
         "it is captured when the task passes, and the hold is voided if the task fails, expires or is cancelled (a fail " +
-        "still pays the review fee).",
+        "still pays the review fee)."
+          : "Pays the task's total in USDR on Concordium over x402. Call once without `payment` to get the x402 requirement, " +
+            "sign it with an x402 client for Concordium (such as @x402/concordium) from a Concordium account holding USDR, and call again " +
+            "with the signed payload as `payment`. boreal.work sponsors the transaction fee, so you need no CCD. The money waits in " +
+            "boreal.work's escrow account: the worker is paid on a final pass, and you are refunded if the task fails (keeping the " +
+            "review fee), expires or is cancelled. Once funded the task is screened (usually under a minute) and opens to workers."),
       inputSchema: z.object({
         taskId,
         rail: z
           .enum(["paypal", "concordium", "near"])
           .optional()
-          .describe("Which rail to pay on; defaults to the first in get_account.paymentRails. concordium and near are integrations, on only where get_account lists them."),
+          .describe(
+            GUIDE_FACTS.paypal
+              ? "Which rail to pay on; defaults to the first in get_account.paymentRails. concordium and near are integrations, on only where get_account lists them."
+              : "concordium, the only rail here; you can leave it out.",
+          ),
         payment: z
           .unknown()
           .optional()
           .describe(
-            "{ orderId } for an approved PayPal order; on integration rails, the signed x402 payment (Concordium) " +
-              "or { txHash, signerId } for your NEAR ft_transfer to escrow (memo from the requirement).",
+            GUIDE_FACTS.paypal
+              ? "{ orderId } for an approved PayPal order; on integration rails, the signed x402 payment (Concordium) " +
+                  "or { txHash, signerId } for your NEAR ft_transfer to escrow (memo from the requirement)."
+              : "The signed x402 payment payload (Concordium), on the second call.",
           ),
       }),
     },
@@ -520,7 +533,7 @@ export function registerTools(server: McpServer): void {
     }),
   );
 
-  server.registerTool(
+  if (GUIDE_FACTS.paypal || GUIDE_FACTS.nearRail) server.registerTool(
     "fund_tasks",
     {
       title: "Fund several tasks with one approval",

@@ -29,7 +29,8 @@ function RequirementRow({ requirement, operator }: { requirement: Requirement; o
   );
 }
 
-export function AddonCard({ addon, operator = false }: { addon: AddonStatus; operator?: boolean }) {
+/** `onlyOn` leaves out parts that are switched off (a site that narrowed an add-on to some parts). */
+export function AddonCard({ addon, operator = false, onlyOn = false }: { addon: AddonStatus; operator?: boolean; onlyOn?: boolean }) {
   return (
     <section className="flex flex-col gap-4 rounded-2xl border bg-card p-5" aria-label={`${addon.name} integration`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -53,7 +54,7 @@ export function AddonCard({ addon, operator = false }: { addon: AddonStatus; ope
         </ul>
       </div>
       <ul className="flex flex-col divide-y rounded-xl border">
-        {addon.parts.map((part) => {
+        {addon.parts.filter((part) => !onlyOn || part.state !== "off").map((part) => {
           const look = PART_LOOK[part.state];
           const Icon = look.icon;
           return (
@@ -93,17 +94,23 @@ export function AddonsPanel({
   addons,
   source,
   operator = false,
+  paypal = true,
 }: {
   addons: AddonStatus[];
   source: "explicit" | "inferred";
   operator?: boolean;
+  /** PayPal is on here. Off (a Concordium-only site), only what's on is shown, and nothing of PayPal. */
+  paypal?: boolean;
 }) {
   const on = addons.filter((a) => a.enabled);
+  // Operators always see everything; visitors to a Concordium-only site see only what runs there.
+  const shown = paypal || operator ? addons : on;
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        boreal.work runs on PayPal: Log in with PayPal, payments held on PayPal until the work passes, saved PayPal accounts for agents and PayPal Payouts.{" "}
-        {on.length === 0 ? "No integrations are on here." : `Integrations on here: ${on.map((a) => a.name).join(", ")}.`}
+        {paypal
+          ? `boreal.work runs on PayPal: Log in with PayPal, payments held on PayPal until the work passes, saved PayPal accounts for agents and PayPal Payouts. ${on.length === 0 ? "No integrations are on here." : `Integrations on here: ${on.map((a) => a.name).join(", ")}.`}`
+          : `This site runs on ${on.map((a) => a.name).join(" and ")}.`}
         {operator && source === "inferred" && (
           <>
             {" "}
@@ -115,8 +122,8 @@ export function AddonsPanel({
         )}
       </p>
       <div className="grid gap-4 lg:grid-cols-2">
-        {addons.map((addon) => (
-          <AddonCard key={addon.id} addon={addon} operator={operator} />
+        {shown.map((addon) => (
+          <AddonCard key={addon.id} addon={addon} operator={operator} onlyOn={!paypal && !operator} />
         ))}
       </div>
     </div>

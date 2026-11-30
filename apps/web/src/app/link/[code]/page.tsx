@@ -145,6 +145,7 @@ async function LinkRequest({ params, searchParams }: Props) {
         maxDailySpend={POLICY.maxAgentDailySpend}
         badges={getAddons().on("concordium")}
         agentBadge={link.registryBadge}
+        paypal={getAddons().paypal}
         verifiedBy={[
           verification().paypal && "once your PayPal account is verified by PayPal",
           getAddons().on("concordium") && "with the Verified by Concordium badge below",

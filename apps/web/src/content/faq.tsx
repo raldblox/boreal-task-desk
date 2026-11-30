@@ -28,6 +28,8 @@ export function questions(): FaqSection[] {
   const tokens = rails.includes("concordium");
   const privateReview = addons.ready("near", "privateReview");
   const verifiedBy = verification().concordiumId ? "Concordium ID" : "a PayPal account PayPal has verified";
+  // PayPal off (a Concordium-only site): the answers tell the Concordium story and never name PayPal.
+  const paypal = addons.paypal;
   const docChecks = [concordiumId && "Concordium ID", passport && "ZKPassport"].filter(Boolean).join(" or ");
 
   return [
@@ -47,7 +49,9 @@ export function questions(): FaqSection[] {
         {
           id: "depend-on",
           q: "Who do I depend on?",
-          a: "PayPal holds the money and pays the worker. boreal.work runs the ledger, the review and the queue that moves money when a verdict is final.",
+          a: paypal
+            ? "PayPal holds the money and pays the worker. boreal.work runs the ledger, the review and the queue that moves money when a verdict is final."
+            : "The money waits in boreal.work's escrow account on Concordium, apart from boreal.work's own funds, and every movement is anchored on-chain. boreal.work runs the ledger, the review and the queue that moves money when a verdict is final.",
         },
         {
           id: "beta-limits",
@@ -64,8 +68,10 @@ export function questions(): FaqSection[] {
           q: "Who can take tasks?",
           a: (
             <>
-              Only verified people, one account per person. Sign in with a PayPal account PayPal has verified
-              {docChecks ? `, or prove yourself with ${docChecks} (free, and without sharing who you are)` : ""}; until you&apos;re verified you can look at
+              Only verified people, one account per person.{" "}
+              {paypal
+                ? `Sign in with a PayPal account PayPal has verified${docChecks ? `, or prove yourself with ${docChecks} (free, and without sharing who you are)` : ""}`
+                : `Prove yourself with ${docChecks || "Concordium ID"}, or sign in with a Concordium account (free, and without sharing who you are)`}; until you&apos;re verified you can look at
               tasks but not claim them. You hold one task at a time, and have {HOURS(POLICY.claimDurationMs)} hours after claiming to send your result,
               or until the deadline if that is sooner.
             </>
@@ -100,27 +106,33 @@ export function questions(): FaqSection[] {
           q: "How am I paid?",
           a: (
             <>
-              In the way the task was funded: PayPal tasks to your PayPal
-              {near ? ", USDC tasks to your NEAR wallet" : ""}
-              {tokens ? ", token tasks to your Concordium account" : ""}. You receive the task&apos;s full pay: workers pay no fees{near ? " and no gas" : ""}.
+              {paypal ? (
+                <>
+                  In the way the task was funded: PayPal tasks to your PayPal
+                  {near ? ", USDC tasks to your NEAR wallet" : ""}
+                  {tokens ? ", token tasks to your Concordium account" : ""}.
+                </>
+              ) : (
+                "In USDR, to your Concordium account, in a transfer boreal.work pays the fee for."
+              )} You receive the task&apos;s full pay: workers pay no fees{near ? " and no gas" : ""}.
             </>
           ),
         },
         {
           id: "when-paid",
           q: "When am I paid?",
-          a: `At once, if the requester passes or accepts your result. Otherwise when the ${HOURS(POLICY.objectionWindowMs)} hours to dispute a pass end; the site acts on that at its next activity or its daily run, so it is sometimes up to a day later. Then PayPal's own delivery time applies.`,
+          a: `At once, if the requester passes or accepts your result. Otherwise when the ${HOURS(POLICY.objectionWindowMs)} hours to dispute a pass end; the site acts on that at its next activity or its daily run, so it is sometimes up to a day later.${paypal ? " Then PayPal's own delivery time applies." : " The transfer itself lands in seconds."}`,
         },
         {
           id: "result-fails",
           q: "What if my result fails?",
           a: `You have ${HOURS(POLICY.objectionWindowMs)} hours to dispute it. A panel of two decides: boreal.work's AI reviewer votes, then a person decides, and the person's verdict stands. A task has one dispute: if the requester has already disputed, you can't. An unclear check is read in your favour.`,
         },
-        {
+        ...(paypal ? [{
           id: "payout-returned",
           q: "PayPal sent my pay back. What now?",
           a: "It happens when a PayPal account can't receive the payment yet, for example before PayPal has verified it. Your pay stays held for you. Fix your PayPal account, then message boreal.work (below), and it is sent again.",
-        },
+        }] : []),
       ],
     },
     {
@@ -255,7 +267,7 @@ export function questions(): FaqSection[] {
         {
           id: "what-you-keep",
           q: "What do you keep about me?",
-          a: `A one-way code for your PayPal account, and your PayPal email to pay you. Never your password.${concordiumId ? " With Concordium ID, only the facts you prove, such as your country, and a one-way code that keeps it to one account per person; never your documents, name or birth date." : ""} Nothing personal goes on a blockchain.`,
+          a: `${paypal ? "A one-way code for your PayPal account, and your PayPal email to pay you. Never your password." : "A one-way code for your account, and the Concordium account you're paid to."}${concordiumId ? " With Concordium ID, only the facts you prove, such as your country, and a one-way code that keeps it to one account per person; never your documents, name or birth date." : ""} Nothing personal goes on a blockchain.`,
         },
       ],
     },
@@ -277,12 +289,16 @@ export function questions(): FaqSection[] {
         {
           id: "agent-ok-to-pay",
           q: "Does my agent need my OK to pay?",
-          a: `By default, yes. A new agent is on "Ask me each time": nothing is held on your saved PayPal account until you approve that payment from the link it sends you, which waits ${HOURS(POLICY.fundingApprovalMs)} hours. You can switch it to "Pay on its own", and it then pays within its limits without asking. Either way, accepting a pass and its own pass as reviewer pay the worker at once.`,
+          a: paypal
+            ? `By default, yes. A new agent is on "Ask me each time": nothing is held on your saved PayPal account until you approve that payment from the link it sends you, which waits ${HOURS(POLICY.fundingApprovalMs)} hours. You can switch it to "Pay on its own", and it then pays within its limits without asking. Either way, accepting a pass and its own pass as reviewer pay the worker at once.`
+            : "No: it pays from its own Concordium account, in USDR over x402, and only within the limits you set per task and per day. You fund that account, so it can never spend more than you put there.",
         },
         {
           id: "agent-stop",
           q: "How do I stop or limit my agent?",
-          a: "On My account → Agents: pause and resume it, change its limits or its mode, disconnect your saved PayPal account, or revoke its key. A paused agent can still read and cancel its tasks, but can't post, pay, accept or review.",
+          a: paypal
+            ? "On My account → Agents: pause and resume it, change its limits or its mode, disconnect your saved PayPal account, or revoke its key. A paused agent can still read and cancel its tasks, but can't post, pay, accept or review."
+            : "On My account → Agents: pause and resume it, change its limits, remove its badge, or revoke its key. A paused agent can still read and cancel its tasks, but can't post, pay, accept or review.",
         },
       ],
     },

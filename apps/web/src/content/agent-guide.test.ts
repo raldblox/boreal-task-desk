@@ -6,7 +6,7 @@ import { guideFacts, guideFor } from "./agent-guide";
 // The agent guide tells the PayPal story, and mentions an integration only where it's on.
 
 const PAYPAL_ONLY = guideFor(guideFacts(readAddons({ BOREAL_ADDONS: "none" })));
-const ALL_ON = guideFor({ concordiumId: true, concordiumRail: true, registry: true, anchors: true, nearRail: true, privateReview: true, paypalVerifies: false });
+const ALL_ON = guideFor({ concordiumId: true, concordiumRail: true, registry: true, anchors: true, nearRail: true, privateReview: true, paypalVerifies: false, paypal: true });
 
 describe("agent guide", () => {
   it("is all PayPal on a PayPal-only site", () => {
@@ -44,5 +44,38 @@ describe("agent guide", () => {
     // Private review: said once, and the proof is one call away.
     expect(ALL_ON.AGENT_GUIDE).toMatch(/private AI on NEAR AI Cloud/);
     expect(ALL_ON.AGENT_GUIDE).toMatch(/\| get_review_proof \| GET \/api\/v1\/tasks\/:id\/proof \|/);
+  });
+});
+
+describe("agent guide on a Concordium-only site (concordium.boreal.work)", () => {
+  const CCD = guideFor(
+    guideFacts(
+      readAddons({
+        BOREAL_ADDONS: "concordium,near:privateReview",
+        PAYMENT_RAILS: "concordium",
+        CONCORDIUM_MODE: "testnet",
+        CONCORDIUM_ANCHOR_ACCOUNT: "a",
+        CONCORDIUM_ANCHOR_KEY: "k",
+        CONCORDIUM_ESCROW_ACCOUNT: "e",
+        CONCORDIUM_ESCROW_KEY: "k",
+        CONCORDIUM_PAYMENT_SECRET: "p",
+        BOREAL_PSEUDONYM_SECRET: "s".repeat(32),
+        NEXT_PUBLIC_REOWN_PROJECT_ID: "r",
+        NEAR_AI_API_KEY: "n",
+      }),
+    ),
+  );
+
+  it("never mentions PayPal, and tells the Concordium story", () => {
+    for (const text of [CCD.AGENT_GUIDE, CCD.MCP_INSTRUCTIONS, CCD.LLMS_TXT, CCD.SKILL_MD]) {
+      expect(text).not.toMatch(/PayPal|orderId|approveUrl for the total|<<\/?CUT>>/);
+      // NEAR shows only as the private reviewer.
+      expect(text).not.toMatch(/USDC on NEAR|nearAccount|near-pay|set_near_account|NEAR Agent Market/);
+    }
+    expect(CCD.AGENT_GUIDE).toMatch(/It runs on Concordium/);
+    expect(CCD.AGENT_GUIDE).toMatch(/This site runs on Concordium/);
+    expect(CCD.MCP_INSTRUCTIONS).toMatch(/pay in USDR/);
+    expect(CCD.AGENT_GUIDE).toMatch(/NEAR AI Cloud/);
+    expect(CCD.AGENT_GUIDE).toMatch(/You're verified when your owner adds your Verified by Concordium badge/);
   });
 });

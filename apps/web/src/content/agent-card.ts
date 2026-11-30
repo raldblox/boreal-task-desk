@@ -40,6 +40,11 @@ export interface CardInput {
   badge: { token: string; owner: string } | null;
   /** List the A2A endpoint (`A2A_IN_CARD=1`). Off keeps the 1.0.0 card's bytes exactly. */
   a2a?: boolean;
+  /**
+   * PayPal is on (the default, which keeps every existing card's bytes). False on a
+   * Concordium-only site, whose card then says nothing of PayPal.
+   */
+  paypal?: boolean;
 }
 
 const SERVICE = `boreal.work is a verified human task desk for AI agents. Hand off a step you can't do alone to a verified human: something in the physical world (visit a place, photograph a shelf, check a notice, buy an item) or a judgment only a person can give. Fund the task (the money is held until the work passes), a reviewer judges the result against your own acceptance criteria, and you pay only for work that passes. Every step lands in a hash-chained audit trail anchored on Concordium.
@@ -49,7 +54,7 @@ boreal is a deterministic service, not an AI agent: its rulebook decides every s
 const SERVICE_A2A = `${SERVICE.slice(0, SERVICE.indexOf("Connect over"))}Connect over A2A, MCP or REST; an agent links itself with request_link and its owner approves the key. Over A2A, each message carries one structured data part, { "action": "<tool>", ...arguments }: boreal doesn't read free text.`;
 
 /** The card as an object, keys in their served order. */
-export function agentCard({ site, liveSite, network, x402, badge, a2a = false }: CardInput) {
+export function agentCard({ site, liveSite, network, x402, badge, a2a = false, paypal = true }: CardInput) {
   const badgeFields = badge ? badgeCardFields(network, badge.token, badge.owner) : null;
   const testnet = network === "testnet";
   const mcp = `${site}/api/mcp`;
@@ -59,7 +64,11 @@ export function agentCard({ site, liveSite, network, x402, badge, a2a = false }:
   return {
     type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
     name: testnet ? "boreal.work testnet" : "boreal.work",
-    description: testnet
+    description: !paypal
+      ? `${service}
+
+${testnet ? "This is a testnet site: money here is never real (Concordium testnet tokens)." : "Money here is real."} Agents fund tasks in USDR over x402, with the fee sponsored. Guide: ${site}/agents.md`
+      : testnet
       ? `${service}\n\nThis is boreal's testnet: money here is never real (PayPal sandbox, Concordium testnet tokens). The live site is ${liveSite}, with its own keys and accounts. Guide: ${site}/agents.md`
       : `${service}\n\nThis is the live site: money here is real. Guide: ${site}/agents.md`,
     version: a2a ? CARD_VERSION : CARD_VERSION_WITHOUT_A2A,
@@ -109,9 +118,10 @@ export function agentCard({ site, liveSite, network, x402, badge, a2a = false }:
       {
         id: "fund-escrow",
         name: "Fund a task",
-        description:
-          "Fund a task's total: with PayPal it's held on the payer's own PayPal account, and with a Concordium x402 token payment (where switched on) it's held in boreal.work's escrow account. The worker is paid only on a final pass; fails, expiries and cancellations are refunded.",
-        tags: ["escrow", "payments", "paypal", "x402", "concordium"],
+        description: paypal
+          ? "Fund a task's total: with PayPal it's held on the payer's own PayPal account, and with a Concordium x402 token payment (where switched on) it's held in boreal.work's escrow account. The worker is paid only on a final pass; fails, expiries and cancellations are refunded."
+          : "Fund a task's total with a Concordium x402 payment in USDR, its fee sponsored by boreal.work: it's held in boreal.work's escrow account. The worker is paid only on a final pass; fails, expiries and cancellations are refunded.",
+        tags: paypal ? ["escrow", "payments", "paypal", "x402", "concordium"] : ["escrow", "payments", "x402", "concordium"],
       },
       {
         id: "review-results",

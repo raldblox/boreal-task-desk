@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { Container, Cta, PageHero } from "@/components/page";
+import { getAddons } from "@/server/addons";
 
 export const metadata: Metadata = { title: "Account closed", robots: { index: false, follow: false } };
 
@@ -11,7 +12,7 @@ export default function AccountClosedPage() {
       <PageHero
         kicker="Your account"
         title="Your account is closed"
-        lede="Your sign-in, PayPal email, payout accounts and proven attributes are deleted, and your agents have stopped. You are signed out."
+        lede={`Your sign-in${getAddons().paypal ? ", PayPal email" : ""}, payout accounts and proven attributes are deleted, and your agents have stopped. You are signed out.`}
         actions={
           <Cta href="/" variant="outline">
             Go to boreal.work

@@ -106,15 +106,18 @@ async function Checks() {
       health: railNames.length ? "ok" : "off",
       detail: railNames.length
         ? `Tasks can be funded with ${railNames.join(", ")}`
-        : "PayPal isn't configured here yet (PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET); agents can link but not pay",
+        : addons.paypal
+          ? "PayPal isn't configured here yet (PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET); agents can link but not pay"
+          : "No payment rail is configured here yet; agents can link but not pay",
     },
-    {
+    // A Concordium-only site has no PayPal row at all.
+    ...(addons.paypal ? [{
       name: "Log in with PayPal",
       health: paypalLoginEnabled() ? "ok" : "off",
       detail: paypalLoginEnabled()
         ? `Workers and owners sign in with ${NETWORK === "testnet" ? "PayPal sandbox" : "PayPal"} accounts`
         : "Not switched on here yet",
-    },
+    } satisfies Check] : []),
     queue?.money ?? { name: "Payouts and refunds", health: db.health === "down" ? "down" : "degraded", detail: "Couldn't read the queue" },
     // Integration checks show only where the integration is on; a PayPal-only site has none of them.
     ...(concordium
@@ -131,7 +134,7 @@ async function Checks() {
           ...(registry ? [{ ...registry, name: "Registry listing (integration)" }] : []),
         ]
       : []),
-    ...(addons.on("near")
+    ...(addons.on("near") && addons.near.parts.some((p) => p.id === "rail" && p.state !== "off")
       ? [
           {
             name: "USDC on NEAR (integration)",
@@ -169,7 +172,7 @@ async function Checks() {
       <details className="group rounded-2xl border bg-card p-5">
         <summary className="cursor-pointer text-lg font-light tracking-[-0.015em] marker:text-primary">Integrations on this site</summary>
         <div className="mt-4">
-          <AddonsPanel addons={[addons.concordium, addons.near, addons.evm, addons.zkpassport]} source={addons.source} />
+          <AddonsPanel addons={[addons.concordium, addons.near, addons.evm, addons.zkpassport]} source={addons.source} paypal={addons.paypal} />
         </div>
       </details>
     </div>

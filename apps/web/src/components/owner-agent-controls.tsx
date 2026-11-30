@@ -51,7 +51,8 @@ export function OwnerActionForm({
 const dollars = (cents: number) => (cents / 100).toFixed(2);
 
 /** The limits and the spending mode, as the owner set them, to change. */
-export function LimitFields({ maxTaskBudget, maxDailySpend, spendingMode }: { maxTaskBudget: number; maxDailySpend: number; spendingMode: "ask" | "auto" }) {
+/** `paypal` false (a Concordium-only site): there is no saved account, so no spending mode to choose. */
+export function LimitFields({ maxTaskBudget, maxDailySpend, spendingMode, paypal = true }: { maxTaskBudget: number; maxDailySpend: number; spendingMode: "ask" | "auto"; paypal?: boolean }) {
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -64,6 +65,8 @@ export function LimitFields({ maxTaskBudget, maxDailySpend, spendingMode }: { ma
           <Input id="maxDailySpend" name="maxDailySpend" inputMode="decimal" defaultValue={dollars(maxDailySpend)} required />
         </div>
       </div>
+      {!paypal && <input type="hidden" name="spendingMode" value={spendingMode} />}
+      {paypal && (
       <fieldset className="flex flex-col gap-2 text-sm">
         <legend className="mb-1 font-medium">Paying from your saved PayPal account</legend>
         <label className="flex items-start gap-2">
@@ -79,6 +82,7 @@ export function LimitFields({ maxTaskBudget, maxDailySpend, spendingMode }: { ma
           </span>
         </label>
       </fieldset>
+      )}
     </>
   );
 }

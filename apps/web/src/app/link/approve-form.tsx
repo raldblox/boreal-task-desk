@@ -33,6 +33,8 @@ interface Props {
   verifiedBy: string;
   /** The Agent Registry badge the agent said is its own, filled in for the owner to prove. */
   agentBadge?: string | null;
+  /** PayPal is on here; off, there's no saved account and so no spending mode to choose. */
+  paypal?: boolean;
 }
 
 const dollars = (cents: number) => (cents / 100).toFixed(2);
@@ -47,6 +49,7 @@ export function ApproveLinkForm({
   badges,
   verifiedBy,
   agentBadge,
+  paypal = true,
 }: Props) {
   const [state, formAction, pending] = useActionState(action, null);
   const [badge, setBadge] = useState(badges ? (agentBadge ?? "") : "");
@@ -149,6 +152,8 @@ export function ApproveLinkForm({
         </div>
       </div>
 
+      {!paypal && <input type="hidden" name="spendingMode" value="auto" />}
+      {paypal && (
       <fieldset className="flex flex-col gap-2 text-sm">
         <legend className="mb-1 font-medium">When it pays from your saved PayPal account</legend>
         <p className="mb-1 text-xs text-muted-foreground">
@@ -170,6 +175,7 @@ export function ApproveLinkForm({
           </span>
         </label>
       </fieldset>
+      )}
 
       {badges && (
         <div className="flex flex-col gap-3 rounded-xl border bg-muted/40 p-4">

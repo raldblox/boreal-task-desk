@@ -6,7 +6,7 @@ import { cacheLife } from "next/cache";
 import { agentCardBytes } from "@/content/agent-card";
 import { CARD_URL, LIVE_SITE, NETWORK, SITE } from "@/content/agent-guide";
 
-import { gatedEnv } from "./addons";
+import { gatedEnv, getAddons } from "./addons";
 import { getRails } from "./desk";
 
 // boreal.work's own listing in Concordium's Agent Registry: the card this deployment serves,
@@ -32,6 +32,7 @@ export function servedCard(): { body: string; sha256: string } {
     badge: ownBadge(),
     // Listing A2A changes the pinned bytes: turn it on together with the new on-chain hash.
     a2a: process.env.A2A_IN_CARD === "1",
+    paypal: getAddons().paypal,
   });
   return served;
 }

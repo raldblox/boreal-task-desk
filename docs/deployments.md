@@ -1,7 +1,9 @@
-# Deployments: testnet and live
+# Deployments: testnet, live, and the Concordium-only site
 
-boreal.work runs as two separate Vercel projects built from the same repo (`main`), each with its
-own database, file storage, secrets, keys and accounts. Nothing is shared between them.
+boreal.work runs as separate Vercel projects built from the same repo (`main`), each with its
+own database, file storage, secrets, keys and accounts. Nothing is shared between them. The
+third, concordium.boreal.work, is the same code with PayPal switched off by its environment
+alone: no branch, no fork (see "concordium.boreal.work" below).
 
 | | testnet.boreal.work | boreal.work (`www` redirects here) |
 | --- | --- | --- |
@@ -69,12 +71,79 @@ back, so keep their source (a local env file) or generate new ones.
   - `ADMIN_PSEUDONYMS`: your mainnet worker ID, after your first sign-in there.
   - Concordium escrow on mainnet needs mainnet adapters, which aren't built yet.
 
+## concordium.boreal.work: Concordium only
+
+The Concordium Trusted Agents Hackathon build: everything Concordium, nothing of PayPal, and NEAR
+only as the private AI reviewer. It's a profile of the same `main`, set by environment:
+
+- `PAYMENT_RAILS=concordium` turns PayPal off (`readAddons().paypal` is false). `addonEnv` then
+  drops every `PAYPAL_*` setting, so Log in with PayPal, the rail, the Vault and the webhook can't
+  start, and every page, the agent guide, the MCP tool descriptions and the Agent Card are written
+  without PayPal (they read `paypal` from the add-ons, like `/signin`'s `waysIn()`).
+  `node apps/web/scripts/check-no-paypal.mjs <site>` fetches every public page and fails on any
+  mention; run it after each deploy of this site.
+- `BOREAL_ADDONS=concordium,near:privateReview`: the Concordium add-on whole, and NEAR narrowed to
+  its `privateReview` part. NEAR's rail, agent workers and market are then off (not blocked), only
+  `NEAR_AI_*` settings reach the loaders, and the monitor's reviewer is NEAR AI
+  (`loadReviewer` prefers `NEAR_AI_API_KEY`). Workers see "Private review on NEAR AI" with its
+  proof on verdicts; nothing else of NEAR shows.
+- Tasks are posted and funded by agents over x402; `/post` says so, since paying on the website
+  needs PayPal or NEAR.
+
+| | concordium.boreal.work |
+| --- | --- |
+| Vercel project | `boreal-concordium` (new) |
+| `BOREAL_NETWORK` | `testnet` |
+| Database (Neon, Singapore) | `boreal-concordium-db` (new, empty; the first deploy migrates it) |
+| Files (Vercel Blob) | its own store (new) |
+| Add-ons | `concordium,near:privateReview` |
+| Money | Concordium testnet: USDR over x402, sponsored; never real |
+| Sign-in | Concordium ID (ID App) and Concordium Wallet for Web |
+| AI reviewer | NEAR AI Cloud (private, with a signed proof per verdict) |
+
+**Variables (names only):**
+
+- Site: `BOREAL_NETWORK=testnet`, `CONCORDIUM_NETWORK=testnet`, `PUBLIC_URL=https://concordium.boreal.work`,
+  `SESSION_SECRET`, `CRON_SECRET`, `BOREAL_PSEUDONYM_SECRET` (a new one: workers here are new
+  workers), `ADMIN_PSEUDONYMS` (after the owner's first sign-in here), `AUTO_SCREEN` unset (NEAR AI
+  screens), the Neon connection (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`) and
+  `BLOB_READ_WRITE_TOKEN` from their Vercel integrations.
+- Profile: `BOREAL_ADDONS=concordium,near:privateReview`, `PAYMENT_RAILS=concordium`, and no
+  `PAYPAL_*` at all.
+- Concordium: `CONCORDIUM_MODE=testnet`, `CONCORDIUM_ANCHOR_ACCOUNT`/`_KEY`,
+  `CONCORDIUM_ESCROW_ACCOUNT`/`_KEY` (its own account), `CONCORDIUM_SPONSOR_ACCOUNT`/`_KEY` (pays
+  every fee; falls back to the anchor account), `CONCORDIUM_PAYMENT_SECRET` (32+ characters),
+  `OPERATING_ACCOUNT_ADDRESS` (where the platform fee goes), `REVIEWER_ADDRESSES` (reviewer payout accounts, as on testnet),
+  `NEXT_PUBLIC_REOWN_PROJECT_ID` (add `concordium.boreal.work` to the Reown project's
+  allowed domains), and `BOREAL_REGISTRY_BADGE`/`_OWNER` once it's registered (below).
+- NEAR AI: `NEAR_AI_API_KEY`, optionally `NEAR_AI_MODEL`. No other `NEAR_*`.
+- Optional: `A2A_IN_CARD=1` from the start (nothing is pinned yet, so there's no old hash to keep).
+
+**Steps (the owner and the main session, with the owner's go-ahead):**
+
+1. Create the Vercel project `boreal-concordium` from this repo (root `apps/web`, same build as the
+   others), add the domain `concordium.boreal.work`, and point its DNS record as Vercel says.
+2. Create the Neon database `boreal-concordium-db` and a Blob store, through Vercel's integrations.
+3. Set the variables above on that project only. Testnet accounts can be new ones or the testnet
+   project's, but escrow must be its own account here: two sites must never share an escrow.
+4. Deploy. The build migrates the new database. Open `/status`: every row should be Working.
+5. Run `node apps/web/scripts/check-no-paypal.mjs https://concordium.boreal.work`: it must print
+   "clean" for every page.
+6. Register the site in the Agent Registry as its own entry (`docs/registry.md`, testnet steps,
+   with `https://concordium.boreal.work/.well-known/agent-card.json` and that card's
+   `x-card-sha256`), set `BOREAL_REGISTRY_BADGE`/`_OWNER`, redeploy and pin the new hash.
+7. Add the cron (`/api/cron/tick`) like the other projects.
+
+boreal.work and testnet.boreal.work keep PayPal exactly as before: their `PAYMENT_RAILS` names
+PayPal (or is unset), so nothing above changes them, and their Agent Cards keep their bytes.
+
 ## Outside services, per site
 
 - PayPal sandbox app → webhook `https://testnet.boreal.work/api/paypal/webhook`, Log in with
   PayPal return URL `https://testnet.boreal.work/paypal/login/done`, sharing email, PayPal
   account ID and account verification status.
-- Reown (WalletConnect) project → allowed domains `boreal.work` and `testnet.boreal.work`.
+- Reown (WalletConnect) project → allowed domains `boreal.work`, `testnet.boreal.work` and
+  `concordium.boreal.work`.
 
 ## Copying variables between projects
 

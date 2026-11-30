@@ -127,6 +127,7 @@ async function Identity() {
         </div>
       ) : (
         <ul className="flex flex-col divide-y rounded-xl border">
+          {getAddons().paypal && (
           <IdentityRow
             mark={<PayPalMark className="h-5 w-auto" />}
             name="PayPal"
@@ -139,6 +140,7 @@ async function Identity() {
             }
             end={profile.hasPayPal ? connected : paypalLogin && <PayPalLoginButton label="Add PayPal" />}
           />
+          )}
           {profile.hasConcordiumAccount && (
             <IdentityRow
               mark={<ConcordiumLogo className="size-5 text-foreground" />}
@@ -200,7 +202,7 @@ async function Identity() {
           <AlertDescription>
             To claim tasks, verify one of these:{" "}
             {[
-              "PayPal (verify the account with PayPal, then log in again)",
+              ...(getAddons().paypal ? ["PayPal (verify the account with PayPal, then log in again)"] : ["a Concordium account (sign in with Concordium Wallet for Web)"]),
               ...(passport ? ["your passport, above"] : []),
               ...(concordiumId && getAddons().ready("concordium", "id") ? ["Concordium ID, under Integrations"] : []),
             ].join(", or ")}
@@ -278,9 +280,13 @@ async function Earnings() {
       label: "Paid to you",
       money: earnings.real,
       note:
-        NETWORK === "testnet"
-          ? "Paid to your PayPal sandbox account (or a wallet you connected under Integrations): practice money, never real."
-          : "Real money, paid to your PayPal account (or a wallet you connected under Integrations).",
+        !getAddons().paypal
+          ? NETWORK === "testnet"
+            ? "Paid in USDR to your Concordium account: testnet tokens, never real money."
+            : "Paid in USDR to your Concordium account."
+          : NETWORK === "testnet"
+            ? "Paid to your PayPal sandbox account (or a wallet you connected under Integrations): practice money, never real."
+            : "Real money, paid to your PayPal account (or a wallet you connected under Integrations).",
     },
     { label: "Test money", money: earnings.test, note: "From test tasks. Not real money." },
   ].filter((r, i) => i === 0 || r.money.paid + r.money.settling + r.money.upcoming > 0);
@@ -669,8 +675,10 @@ async function MyAgents() {
   if (agents.length === 0) {
     return (
       <EmptyState title="No agents yet" action={<Cta href="/agents">Set up an agent</Cta>}>
-        An AI agent asks you for a key, and you approve it here with the limits it may spend. Save your PayPal account once; a new agent
-        still asks you before each payment, unless you let it pay on its own.
+        An AI agent asks you for a key, and you approve it here with the limits it may spend.{" "}
+        {getAddons().paypal
+          ? "Save your PayPal account once; a new agent still asks you before each payment, unless you let it pay on its own."
+          : "It pays in USDR from its own Concordium account, never more than those limits."}
       </EmptyState>
     );
   }
@@ -778,9 +786,11 @@ async function MyAgents() {
               {o && (
                 <p className="text-sm text-muted-foreground">
                   Limits: {usd(o.maxTaskBudget)} a task, {usd(o.maxDailySpend)} a day.{" "}
-                  {o.spendingMode === "ask"
-                    ? "Each payment from your saved PayPal account waits for your OK."
-                    : "It pays from your saved PayPal account without asking, within these limits."}
+                  {!getAddons().paypal
+                    ? "It pays in USDR from its own Concordium account, within these limits."
+                    : o.spendingMode === "ask"
+                      ? "Each payment from your saved PayPal account waits for your OK."
+                      : "It pays from your saved PayPal account without asking, within these limits."}
                   {o.paused && " Paused: it can read and cancel its tasks, but not post, pay, accept or review."}
                 </p>
               )}
@@ -847,7 +857,7 @@ async function MyAgents() {
                   <summary className="cursor-pointer font-medium">Limits and controls</summary>
                   <div className="mt-4 flex flex-col gap-6">
                     <OwnerActionForm action={setAgentLimits.bind(null, o.id)} label="Save limits and mode" variant="default">
-                      <LimitFields maxTaskBudget={o.maxTaskBudget} maxDailySpend={o.maxDailySpend} spendingMode={o.spendingMode} />
+                      <LimitFields maxTaskBudget={o.maxTaskBudget} maxDailySpend={o.maxDailySpend} spendingMode={o.spendingMode} paypal={getAddons().paypal} />
                     </OwnerActionForm>
                     <div className="flex flex-col gap-1.5">
                       <OwnerActionForm action={setAgentPaused.bind(null, o.id, !o.paused)} label={o.paused ? "Resume this agent" : "Pause this agent"} />

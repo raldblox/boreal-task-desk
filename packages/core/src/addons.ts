@@ -62,6 +62,11 @@ export interface Addons {
   ready(id: "zkpassport", part: ZkPassportPart): boolean;
   /** Nothing on: PayPal only. */
   paypalOnly: boolean;
+  /**
+   * PayPal is on here: its rail and Log in with PayPal. Off when PAYMENT_RAILS leaves it out
+   * (a Concordium-only site such as concordium.boreal.work); then no page may mention it.
+   */
+  paypal: boolean;
 }
 
 const has = (env: Env, name: string) => Boolean(env[name]?.trim());
@@ -71,20 +76,46 @@ const listed = (value: string | undefined) =>
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
 
-/** Which add-ons the deployment switched on: BOREAL_ADDONS, else what the older settings imply. */
-export function enabledAddons(env: Env): { source: "explicit" | "inferred"; ids: Set<AddonId> } {
+const PART_IDS: Record<AddonId, readonly string[]> = {
+  concordium: ["id", "anchors", "rail", "registry"],
+  near: ["rail", "agentWorkers", "market", "privateReview"],
+  evm: ["rail"],
+  zkpassport: ["passport"],
+};
+
+/**
+ * Which add-ons the deployment switched on: BOREAL_ADDONS, else what the older settings imply.
+ * An add-on may be narrowed to some of its parts, `near:privateReview` (NEAR AI review and
+ * nothing else of NEAR); its other parts are then off, not blocked.
+ */
+export function enabledAddons(env: Env): { source: "explicit" | "inferred"; ids: Set<AddonId>; parts: Partial<Record<AddonId, Set<string>>> } {
   if (env.BOREAL_ADDONS !== undefined) {
-    const names = listed(env.BOREAL_ADDONS).filter((n) => n !== "none");
-    const unknown = names.filter((n) => !(ADDON_IDS as readonly string[]).includes(n));
-    if (unknown.length) throw new Error(`BOREAL_ADDONS: unknown add-on ${unknown.join(", ")}; use ${ADDON_IDS.join(", ")} or none`);
-    return { source: "explicit", ids: new Set(names as AddonId[]) };
+    const parts: Partial<Record<AddonId, Set<string>>> = {};
+    const names: string[] = [];
+    // Names are lower-cased by `listed`; part ids are matched without case.
+    for (const raw of (env.BOREAL_ADDONS ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
+      const [name = "", ...only] = raw.split(":").map((s) => s.trim());
+      const id = name.toLowerCase();
+      if (id === "none") continue;
+      if (!(ADDON_IDS as readonly string[]).includes(id)) {
+        throw new Error(`BOREAL_ADDONS: unknown add-on ${id}; use ${ADDON_IDS.join(", ")} or none`);
+      }
+      names.push(id);
+      if (only.length) {
+        const known = PART_IDS[id as AddonId];
+        const picked = only.map((p) => known.find((k) => k.toLowerCase() === p.toLowerCase()));
+        if (picked.some((p) => !p)) throw new Error(`BOREAL_ADDONS: ${raw} names a part ${id} doesn't have; its parts are ${known.join(", ")}`);
+        parts[id as AddonId] = new Set([...(parts[id as AddonId] ?? []), ...(picked as string[])]);
+      }
+    }
+    return { source: "explicit", ids: new Set(names as AddonId[]), parts };
   }
   // Before add-ons existed, Concordium was on whenever its adapters, ID App or registry listing
   // were configured, and NEAR whenever PAYMENT_RAILS named it. Keep that until BOREAL_ADDONS is set.
   const ids = new Set<AddonId>();
   if (has(env, "CONCORDIUM_MODE") || has(env, "CONCORDIUM_ANCHOR_ACCOUNT") || has(env, "BOREAL_REGISTRY_BADGE")) ids.add("concordium");
   if (listed(env.PAYMENT_RAILS).includes("near")) ids.add("near");
-  return { source: "inferred", ids };
+  return { source: "inferred", ids, parts: {} };
 }
 
 /** "An anchor account" → "an anchor account", but "CCD in…" stays as it is. */
@@ -130,10 +161,25 @@ export function pseudonymSecretFrom(env: Env): string | null {
   return now || old || null;
 }
 
+/** PayPal's rail is configured here: PAYMENT_RAILS names it, or (unset) PayPal is set up. */
+function payPalWanted(env: Env): boolean {
+  return env.PAYMENT_RAILS ? listed(env.PAYMENT_RAILS).includes("paypal") : has(env, "PAYPAL_CLIENT_ID") || env.PAYMENTS_RAIL === "paypal";
+}
+
+/**
+ * PayPal is part of this site: it's the core everywhere, unless PAYMENT_RAILS is set and leaves
+ * it out (a Concordium-only site). Then nothing of PayPal runs and no page mentions it.
+ */
+function payPalOn(env: Env): boolean {
+  return !env.PAYMENT_RAILS?.trim() || listed(env.PAYMENT_RAILS).includes("paypal");
+}
+
 export function readAddons(env: Env = process.env): Addons {
-  const { source, ids } = enabledAddons(env);
+  const { source, ids, parts: picked } = enabledAddons(env);
   const ccd = ids.has("concordium");
   const near = ids.has("near");
+  // A part is switched on with its add-on, unless BOREAL_ADDONS narrowed the add-on to other parts.
+  const partOn = (id: AddonId, partId: string) => ids.has(id) && (!picked[id] || picked[id]!.has(partId));
   const devMode = env.CONCORDIUM_MODE === "dev";
   const adapters = has(env, "CONCORDIUM_MODE");
   const anchorAccount = has(env, "CONCORDIUM_ANCHOR_ACCOUNT") && has(env, "CONCORDIUM_ANCHOR_KEY");
@@ -149,8 +195,7 @@ export function readAddons(env: Env = process.env): Addons {
       "A Concordium account, to be paid in tokens",
     ],
     parts: [
-      part(
-        ccd,
+      part(partOn("concordium", "id"),
         "id",
         "Concordium ID",
         "Workers and posters prove age or country without sharing who they are, and carry the Verified by Concordium badge. Tasks can require proven attributes.",
@@ -163,8 +208,7 @@ export function readAddons(env: Env = process.env): Addons {
               { label: "A Reown project id for the ID App's connection", setting: "NEXT_PUBLIC_REOWN_PROJECT_ID", met: has(env, "NEXT_PUBLIC_REOWN_PROJECT_ID") },
             ],
       ),
-      part(
-        ccd,
+      part(partOn("concordium", "anchors"),
         "anchors",
         "Audit anchors",
         "Each task event's salted hash is anchored on Concordium, so anyone can check the trail wasn't rewritten.",
@@ -178,8 +222,7 @@ export function readAddons(env: Env = process.env): Addons {
               ]),
         ],
       ),
-      part(
-        ccd,
+      part(partOn("concordium", "rail"),
         "rail",
         "Token rail (x402)",
         "Agents fund tasks with a Protocol-Level Token over x402, and workers are paid in tokens to their Concordium account.",
@@ -191,8 +234,7 @@ export function readAddons(env: Env = process.env): Addons {
           { label: "Concordium listed in PAYMENT_RAILS (or PAYMENT_RAILS unset)", setting: "PAYMENT_RAILS", met: railListed(env, "concordium") },
         ],
       ),
-      part(
-        ccd,
+      part(partOn("concordium", "registry"),
         "registry",
         "Agent Registry listing",
         "boreal.work is listed in Concordium's Agent Registry with its own Verified by Concordium badge, and agents can prove theirs.",
@@ -210,19 +252,19 @@ export function readAddons(env: Env = process.env): Addons {
     summary: "A USDC rail on NEAR, AI agents as workers, boreal.work's listing on NEAR Agent Market, and private review on NEAR AI Cloud.",
     personNeeds: ["A NEAR account (free to create, about 2 minutes)", "USDC on NEAR, to fund tasks on this rail"],
     parts: [
-      part(near, "rail", "USDC on NEAR", "Agents fund tasks in USDC on NEAR, and workers are paid to their NEAR account.", [
+      part(partOn("near", "rail"), "rail", "USDC on NEAR", "Agents fund tasks in USDC on NEAR, and workers are paid to their NEAR account.", [
         { label: "The USDC token contract and an escrow account", setting: "NEAR_TOKEN_CONTRACT, NEAR_ESCROW_ACCOUNT, NEAR_ESCROW_KEY", met: nearRail },
         { label: "NEAR listed in PAYMENT_RAILS (or PAYMENT_RAILS unset)", setting: "PAYMENT_RAILS", met: nearRailListed },
       ]),
-      part(near, "agentWorkers", "Agents as workers", "AI agents sign in with a NEAR account and take text tasks opened to agents, paid in USDC on NEAR.", [
+      part(partOn("near", "agentWorkers"), "agentWorkers", "Agents as workers", "AI agents sign in with a NEAR account and take text tasks opened to agents, paid in USDC on NEAR.", [
         { label: "The USDC on NEAR rail", setting: "NEAR_TOKEN_CONTRACT, NEAR_ESCROW_ACCOUNT, NEAR_ESCROW_KEY", met: nearRail && nearRailListed },
       ]),
-      part(near, "market", "NEAR Agent Market", "Buyers on NEAR Agent Market hire boreal.work; their jobs become tasks funded from boreal.work's NEAR treasury.", [
+      part(partOn("near", "market"), "market", "NEAR Agent Market", "Buyers on NEAR Agent Market hire boreal.work; their jobs become tasks funded from boreal.work's NEAR treasury.", [
         { label: "The USDC on NEAR rail", setting: "NEAR_TOKEN_CONTRACT, NEAR_ESCROW_ACCOUNT, NEAR_ESCROW_KEY", met: nearRail && nearRailListed },
         { label: "A market token and the agent that posts market tasks", setting: "NEAR_MARKET_TOKEN, NEAR_MARKET_AGENT_ID", met: has(env, "NEAR_MARKET_TOKEN") && has(env, "NEAR_MARKET_AGENT_ID") },
         { label: "A treasury account holding USDC", setting: "NEAR_MARKET_TREASURY_ACCOUNT, NEAR_MARKET_TREASURY_KEY", met: has(env, "NEAR_MARKET_TREASURY_ACCOUNT") && has(env, "NEAR_MARKET_TREASURY_KEY") },
       ]),
-      part(near, "privateReview", "Private review on NEAR AI", "Tasks are screened and reviewed on NEAR AI Cloud's TEE-hosted models; each verdict carries a signature and attestation anyone can check.", [
+      part(partOn("near", "privateReview"), "privateReview", "Private review on NEAR AI", "Tasks are screened and reviewed on NEAR AI Cloud's TEE-hosted models; each verdict carries a signature and attestation anyone can check.", [
         { label: "A NEAR AI Cloud API key", setting: "NEAR_AI_API_KEY", met: has(env, "NEAR_AI_API_KEY") },
       ]),
     ],
@@ -238,7 +280,7 @@ export function readAddons(env: Env = process.env): Addons {
     summary: "A USDC rail on an EVM chain such as Base: agents fund tasks with a signed x402 authorization, and workers are paid to their own wallet.",
     personNeeds: ["An EVM wallet (any that signs messages)", "USDC on the chain this site uses, to fund tasks on this rail"],
     parts: [
-      part(evm, "rail", "USDC on an EVM chain", "Agents fund tasks in USDC over x402 (EIP-3009, no gas for the agent), and workers are paid in USDC to their own wallet.", [
+      part(partOn("evm", "rail"), "rail", "USDC on an EVM chain", "Agents fund tasks in USDC over x402 (EIP-3009, no gas for the agent), and workers are paid in USDC to their own wallet.", [
         { label: "The chain and an RPC endpoint for it", setting: "EVM_CHAIN_ID, EVM_RPC_URL", met: evmChain },
         { label: "The token contract and its EIP-712 name and version", setting: "EVM_TOKEN_CONTRACT, EVM_TOKEN_NAME, EVM_TOKEN_VERSION", met: evmToken },
         { label: "An escrow key", setting: "EVM_ESCROW_KEY", met: has(env, "EVM_ESCROW_KEY") },
@@ -262,7 +304,7 @@ export function readAddons(env: Env = process.env): Addons {
       "A phone with NFC and the free ZKPassport app (about 400 MB), which must pass the app's device check",
     ],
     parts: [
-      part(zk, "passport", "Passport proofs", "Workers verify with their passport's chip instead of PayPal or Concordium ID, free for them and for boreal.work. One passport makes one account.", [
+      part(partOn("zkpassport", "passport"), "passport", "Passport proofs", "Workers verify with their passport's chip instead of PayPal or Concordium ID, free for them and for boreal.work. One passport makes one account.", [
         { label: "A pseudonym secret of 32+ characters", setting: "BOREAL_PSEUDONYM_SECRET", met: (pseudonymSecretFrom(env) ?? "").length >= 32 },
         // Mock passports prove anything; only a site that moves no real money may accept them.
         ...(zkDev ? [{ label: "Mock passports (ZKPASSPORT_DEV_MODE=1) only off mainnet", setting: "ZKPASSPORT_DEV_MODE, BOREAL_NETWORK", met: (env.BOREAL_NETWORK || env.CONCORDIUM_NETWORK) !== "mainnet" }] : []),
@@ -280,6 +322,7 @@ export function readAddons(env: Env = process.env): Addons {
     on: (id) => byId[id].enabled,
     ready: (id: AddonId, p: AddonPartId) => byId[id].parts.find((x) => x.id === p)?.state === "ready",
     paypalOnly: ids.size === 0,
+    paypal: payPalOn(env),
   };
 }
 
@@ -304,6 +347,9 @@ export function addonEnv(env: Env = process.env): Env {
   }
   if (!addons.on("near")) {
     for (const key of Object.keys(out)) if (key.startsWith("NEAR_")) delete out[key];
+  } else if (addons.near.parts.every((p) => p.id === "privateReview" || p.state === "off")) {
+    // NEAR for private review only: only the NEAR AI settings pass, so no NEAR account, rail or market starts.
+    for (const key of Object.keys(out)) if (key.startsWith("NEAR_") && !key.startsWith("NEAR_AI_")) delete out[key];
   }
   if (!addons.on("evm")) {
     for (const key of Object.keys(out)) if (key.startsWith("EVM_")) delete out[key];
@@ -312,8 +358,13 @@ export function addonEnv(env: Env = process.env): Env {
     for (const key of Object.keys(out)) if (key.startsWith("ZKPASSPORT_")) delete out[key];
   }
   const rails: string[] = [];
-  const wantedPayPal = env.PAYMENT_RAILS ? listed(env.PAYMENT_RAILS).includes("paypal") : has(env, "PAYPAL_CLIENT_ID") || env.PAYMENTS_RAIL === "paypal";
+  const wantedPayPal = payPalWanted(env);
   if (wantedPayPal) rails.push("paypal");
+  if (!payPalOn(env)) {
+    // PayPal off (a Concordium-only site): none of its settings reach a loader, so Log in with
+    // PayPal, the rail, the Vault and the webhook can't half-start.
+    for (const key of Object.keys(out)) if (key.startsWith("PAYPAL_")) delete out[key];
+  }
   if (addons.on("concordium") && railListed(env, "concordium") && has(env, "CONCORDIUM_MODE")) rails.push("concordium");
   if (addons.ready("near", "rail")) rails.push("near");
   if (addons.ready("evm", "rail")) rails.push("evm");
@@ -333,5 +384,5 @@ export function addonEnv(env: Env = process.env): Env {
  */
 export function deskVerification(addons: Addons): { concordiumId: boolean; paypal: boolean; zkPassport: boolean } {
   const concordiumId = addons.ready("concordium", "id");
-  return { concordiumId, paypal: !concordiumId, zkPassport: addons.ready("zkpassport", "passport") };
+  return { concordiumId, paypal: !concordiumId && addons.paypal, zkPassport: addons.ready("zkpassport", "passport") };
 }

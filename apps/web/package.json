@@ -8,7 +8,8 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "vendor:concordium-css": "node scripts/vendor-concordium-css.mjs"
+    "vendor:concordium-css": "node scripts/vendor-concordium-css.mjs",
+    "check:no-paypal": "node scripts/check-no-paypal.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",

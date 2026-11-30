@@ -85,3 +85,14 @@ describe("agent card", () => {
     expect(() => agentCard({ ...DEPLOYED.testnet, badge: BADGE })).toThrow(/testnet Agent Registry/);
   });
 });
+
+describe("the card of a Concordium-only site", () => {
+  it("names no PayPal, and leaves every other card's bytes as they were", () => {
+    const input: CardInput = { site: "https://concordium.boreal.work", liveSite: "https://boreal.work", network: "testnet", x402: true, badge: null };
+    const card = JSON.stringify(agentCard({ ...input, paypal: false }));
+    expect(card).not.toMatch(/paypal/i);
+    expect(card).toMatch(/x402/);
+    // The default stays PayPal on, so pinned hashes don't move.
+    expect(agentCardBytes(input).sha256).toBe(agentCardBytes({ ...input, paypal: true }).sha256);
+  });
+});

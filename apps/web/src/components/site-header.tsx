@@ -40,7 +40,9 @@ async function Account() {
 /** The testnet notice, inside the sticky header so it stays in view. Short on phones. */
 function TestnetBanner() {
   if (!demoMoney()) return null;
-  const rails = `the PayPal sandbox${GUIDE_FACTS.concordiumRail ? " and Concordium testnet tokens" : ""}${GUIDE_FACTS.nearRail ? " and USDC on NEAR testnet" : ""}`;
+  const rails = [GUIDE_FACTS.paypal && "the PayPal sandbox", GUIDE_FACTS.concordiumRail && "Concordium testnet tokens", GUIDE_FACTS.nearRail && "USDC on NEAR testnet"]
+    .filter(Boolean)
+    .join(" and ") || "test money";
   return (
     <p data-testnet-banner className="h-7 truncate border-t border-white/6 bg-primary/8 px-4 py-1.5 text-center text-xs leading-4 font-medium text-primary">
       <span className="sm:hidden">Testnet: never real money.</span>

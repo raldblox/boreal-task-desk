@@ -297,7 +297,7 @@ async function PostedTask({ params, searchParams }: Props) {
         {query.funded && (task.status === "posted" || task.status === "open") && (
           <Alert>
             <AlertDescription>
-              Paid. PayPal holds {usd(taskTotal(task))} until the work passes.{" "}
+              Paid. {task.paymentRail === "paypal" ? "PayPal holds" : "boreal.work's escrow holds"} {usd(taskTotal(task))} until the work passes.{" "}
               {task.status === "open" ? "Your task is open to workers." : screeningNote()}
             </AlertDescription>
           </Alert>

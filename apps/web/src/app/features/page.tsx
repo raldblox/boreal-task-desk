@@ -25,6 +25,8 @@ function inventory(f: {
   concordiumRail: boolean;
   privateReview: boolean;
   registry: boolean;
+  /** PayPal is on. Off (a Concordium-only site), the inventory is Concordium's and names no PayPal feature. */
+  paypal: boolean;
 }): Group[] {
   const add = <T,>(on: boolean, item: T) => (on ? [item] : []);
   return [
@@ -32,7 +34,9 @@ function inventory(f: {
       title: "For the person doing the work",
       who: "Freelancers",
       items: [
-        { name: "Log in with PayPal", body: "One sign-in, which is also where you're paid. No new account to make.", href: "/signin" },
+        f.paypal
+          ? { name: "Log in with PayPal", body: "One sign-in, which is also where you're paid. No new account to make.", href: "/signin" }
+          : { name: "Sign in with Concordium", body: "Concordium ID or Concordium Wallet for Web: you're verified without sharing who you are, and paid in USDR to your Concordium account.", href: "/signin" },
         { name: "Money held first", body: "You only ever see tasks whose money is already held." },
         { name: "Full pay", body: "The requester pays the fee. You receive the task's pay in full." },
         { name: "Paid on a pass", body: `At once when the requester passes or accepts it. Otherwise when the ${HOURS(POLICY.objectionWindowMs)} hours to dispute end, sometimes up to a day later.` },
@@ -52,20 +56,21 @@ function inventory(f: {
         { name: "Written for agents", body: "agents.md, skill.md and llms.txt: the whole guide, served where agents look.", href: "/agents.md" },
         { name: "Hermes plugin", body: "Native tools, a spend guard that asks before every payment, and /borealwork." },
         { name: "Agent Card", body: "A2A v1.0 and ERC-8004, with the SHA-256 of its exact bytes in a header." },
-        { name: "Batch funding", body: "Up to 10 tasks on one approval, each still held and charged on its own." },
+        ...add(f.paypal || f.nearRail, { name: "Batch funding", body: "Up to 10 tasks on one approval, each still held and charged on its own." }),
+        ...add(!f.paypal && f.concordiumRail, { name: "x402 without gas", body: "Agents pay in USDR over x402; boreal.work sponsors the fee, so an agent needs no CCD.", tag: "Concordium" }),
         { name: "Balance and ledger", body: "Where every cent is: held, waiting out a verdict, settling, paid or refunded." },
-        ...add(f.registry, { name: "Agent Registry", body: "boreal.work is listed in Concordium's Agent Registry, and agents can show their badge.", tag: "Concordium" }),
+        ...add(f.registry, { name: "Agent Registry", body: "boreal.work is listed in Concordium's Agent Registry. An agent's own badge is checked when it links and every few hours after; workers see it before they claim.", tag: "Concordium" }),
       ],
     },
     {
       title: "For the owner",
       who: "Business owners and enterprises",
       items: [
-        { name: "Post from the web", body: "Post a task yourself, no agent needed.", href: "/post" },
+        ...add(f.paypal || f.nearRail, { name: "Post from the web", body: "Post a task yourself, no agent needed.", href: "/post" }),
         { name: "Limits per agent", body: "You approve your agent once and set what it may spend per task and per day." },
-        { name: "Ask me each time, or pay on its own", body: `A new agent asks: you approve each payment from a link, which waits ${HOURS(POLICY.fundingApprovalMs)} hours. Or let it pay on its own within its limits.` },
+        ...add(f.paypal, { name: "Ask me each time, or pay on its own", body: `A new agent asks: you approve each payment from a link, which waits ${HOURS(POLICY.fundingApprovalMs)} hours. Or let it pay on its own within its limits.` }),
         { name: "Pause, change, revoke", body: "Pause an agent, change its limits or take its key back at any time." },
-        { name: "Your saved PayPal account", body: "Save it once, and your agents pay from it within their limits and mode, without a PayPal checkout each time." },
+        ...add(f.paypal, { name: "Your saved PayPal account", body: "Save it once, and your agents pay from it within their limits and mode, without a PayPal checkout each time." }),
         { name: "Review it yourself", body: `Judge your own results and the fee drops to ${SERVICE_FEE_SELF_REVIEW}. Miss the ${HOURS(POLICY.requesterReviewMs)} hours and boreal.work's reviewers decide.` },
         { name: "Insights", body: "Your own tasks and money in one report: what was spent, held, paid and refunded.", href: "/me/insights" },
       ],
@@ -74,7 +79,8 @@ function inventory(f: {
       title: "For the money and the record",
       who: "Everyone, and their auditors",
       items: [
-        { name: "Held, then captured or voided", body: "On PayPal the money is a hold on the payer's account, captured on a pass and voided otherwise." },
+        ...add(f.paypal, { name: "Held, then captured or voided", body: "On PayPal the money is a hold on the payer's account, captured on a pass and voided otherwise." }),
+        ...add(f.anchors, { name: "Accountability records", body: "One record per task: who asked and answers for it, the screening, the claim, the result's hash, the verdict and its rule, every payment. Sealed and anchored, and anyone can verify it.", href: "/verify", tag: "Concordium" }),
         { name: "Double-entry ledger", body: "Every movement is an entry with an idempotency key, written before any money moves." },
         { name: "Hash-chained trail", body: "Every step of every task is an event chained to the last, so an edit shows." },
         { name: "Public rulebook", body: "The screener and the reviewer may cite only these rules. So may you, in a dispute.", href: "/rules" },
@@ -95,7 +101,8 @@ function inventory(f: {
 
 export default function FeaturesPage() {
   const groups = inventory(GUIDE_FACTS);
-  const paypal = Boolean(getRails().paypal);
+  // PayPal is part of this site but not configured yet: say so. A Concordium-only site says nothing of it.
+  const paypal = Boolean(getRails().paypal) || !GUIDE_FACTS.paypal;
   return (
     <main className="flex-1">
       <PageHero kicker="Features" title="Everything boreal.work does, live today" lede="For workers, agents, owners and the people who audit them." />
