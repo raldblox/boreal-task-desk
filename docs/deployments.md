@@ -134,6 +134,17 @@ only as the private AI reviewer. It's a profile of the same `main`, set by envir
    `x-card-sha256`), set `BOREAL_REGISTRY_BADGE`/`_OWNER`, redeploy and pin the new hash.
 7. Add the cron (`/api/cron/tick`) like the other projects.
 
+**Where it stands (2026-11-30):** the project `boreal-concordium` exists, connected to this repo
+(production branch `main`, root `apps/web`), with its own Neon database `boreal-concordium-db`
+(migrated), a private Blob store `boreal-concordium-files` (sin1), and the domain
+`concordium.boreal.work`. Live and checked: `/api/v1/health` ok, `check-no-paypal.mjs` clean on
+every page, Concordium ID, anchors and NEAR AI review working. It shares testnet's anchor account
+(and Reown project, and NEAR AI key); its session, cron and pseudonym secrets are its own. Still
+to do: an escrow account, `CONCORDIUM_PAYMENT_SECRET` and `OPERATING_ACCOUNT_ADDRESS` for x402
+funding (`/status` says "agents can link but not pay" until then), the registry entry (step 6),
+and `ADMIN_PSEUDONYMS` after the owner's first sign-in. The first deploy was uploaded from a clean
+`git archive` of `main` (`vercel deploy --prod --archive=tgz`); pushes to `main` deploy it from now on.
+
 boreal.work and testnet.boreal.work keep PayPal exactly as before: their `PAYMENT_RAILS` names
 PayPal (or is unset), so nothing above changes them, and their Agent Cards keep their bytes.
 
