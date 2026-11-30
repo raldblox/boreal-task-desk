@@ -16,7 +16,7 @@ import { NightLand } from "@/components/night-land";
 
 export function NightBackdrop({ live = false, className = "" }: { live?: boolean; className?: string }) {
   return (
-    <div aria-hidden className={`night-root pointer-events-none absolute inset-x-0 -z-10 overflow-hidden ${className}`}>
+    <div aria-hidden className={`night-root pointer-events-none absolute inset-x-0 -z-10 overflow-clip ${className}`}>
       <NightLand id={live ? "night-live" : "night-still"} sky={live ? <AuroraSky live className="absolute inset-0" /> : undefined} />
       {/* Over the sky and the land, under the words, so text stays readable over the brightest
           aurora and the snow it lights. */}

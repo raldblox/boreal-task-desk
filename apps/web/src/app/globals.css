@@ -141,6 +141,14 @@
   html {
     @apply font-sans;
   }
+  /* Nothing may scroll the page sideways: the night's layers are wider than the window on purpose
+     (the land hangs past the edges), and on some window sizes, zoom levels and scrollbar styles a
+     sliver of that became a horizontal scroll. clip, not hidden: it is not a scroll container, so
+     the sticky header keeps working. */
+  html,
+  body {
+    overflow-x: clip;
+  }
 }
 /* The backdrop's size: the top of most pages; the whole first screen on the home page. */
 /* The still sky: the first screen, framed exactly as the home hero's live one, fading into the page. */
