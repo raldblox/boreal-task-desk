@@ -84,7 +84,7 @@ export function consoleViews(db: Database, now: () => Date) {
           task: tasks,
           agentName: agents.name,
           requesterKind: agents.kind,
-          badged: sql<boolean>`${agents.badgeVerifiedAt} is not null`,
+          badged: sql<boolean>`${agents.badgeVerifiedAt} is not null and ${agents.badgeLapsedAt} is null`,
           workerRef: workers.pseudonym,
           workerKind: workers.kind,
         })

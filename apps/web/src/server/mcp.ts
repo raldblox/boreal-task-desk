@@ -15,6 +15,7 @@ import { readSubmissionBytes } from "@boreal/files";
 import { GUIDE_FACTS, GUIDE_VERSION, NETWORK, SITE } from "@/content/agent-guide";
 
 import { fundTestTask, getDesk, getRails, ownerApprovalFor, paymentRails, pickRail } from "./desk";
+import { parseVerifyInput, verifyRecord } from "./accountability";
 import { clientHash } from "./id-app";
 import { kickMonitor, kickMonitorSoon } from "./monitor";
 import { addonFlags } from "@/server/addons";
@@ -218,9 +219,14 @@ export function registerTools(server: McpServer): void {
           .max(64)
           .optional()
           .describe("Where the NEAR rail is on: your own NEAR account, if you'll pay tasks in USDC on NEAR. Your owner is offered to fund it when they approve you."),
+        registryBadge: z
+          .string()
+          .max(64)
+          .optional()
+          .describe("Where the Concordium integration is on: your Agent Registry badge (CIS-8004 token address). Your owner proves it by signing with the account that owns the entry; verified agents get the full limits and \"Verified by Concordium\" on their tasks."),
       }),
     },
-    keyless(async (args: { agentName: string; agentDescription?: string; nearAccount?: string }, req) => {
+    keyless(async (args: { agentName: string; agentDescription?: string; nearAccount?: string; registryBadge?: string }, req) => {
       const origin = req ? new URL(req.url).origin : SITE;
       const link = await desk.requestAgentLink(args, req ? clientHash(req) : "mcp");
       return {
@@ -713,4 +719,55 @@ export function registerTools(server: McpServer): void {
     },
     tool(async (caller, { taskId: id }: { taskId: string }) => desk.getTrail(caller, id), { writes: false }),
   );
+
+  server.registerTool(
+    "get_accountability_record",
+    {
+      title: "Get a task's accountability record",
+      description:
+        "One canonical record of the task, for record keeping in the sense of EU AI Act Article 12: the agent (Agent Registry badge) and " +
+        "its accountable owner (a pseudonym and how they verified), what was asked, the funding, the screening, the claim, the result's " +
+        "hash, the verdict and the rules cited, any dispute, every payment with its explorer link, and the record's hash" +
+        (GUIDE_FACTS.anchors ? " and its anchor on Concordium" : "") +
+        ". Sealed once the task is final and its money settled. Evidence after the fact, not a guardrail.",
+      inputSchema: z.object({ taskId }),
+    },
+    tool(async (caller, { taskId: id }: { taskId: string }) => desk.accountabilityRecord(id, { agentId: caller.role === "requester" ? caller.agentId : undefined }), { writes: false }),
+  );
+
+  server.registerTool(
+    "verify_accountability_record",
+    {
+      title: "Verify an accountability record",
+      description:
+        "Recomputes a record's hash and its trail's chain" +
+        (GUIDE_FACTS.anchors ? ", then reads the seal's anchor transaction on Concordium, live" : "") +
+        ". Pass a taskId, or a whole record you were given. Works without a key.",
+      inputSchema: z.object({
+        taskId: z.string().optional(),
+        record: z.record(z.string(), z.unknown()).optional().describe("A record as get_accountability_record returned it."),
+      }),
+    },
+    keyless(async (args: { taskId?: string; record?: Record<string, unknown> }) => {
+      if (args.record) return verifyRecord(parseVerifyInput(JSON.stringify(args.record)));
+      if (args.taskId) return verifyRecord(parseVerifyInput(args.taskId));
+      throw new DeskError("invalid", "pass a taskId or a record");
+    }),
+  );
+
+  if (GUIDE_FACTS.registry) {
+    server.registerTool(
+      "get_badge_status",
+      {
+        title: "Check your Verified by Concordium badge",
+        description:
+          "Your Agent Registry badge as boreal.work holds it: verified, lapsed (revoked, moved or not matching its card; new spending paused) " +
+          "or none, and the registry's latest answer. It's re-checked every few hours. Pass a badge to look up any agent's.",
+        inputSchema: z.object({ badge: z.string().max(64).optional().describe("Another agent's badge; leave out for your own.") }),
+      },
+      tool(async (caller, args: { badge?: string }) =>
+        args.badge ? desk.badgeStatusByBadge(args.badge) : desk.agentBadgeStatus(caller.role === "requester" ? caller.agentId : ""),
+      { writes: false }),
+    );
+  }
 }

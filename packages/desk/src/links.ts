@@ -2,9 +2,10 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 
 import { POLICY } from "@boreal/core";
 
-import { agentLinks, agents, and, type Database, eq, gt, inArray, ne, owners, sql, type Task, tasks, workers } from "@boreal/db";
+import { agentLinks, agents, and, badgeChecks, type Database, eq, gt, inArray, ne, owners, sql, type Task, tasks, workers } from "@boreal/db";
 
 import { DeskError } from "./errors";
+import type { BadgeCheckResult } from "./badges";
 import { issueAgentKey } from "./keys";
 
 /** Money in a refusal a person reads: dollars, never cents. */
@@ -50,6 +51,18 @@ export interface VerifiedBadge {
   registryId: string;
   network: "testnet" | "mainnet";
   ownerAccount: string;
+  /** The registry's answer the web layer acted on, logged in `badge_checks`. */
+  check?: BadgeCheckResult;
+}
+
+const BADGE = /^[1-9A-HJ-NP-Za-km-z]{8,64}$/;
+
+/** The badge an agent says is its own (a base58 token address), checked for shape; null when none. */
+export function agentRegistryBadge(value: string | null | undefined): string | null {
+  const badge = value?.trim();
+  if (!badge) return null;
+  if (!BADGE.test(badge)) throw new DeskError("invalid", "registryBadge must be your Agent Registry badge, a base58 token address like JyP9XtT2fKaQLnJ9zbkRa");
+  return badge;
 }
 
 export interface ApproveLinkInput {
@@ -91,11 +104,12 @@ export function linkCommands(db: Database, now: () => Date) {
 
   return {
     /** An agent asks to be linked. Returns the code to show its owner and the token to poll with. */
-    async requestAgentLink(input: { agentName: string; agentDescription?: string; nearAccount?: string }, clientHash: string) {
+    async requestAgentLink(input: { agentName: string; agentDescription?: string; nearAccount?: string; registryBadge?: string }, clientHash: string) {
       const agentName = input.agentName?.trim();
       if (!agentName || agentName.length > 80) throw new DeskError("invalid", "agentName must be 1 to 80 characters");
       const agentDescription = input.agentDescription?.trim().slice(0, 500) || null;
       const nearAccount = agentNearAccount(input.nearAccount);
+      const registryBadge = agentRegistryBadge(input.registryBadge);
       const at = now();
       const [recent] = await db
         .select({ n: sql<number>`count(*)::int` })
@@ -114,6 +128,7 @@ export function linkCommands(db: Database, now: () => Date) {
             agentName,
             agentDescription,
             nearAccount,
+            registryBadge,
             clientHash,
             expiresAt: new Date(at.getTime() + LINK_TTL_MS),
             createdAt: at,
@@ -155,7 +170,7 @@ export function linkCommands(db: Database, now: () => Date) {
     /** What the owner sees before deciding. */
     async getAgentLink(code: string) {
       const link = await pendingLink(code);
-      return { code: link.code, agentName: link.agentName, agentDescription: link.agentDescription, nearAccount: link.nearAccount, expiresAt: link.expiresAt };
+      return { code: link.code, agentName: link.agentName, agentDescription: link.agentDescription, nearAccount: link.nearAccount, registryBadge: link.registryBadge, expiresAt: link.expiresAt };
     },
 
     /**
@@ -253,7 +268,15 @@ export function linkCommands(db: Database, now: () => Date) {
       }
       const at = now();
       const badge = input.badge
-        ? { registryId: input.badge.registryId, badgeNetwork: input.badge.network, ownerAccount: input.badge.ownerAccount, badgeVerifiedAt: at }
+        ? {
+            registryId: input.badge.registryId,
+            badgeNetwork: input.badge.network,
+            ownerAccount: input.badge.ownerAccount,
+            badgeVerifiedAt: at,
+            badgeCheckedAt: at,
+            badgeLapsedAt: null,
+            badgeLapseReason: null,
+          }
         : {};
 
       return db.transaction(async (tx) => {
@@ -265,6 +288,10 @@ export function linkCommands(db: Database, now: () => Date) {
             // A person's own requester never gets a key.
             .where(and(eq(agents.id, input.replaceAgentId), eq(agents.ownerId, owner.id), ne(agents.kind, "personal")));
           if (!mine) throw new DeskError("forbidden", "that agent isn't yours");
+          if (input.badge) {
+            const [taken] = await tx.select({ id: agents.id }).from(agents).where(and(eq(agents.registryId, input.badge.registryId), ne(agents.id, mine.id)));
+            if (taken) throw new DeskError("conflict", "that badge already belongs to another agent here");
+          }
           // A fresh approval by its verified owner makes the agent live, like a new one.
           await tx
             .update(agents)
@@ -294,6 +321,21 @@ export function linkCommands(db: Database, now: () => Date) {
             })
             .returning({ id: agents.id });
           agentId = created!.id;
+        }
+        if (input.badge) {
+          const check = input.badge.check;
+          await tx.insert(badgeChecks).values({
+            agentId,
+            badge: input.badge.registryId,
+            network: input.badge.network,
+            source: "link",
+            outcome: "valid",
+            ownerAccount: check?.ownerAccount ?? input.badge.ownerAccount,
+            registryStatus: check?.registryStatus ?? "Active",
+            cardSha256: check?.cardSha256 ?? null,
+            detail: "the owner signed with the account that owns the entry",
+            createdAt: at,
+          });
         }
         const [decided] = await tx
           .update(agentLinks)

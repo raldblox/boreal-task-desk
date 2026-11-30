@@ -10,6 +10,7 @@ import {
   type TaskStatus,
   transition,
   TransitionError,
+  borealNetwork,
 } from "@boreal/core";
 import type { Concordium, ConfirmedPayment, Payments, ProofRequest, PaymentRail, PaymentRails } from "@boreal/concordium";
 import {
@@ -54,6 +55,8 @@ import { recordFunding, settle, taskTotal } from "./money";
 import { drainOutbox, type PaymentStatusUpdate, type PayoutAddresses, queuePaymentUpdate, reconcileEscrow } from "./outbox";
 import { issueWorkerKey } from "./keys";
 import { appendEvent } from "./trail";
+import { accountabilityCommands } from "./accountability";
+import { badgeCommands, badgeHolds, badgeStatusOf, lapsedRefusal } from "./badges";
 
 export type Caller =
   | { role: "requester"; agentId: string }
@@ -97,6 +100,8 @@ export interface DeskOptions {
    * Concordium ID only.
    */
   verification?: { concordiumId: boolean; paypal: boolean; zkPassport?: boolean };
+  /** The chain this deployment's anchors and records name. Defaults to BOREAL_NETWORK. */
+  network?: "testnet" | "mainnet";
 }
 
 /**
@@ -198,6 +203,7 @@ export function createDesk({
   requireVerifiedPayPal = true,
   autoScreen = false,
   verification = { concordiumId: true, paypal: false },
+  network,
 }: DeskOptions) {
   // What lifts the unverified caps here, in words for refusals.
   const liftWith = [verification.concordiumId && "Concordium ID", verification.paypal && "a PayPal account PayPal has verified"]
@@ -480,10 +486,11 @@ export function createDesk({
    * `verification`), a person or an agent's owner with a PayPal account PayPal has verified counts too.
    */
   async function requesterVerified(
-    agent: { kind: "agent" | "personal" | "market"; ownerId: string; badgeVerifiedAt: Date | null },
+    agent: { kind: "agent" | "personal" | "market"; ownerId: string; badgeVerifiedAt: Date | null; badgeLapsedAt: Date | null },
     q: Pick<Database, "select"> = db,
   ): Promise<boolean> {
-    if (agent.kind !== "personal" && agent.badgeVerifiedAt !== null) return true;
+    // A lapsed badge counts for nothing: the agent is back under the unverified caps.
+    if (agent.kind !== "personal" && badgeHolds(agent)) return true;
     if (agent.kind !== "personal" && !verification.paypal) return false;
     const [person] = await q
       .select({ concordium: workers.concordiumRef, passport: workers.passportRef, paypalVerified: workers.paypalVerified, paypalRef: workers.paypalRef })
@@ -511,7 +518,7 @@ export function createDesk({
    */
   async function withAgentBadge<T extends { agentId: string; claimedBy?: string | null }>(
     rows: T[],
-  ): Promise<(T & { agentVerified: boolean; requesterKind: RequesterKind; fulfilledBy: "person" | "agent" | null })[]> {
+  ): Promise<(T & { agentVerified: boolean; agentBadge: string | null; requesterKind: RequesterKind; fulfilledBy: "person" | "agent" | null })[]> {
     const ids = [...new Set(rows.map((r) => r.agentId))];
     if (ids.length === 0) return [];
     // Who is doing (or did) each task: a verified person or an AI agent.
@@ -524,7 +531,7 @@ export function createDesk({
           ),
     );
     const found = await db
-      .select({ id: agents.id, kind: agents.kind, badge: agents.badgeVerifiedAt, person: workers.concordiumRef, paypalVerified: workers.paypalVerified })
+      .select({ id: agents.id, kind: agents.kind, registryId: agents.registryId, badge: agents.badgeVerifiedAt, lapsed: agents.badgeLapsedAt, person: workers.concordiumRef, paypalVerified: workers.paypalVerified })
       .from(agents)
       .innerJoin(owners, eq(owners.id, agents.ownerId))
       .leftJoin(workers, eq(workers.pseudonym, owners.verifiedRef))
@@ -538,15 +545,17 @@ export function createDesk({
             ? a.person || (verification.paypal && a.paypalVerified)
               ? "verified_person"
               : "person"
-            : a.badge
+            : a.badge && !a.lapsed
               ? "verified_agent"
               : "agent",
       ]),
     );
+    // The badge itself, so workers can check it in the Agent Registry before claiming.
+    const badges = new Map(found.map((a) => [a.id, a.badge && !a.lapsed && a.kind === "agent" ? a.registryId : null]));
     return rows.map((r) => {
       const requesterKind = kinds.get(r.agentId) ?? "agent";
       const fulfilledBy = r.claimedBy ? (workerKinds.get(r.claimedBy) ?? null) : null;
-      return { ...r, agentVerified: requesterKind === "verified_agent", requesterKind, fulfilledBy };
+      return { ...r, agentVerified: requesterKind === "verified_agent", agentBadge: badges.get(r.agentId) ?? null, requesterKind, fulfilledBy };
     });
   }
 
@@ -564,6 +573,9 @@ export function createDesk({
       if (task.test) throw new DeskError("invalid", `task ${id} uses test money; fund it on its own`);
     }
     const [agent] = await db.select().from(agents).where(eq(agents.id, caller.agentId));
+    // Refused before any money is held, not task by task after.
+    const lapsed = lapsedRefusal(agent!);
+    if (lapsed) throw lapsed;
     const since = new Date(now().getTime() - 24 * 60 * 60 * 1000);
     const [spent] = await db
       .select({ total: sql<number>`coalesce(sum(${ledgerEntries.amount}), 0)::int` })
@@ -593,6 +605,8 @@ export function createDesk({
 
   const commands = {
     ...linkCommands(db, now),
+    ...badgeCommands(db, now),
+    ...accountabilityCommands(db, now, { network: network ?? borealNetwork(process.env) }),
     ...moneyViews(db),
 
     /** post_task: validates, applies the agent's limits and quotes fees. Screening comes next. */
@@ -604,6 +618,8 @@ export function createDesk({
       if (!agent) throw new DeskError("not_found", "agent not found");
       if (agent.status !== "active") throw new DeskError("forbidden", agent.kind === "personal" ? "posting is paused on your account" : "agent is frozen");
       if (agent.pausedAt) throw new DeskError("forbidden", "your owner has paused you; they can resume you on My account");
+      const lapsed = lapsedRefusal(agent);
+      if (lapsed) throw lapsed;
       const verified = await requesterVerified(agent);
       if (concordium && requireBadge) {
         // A person proves themselves with Concordium ID; an agent with its registry badge.
@@ -742,6 +758,9 @@ export function createDesk({
             throw new DeskError("forbidden", agent!.kind === "personal" ? "posting is paused on your account" : "agent is frozen");
           }
           if (agent!.pausedAt) throw new DeskError("forbidden", "your owner has paused you; they can resume you on My account");
+          // A badge that lapsed since posting pauses new spending too.
+          const lapsed = lapsedRefusal(agent!);
+          if (lapsed) throw lapsed;
           // A rail an operator closed takes no new money; tasks already on it still settle there.
           const rail = "vault" in payment ? "paypal" : (options.rail ?? defaultRail);
           if (rail && !task.test && (await railClosed(tx, rail))) {
@@ -1852,9 +1871,11 @@ export function createDesk({
         kind: agent.kind,
         registryId: agent.registryId,
         refundAddress: agent.refundAddress,
-        verifiedByConcordium: agent.badgeVerifiedAt
+        verifiedByConcordium: badgeHolds(agent)
           ? { badge: agent.registryId, network: agent.badgeNetwork, ownerAccount: agent.ownerAccount, verifiedAt: agent.badgeVerifiedAt }
           : null,
+        /** The Agent Registry badge and the registry's latest answer about it (re-checked every few hours). */
+        badge: await badgeStatusOf(db, agent),
         /** Verified (badge, Concordium ID, or a PayPal-verified owner where PayPal verifies): the owner's full limits apply. */
         verified,
         limits,

@@ -341,9 +341,11 @@ export {
   badgeProofMessage,
   type BadgeVerdict,
   checkRegistryBadge,
+  judgeBadge,
   REGISTRY_CONTRACTS,
   REGISTRY_MCP_URL,
   registryBadgeVerdict,
   type RegistryNetwork,
   verifyAccountSignature,
 } from "./registry";
+export { type AnchorReading, anchorPayload, ccdExplorerUrl, readAnchor } from "./anchor-check";

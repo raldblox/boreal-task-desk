@@ -15,7 +15,7 @@ const FORMAT = {
 } as const;
 
 const POSTED_BY: Partial<Record<RequesterKind, { icon: typeof BadgeCheck; label: string }>> = {
-  verified_agent: { icon: BadgeCheck, label: "Verified agent" },
+  verified_agent: { icon: BadgeCheck, label: "Verified by Concordium" },
   verified_person: { icon: UserCheck, label: "Verified person" },
   market: { icon: Store, label: "NEAR market buyer" },
 };

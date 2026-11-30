@@ -117,6 +117,7 @@ export function getDesk(): Desk {
     requireVerifiedPayPal: true,
     addresses: addressesFromEnv(),
     testInvite: process.env.TEST_WORKER_INVITE,
+    network: NETWORK,
   });
   return desk;
 }

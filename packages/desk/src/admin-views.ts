@@ -314,7 +314,7 @@ export function adminViews(db: Database, now: () => Date) {
         /** agent, market, or personal: a person posting on the website (no key; limits follow their Concordium ID). */
         kind: agent.kind,
         registryId: agent.registryId,
-        badge: agent.badgeVerifiedAt ? { network: agent.badgeNetwork, verifiedAt: agent.badgeVerifiedAt } : null,
+        badge: agent.badgeVerifiedAt ? { network: agent.badgeNetwork, verifiedAt: agent.badgeVerifiedAt, lapsedAt: agent.badgeLapsedAt, lapseReason: agent.badgeLapseReason } : null,
         paypalConnected: agent.paymentVaultId !== null,
         hasRefundAddress: agent.refundAddress !== null,
         limits: { maxTaskBudget: agent.maxTaskBudget, maxDailySpend: agent.maxDailySpend },

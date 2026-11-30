@@ -70,6 +70,17 @@ export async function assertSavedPaymentAllowed(
   }
 }
 
+/** A Legal Entity Identifier (ISO 17442): 20 characters whose ISO 7064 MOD 97-10 check comes out at 1. */
+export function isLei(value: string): boolean {
+  if (!/^[0-9A-Z]{18}[0-9]{2}$/.test(value)) return false;
+  let rest = 0;
+  for (const ch of value) {
+    const digits = /[0-9]/.test(ch) ? ch : String(ch.charCodeAt(0) - 55);
+    for (const d of digits) rest = (rest * 10 + Number(d)) % 97;
+  }
+  return rest === 1;
+}
+
 export function ownerCommands(db: Database, now: () => Date, fundApproved: FundApproved) {
   /** The owner a signed-in person is, or a refusal. Testers never own agents. */
   async function ownerOf(workerId: string) {
@@ -119,6 +130,24 @@ export function ownerCommands(db: Database, now: () => Date, fundApproved: FundA
     sql<number>`coalesce(sum(case when ${since ? sql`${ledgerEntries.createdAt} >= ${since.toISOString()}::timestamptz` : sql`true`} then ${ledgerEntries.amount} else 0 end), 0)::int`;
 
   return {
+    /**
+     * The owner posts for a company: its LEI (the caller confirmed it with GLEIF), shown on their
+     * agents' accountability records. Null clears it. Never on-chain.
+     */
+    async ownerSetLei(workerId: string, lei: string | null) {
+      const owner = await ownerOf(workerId);
+      const value = lei?.trim().toUpperCase() || null;
+      if (value && !isLei(value)) throw new DeskError("invalid", "that isn't a valid LEI: 20 characters, ending in two check digits");
+      await db.update(owners).set({ lei: value, kind: value ? "business" : "individual", updatedAt: now() }).where(eq(owners.id, owner.id));
+      return { lei: value };
+    },
+
+    /** The owner's LEI, when they set one. */
+    async ownerLei(workerId: string) {
+      const owner = await ownerOf(workerId).catch(() => null);
+      return owner?.lei ?? null;
+    },
+
     /** Pauses or resumes an agent. Paused, it can read and cancel, but not post, fund, accept or review. */
     async ownerSetPaused(workerId: string, agentId: string, paused: boolean) {
       return change(workerId, agentId, paused ? "pause" : "resume", async (tx, agent, at) => {
@@ -197,6 +226,8 @@ export function ownerCommands(db: Database, now: () => Date, fundApproved: FundA
           name: a.name,
           status: a.status,
           paused: a.pausedAt !== null,
+          /** The Agent Registry badge stopped checking out: new spending is paused until it does again or is removed. */
+          badgeLapse: a.badgeLapsedAt ? { at: a.badgeLapsedAt, reason: a.badgeLapseReason } : null,
           hasKey: a.apiKeyHash !== null,
           spendingMode: a.spendingMode,
           maxTaskBudget: a.maxTaskBudget,

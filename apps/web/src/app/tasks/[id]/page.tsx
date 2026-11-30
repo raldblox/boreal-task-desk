@@ -1,7 +1,7 @@
 import { POLICY } from "@boreal/core";
 import { type Caller, DeskError, type RequesterKind } from "@boreal/desk";
 import type { Task } from "@boreal/db";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, BadgeCheck } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -283,7 +283,7 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
   }
 
   const desk = getDesk();
-  let task: Task & { requesterKind: RequesterKind; fulfilledBy: "person" | "agent" | null };
+  let task: Task & { requesterKind: RequesterKind; agentBadge: string | null; fulfilledBy: "person" | "agent" | null };
   try {
     task = await desk.getTask(worker, id);
   } catch (error) {
@@ -328,7 +328,6 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
             const facts = [
               `Due ${when(task.deadline)}`,
               task.test ? "Test task · test money only" : null,
-              task.requesterKind === "verified_agent" ? "Posted by a verified agent" : null,
               task.requesterKind === "verified_person" ? "Posted by a verified person" : null,
               task.requesterKind === "market" ? "Hired on NEAR Agent Market" : null,
               task.paymentRail ? RAIL_LABEL[task.paymentRail] : null,
@@ -341,6 +340,19 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
             return (
               <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
                 <p>{facts.join(" · ")}</p>
+                {task.requesterKind === "verified_agent" && task.agentBadge && (
+                  <p className="flex flex-wrap items-center gap-x-2 text-foreground">
+                    <BadgeCheck className="size-4 text-primary" aria-hidden /> Posted by an agent Verified by Concordium
+                    <a
+                      className="font-mono text-xs text-muted-foreground underline underline-offset-2"
+                      href={`https://agent-registry-mcp.concordium.com/v1/check-badge/${task.agentBadge}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Agent Registry {task.agentBadge}
+                    </a>
+                  </p>
+                )}
                 {needs.length > 0 && (
                   <p className="flex items-center gap-2 text-foreground">
                     <PointMark className="h-2.5 w-1.25 text-primary" /> Needs {needs.join(" · ")}
@@ -364,6 +376,15 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
             </p>
             <PrivateReviewNote review={verdict.privateReview} proof={proof} />
           </section>
+        )}
+
+        {task.fundedAt && (
+          <p className="text-sm text-muted-foreground">
+            <Link className="underline underline-offset-2" href={`/tasks/${task.id}/record`}>
+              Accountability record
+            </Link>{" "}
+            · who asked, who was accountable, and how it was checked and paid.
+          </p>
         )}
 
         <section className="flex flex-col gap-4">

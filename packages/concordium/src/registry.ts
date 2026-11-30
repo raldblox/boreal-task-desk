@@ -85,6 +85,37 @@ export async function checkRegistryBadge(badge: string, network: RegistryNetwork
 }
 
 /**
+ * The registry's answer about a badge, judged for periodic re-checks: `valid` (on-chain, Active,
+ * card matching its pinned hash), `lapsed` (the registry says no), or `unknown` (it didn't
+ * answer: try again later, change nothing). Never throws.
+ */
+export async function judgeBadge(
+  badge: string,
+  network: RegistryNetwork,
+  fetchImpl: Fetch = fetch,
+): Promise<{ outcome: "valid" | "lapsed" | "unknown"; ownerAccount: string | null; registryStatus: string | null; cardSha256: string | null; detail: string | null }> {
+  let verdict: BadgeVerdict;
+  try {
+    verdict = await registryBadgeVerdict(badge, network, fetchImpl);
+  } catch (error) {
+    // "isn't in the Agent Registry" is a no; anything else (timeouts, 5xx) is no answer.
+    const notFound = error instanceof BadgeError && /isn't in the Agent Registry|is a base58/.test(error.message);
+    return { outcome: notFound ? "lapsed" : "unknown", ownerAccount: null, registryStatus: null, cardSha256: null, detail: error instanceof Error ? error.message : String(error) };
+  }
+  const checks = verdict.checks ?? {};
+  const base = {
+    ownerAccount: verdict.on_chain?.owner_account ?? null,
+    registryStatus: verdict.on_chain?.status ?? null,
+    cardSha256: verdict.on_chain?.metadata_hash_hex ?? null,
+  };
+  if (!checks.on_chain_agent_found || !base.ownerAccount) return { outcome: "lapsed", ...base, detail: `the badge isn't registered on ${network}` };
+  if (!checks.status_active || base.registryStatus !== "Active") return { outcome: "lapsed", ...base, detail: "the registry entry was revoked" };
+  if (!checks.card_fetched) return { outcome: "unknown", ...base, detail: "the registry couldn't fetch the agent's card" };
+  if (!checks.hash_matches_on_chain) return { outcome: "lapsed", ...base, detail: "the agent's card no longer matches the hash pinned on-chain" };
+  return { outcome: "valid", ...base, detail: null };
+}
+
+/**
  * Concordium's official Agent Registry on each network: the CAIP-2 chain id (the genesis hash's
  * first 32 hex characters) and the CIS-8004 and CIS-8 contracts. Mainnet's are in Concordium's
  * docs; testnet's are what the registry's own build_agent_card puts in a testnet card.

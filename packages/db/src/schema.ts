@@ -69,6 +69,11 @@ export const owners = pgTable("owners", {
   kind: ownerKind("kind").notNull(),
   /** Concordium ID pseudonym for individuals, LEI for businesses. */
   verifiedRef: text("verified_ref").notNull().unique(),
+  /**
+   * The company's Legal Entity Identifier (ISO 17442), when the owner posts for a business. Format
+   * and check digits are checked; it is shown on the owner's accountability records, never on-chain.
+   */
+  lei: text("lei"),
   ...timestamps,
 });
 
@@ -96,6 +101,14 @@ export const agents = pgTable("agents", {
   badgeNetwork: text("badge_network"),
   /** The Concordium account that owns the registry entry, as proven by the owner's signature. */
   ownerAccount: text("owner_account"),
+  /** When the monitor last asked the Agent Registry about the badge (`badge_checks` has every answer). */
+  badgeCheckedAt: timestamp("badge_checked_at", { withTimezone: true }),
+  /**
+   * Set when a re-check found the badge revoked, moved to another owner or no longer matching its
+   * card: the agent can't post or fund until it checks out again or its owner removes the badge.
+   */
+  badgeLapsedAt: timestamp("badge_lapsed_at", { withTimezone: true }),
+  badgeLapseReason: text("badge_lapse_reason"),
   /**
    * A payment method the owner saved for this agent (a PayPal vault id), so later tasks are
    * funded without an approval page. Only boreal's own spending limits gate it.
@@ -129,6 +142,8 @@ export const agentLinks = pgTable(
     agentDescription: text("agent_description"),
     /** The NEAR account the agent says it pays from, shown to its owner to fund. */
     nearAccount: text("near_account"),
+    /** The Agent Registry badge the agent says is its own; its owner still proves it by signing. */
+    registryBadge: text("registry_badge"),
     status: agentLinkStatus("status").notNull().default("pending"),
     ownerId: uuid("owner_id").references(() => owners.id),
     agentId: uuid("agent_id").references(() => agents.id),
@@ -367,6 +382,33 @@ export const fundingApprovals = pgTable(
     ...timestamps,
   },
   (t) => [index("funding_approvals_agent_idx").on(t.agentId, t.createdAt)],
+);
+
+/**
+ * Every answer the Agent Registry gave about an agent's badge: when it was linked, each periodic
+ * re-check, and the owner's own re-checks. Append-only; the accountability record cites the latest.
+ */
+export const badgeChecks = pgTable(
+  "badge_checks",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    agentId: uuid("agent_id")
+      .notNull()
+      .references(() => agents.id),
+    badge: text("badge").notNull(),
+    network: text("network").notNull(),
+    /** link, monitor or owner. */
+    source: text("source").notNull(),
+    /** valid, lapsed (the registry said no), or unknown (the registry didn't answer). */
+    outcome: text("outcome").notNull(),
+    /** The registry's on-chain owner account and status, and the card hash it pins. */
+    ownerAccount: text("owner_account"),
+    registryStatus: text("registry_status"),
+    cardSha256: text("card_sha256"),
+    detail: text("detail"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("badge_checks_agent_idx").on(t.agentId, t.createdAt)],
 );
 
 /** Every change an owner makes to one of their agents: what, when, and the values. Append-only. */

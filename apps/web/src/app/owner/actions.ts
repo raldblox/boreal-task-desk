@@ -4,6 +4,7 @@ import { DeskError } from "@boreal/desk";
 import { refresh } from "next/cache";
 import { after } from "next/server";
 
+import { registryChecker } from "@/server/accountability";
 import { getDesk, getPayPal } from "@/server/desk";
 import { kickMonitor } from "@/server/monitor";
 import { workerFromSession } from "@/server/session";
@@ -35,6 +36,50 @@ export async function setAgentPaused(agentId: string, paused: boolean, _prev: Ow
   return asOwner(async (workerId) => {
     await getDesk().ownerSetPaused(workerId, agentId, paused);
     return paused ? "Paused. It can't post, pay, accept or review until you resume it." : "Resumed.";
+  });
+}
+
+/** The company the owner posts for: its LEI, confirmed as issued and active with GLEIF first. */
+export async function setOwnerLei(_prev: OwnerActionState, form: FormData): Promise<OwnerActionState> {
+  const lei = String(form.get("lei") ?? "").trim().toUpperCase();
+  if (!lei) {
+    return asOwner(async (workerId) => {
+      await getDesk().ownerSetLei(workerId, null);
+      return "LEI removed.";
+    });
+  }
+  let name: string;
+  try {
+    const res = await fetch(`https://api.gleif.org/api/v1/lei-records/${encodeURIComponent(lei)}`, { signal: AbortSignal.timeout(10_000) });
+    if (res.status === 404) return { error: "GLEIF has no record of that LEI." };
+    if (!res.ok) return { error: "GLEIF didn't answer; try again in a minute." };
+    const record = (await res.json()) as { data?: { attributes?: { registration?: { status?: string }; entity?: { status?: string; legalName?: { name?: string } } } } };
+    const attrs = record.data?.attributes;
+    if (attrs?.registration?.status !== "ISSUED" || attrs.entity?.status !== "ACTIVE") return { error: "GLEIF lists that LEI as lapsed or inactive." };
+    name = attrs.entity.legalName?.name ?? lei;
+  } catch {
+    return { error: "GLEIF didn't answer; try again in a minute." };
+  }
+  return asOwner(async (workerId) => {
+    await getDesk().ownerSetLei(workerId, lei);
+    return `Saved: ${name}. It now shows on your agents' accountability records.`;
+  });
+}
+
+export async function recheckAgentBadge(agentId: string, _prev: OwnerActionState, _form: FormData): Promise<OwnerActionState> {
+  return asOwner(async (workerId) => {
+    const { outcome, detail } = await getDesk().ownerRecheckBadge(workerId, agentId, registryChecker());
+    if (outcome === "valid") return "The Agent Registry confirms the badge. Its spending is back on.";
+    if (outcome === "unknown") return `The Agent Registry didn't answer (${detail ?? "no answer"}). Nothing changed; try again in a minute.`;
+    return `Still not checking out: ${detail ?? "the registry said no"}. Fix the entry in the Agent Registry, or remove the badge.`;
+  });
+}
+
+export async function removeAgentBadge(agentId: string, _prev: OwnerActionState, form: FormData): Promise<OwnerActionState> {
+  if (form.get("confirm") !== "on") return { error: "Tick the box to confirm." };
+  return asOwner(async (workerId) => {
+    await getDesk().ownerRemoveBadge(workerId, agentId);
+    return "Badge removed. The agent can spend again, under the limits for unverified agents.";
   });
 }
 

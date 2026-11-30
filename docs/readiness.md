@@ -253,6 +253,9 @@ Each has a recommendation; none blocks the others.
 
 14. **A first passkey for each admin on boreal.work.** `/admin` now needs one on mainnet. Set `ADMIN_PASSKEY_ENROLL_CODE` (16+ characters) in the mainnet project, enrol two keys at `/admin-passkey`, then remove the variable (README, Admin). Until then nobody can open `/admin` on boreal.work after the next deploy: do this at the deploy.
 15. **Which chain and token for the EVM rail.** Built for USDC on Base by default, but nothing is baked in. Recommendation: Base, Circle's USDC; follow `docs/evm.md`, testnet first.
+16. **Re-pin testnet.boreal.work's card hash (2026-11-30).** The registry reports agent #980 active but `hash_matches_on_chain: false` (served `2f73488f…`, pinned `49ea631c…`). Recommendation: pin the served hash with the owner wallet (`docs/registry.md`, step 1.5) before recording the Concordium demo.
+17. **A lawful route back for ID-App-only owners and workers.** The accountability record names a badged agent's registry owner account, where Concordium's identity disclosure starts; a person verified only through the ID App proof has no account on file, only a keyed hash. Recommendation: keep the proof's credential id encrypted under a key held outside the database, released only on a court order; needs a privacy review and a privacy-policy line first (`docs/concordium-production.md`, section 4).
+18. **Badge lapse on a changed card.** A badged agent whose Agent Card changes lapses until its owner pins the new hash. Recommendation: keep it (a changed card is a changed agent), and tell owners at linking.
 
 ## Gaps
 

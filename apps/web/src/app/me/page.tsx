@@ -9,7 +9,7 @@ import { after } from "next/server";
 import { Suspense } from "react";
 
 import { linkConcordium } from "@/app/actions";
-import { disconnectAgentPayPal, revokeAgentKey, setAgentLimits, setAgentPaused } from "@/app/owner/actions";
+import { disconnectAgentPayPal, recheckAgentBadge, setOwnerLei, removeAgentBadge, revokeAgentKey, setAgentLimits, setAgentPaused } from "@/app/owner/actions";
 import { LoadingPanel } from "@/components/loader";
 import { PayPalLoginButton, PayPalMark } from "@/components/paypal-brand";
 import { CopyBlock } from "@/components/copy-block";
@@ -29,6 +29,7 @@ import { DevWallet } from "@/components/worker-forms";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { attributeLabel, posterStatus, usd, when, workerHandle } from "@/lib/format";
 import { NETWORK, SITE } from "@/content/agent-guide";
 import { gatedEnv, getAddons } from "@/server/addons";
@@ -678,6 +679,7 @@ async function MyAgents() {
   // Limits, spend and the owner's controls per agent (RS-1, RS-2).
   const desk = getDesk();
   const overview = await desk.ownerAgentsOverview(worker.workerId);
+  const lei = await desk.ownerLei(worker.workerId);
   const activity = new Map(
     await Promise.all(
       overview.map(async (o) => [o.id, await desk.ownerAgentActivity(worker.workerId, o.id, 5).catch(() => ({ payments: [], changes: [] }))] as const),
@@ -690,6 +692,18 @@ async function MyAgents() {
         description="Agents you approved. Each spends only within the limits you set, and only from what you saved for it."
         action={<MoreLink href="/agents">Add another agent</MoreLink>}
       />
+      <details className="rounded-xl border p-4 text-sm">
+        <summary className="cursor-pointer">{lei ? `Posting for a company: LEI ${lei}` : "Posting for a company? Add its LEI"}</summary>
+        <div className="mt-3 flex flex-col gap-2">
+          <p className="text-muted-foreground">
+            A Legal Entity Identifier names the company that answers for your agents. It&apos;s checked with GLEIF and shown on your agents&apos;
+            accountability records. Leave it empty to remove it.
+          </p>
+          <OwnerActionForm action={setOwnerLei} label="Save LEI">
+            <Input name="lei" defaultValue={lei ?? ""} maxLength={20} placeholder="20 characters, e.g. 5493001KJTIIGC8Y1R12" className="max-w-sm font-mono" />
+          </OwnerActionForm>
+        </div>
+      </details>
       <div className="flex flex-col gap-4">
         {agents.map((agent) => {
           const o = overview.find((row) => row.id === agent.id);
@@ -704,9 +718,30 @@ async function MyAgents() {
                 <p className="min-w-0 flex-1 truncate text-lg font-light tracking-tight">{agent.name}</p>
                 {o && (o.paused ? <Badge variant="destructive">Paused</Badge> : o.hasKey ? <Badge variant="secondary">Active</Badge> : <Badge variant="outline">No key</Badge>)}
                 {o && <Badge variant="outline">{o.spendingMode === "ask" ? "Asks you first" : "Pays on its own"}</Badge>}
-                {agent.badgeVerifiedAt && getAddons().on("concordium") && <Badge>Verified by Concordium</Badge>}
+                {agent.badgeVerifiedAt && getAddons().on("concordium") && (o?.badgeLapse ? <Badge variant="destructive">Badge lapsed</Badge> : <Badge>Verified by Concordium</Badge>)}
                 {agent.testMode && <Badge variant="outline">Test money</Badge>}
               </div>
+
+              {/* A lapsed badge pauses spending: the owner hears it first */}
+              {o?.badgeLapse && (
+                <div className="flex flex-col gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4">
+                  <p className="text-sm">
+                    <span className="font-medium">{agent.name}&apos;s Verified by Concordium badge stopped checking out</span>{" "}
+                    <span className="text-muted-foreground">
+                      ({o.badgeLapse.reason ?? "the Agent Registry said no"}, {when(o.badgeLapse.at)}). It can&apos;t post or pay until the badge
+                      checks out again or you remove it. Tasks already paid for carry on.
+                    </span>
+                  </p>
+                  <div className="flex flex-wrap items-start gap-4">
+                    <OwnerActionForm action={recheckAgentBadge.bind(null, agent.id)} label="Check the registry again" variant="default" />
+                    <OwnerActionForm
+                      action={removeAgentBadge.bind(null, agent.id)}
+                      label="Remove the badge"
+                      confirm="Remove it: the agent goes back to the limits for unverified agents."
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* A payment waiting for the owner comes before anything else */}
               {o?.approvalsWaiting.map((a) => (
@@ -860,6 +895,9 @@ const OWNER_ACTION: Record<string, string> = {
   set_limits: "Changed its limits or mode",
   disconnect_payment: "Disconnected the saved PayPal account",
   approve_payment: "Approved a payment",
+  badge_lapsed: "Its badge stopped checking out in the Agent Registry",
+  badge_restored: "Its badge checks out again",
+  badge_removed: "Removed its badge",
   decline_payment: "Declined a payment",
 };
 

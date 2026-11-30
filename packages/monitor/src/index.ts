@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { loadReviewer, type Reviewer } from "@boreal/brain";
 import { addonEnv, deskVerification, readAddons } from "@boreal/core";
-import { type Concordium, loadConcordium, type PaymentRail, type Payments } from "@boreal/concordium";
+import { type Concordium, judgeBadge, loadConcordium, type PaymentRail, type Payments } from "@boreal/concordium";
 import { and, type Database, eq, leases, lt } from "@boreal/db";
 import {
   addressesFromEnv,
@@ -12,6 +12,7 @@ import {
   ledgerEscrowBalance,
   outboxTransferJournal,
   type ReadFile,
+  type BadgeChecker,
   runAiReview,
 } from "@boreal/desk";
 import { deleteSubmissionFiles, readSubmissionBytes } from "@boreal/files";
@@ -42,6 +43,10 @@ export interface TickReport {
   escrowGap: number | null;
   /** Rails whose payouts and refunds are held: escrow is short, or couldn't be read. */
   pausedRails: string[];
+  /** Agent Registry badges re-checked this tick: how many, and how many lapsed or came back. */
+  badges: { checked: number; lapsed: number; restored: number; unknown: number } | null;
+  /** Accountability records sealed this tick (final tasks whose money has settled). */
+  sealedRecords: number;
   /** What the retention step deleted: results whose files went, how many files, old sign-in hashes. */
   retention: { results: number; files: number; clientHashes: number } | null;
   errors: string[];
@@ -59,6 +64,11 @@ export interface MonitorDeps {
   deleteFiles?: DeleteFiles | null;
   /** boreal on NEAR Agent Market: hires in, deliverables out. */
   market?: MarketBridge | null;
+  /**
+   * Asks Concordium's Agent Registry about a badge. Set when the Concordium add-on is on; the
+   * monitor then re-checks every linked badge every few hours.
+   */
+  badgeChecker?: BadgeChecker | null;
   /** False leaves screening to people in /admin (AI_SCREENING=off); the AI still reviews. */
   aiScreening?: boolean;
   now?: () => Date;
@@ -93,6 +103,7 @@ export function createMonitor({
   deleteFiles = null,
   market = null,
   aiScreening = true,
+  badgeChecker = null,
   now = () => new Date(),
 }: MonitorDeps): Monitor {
   return {
@@ -109,6 +120,8 @@ export function createMonitor({
         escrowGap: null,
         pausedRails: [],
         retention: null,
+        badges: null,
+        sealedRecords: 0,
         errors: [],
       };
       const holder = randomUUID();
@@ -148,6 +161,17 @@ export function createMonitor({
             report.retention = await desk.applyRetention(deleteFiles);
           });
         }
+        if (badgeChecker) {
+          await step("recheck-badges", async () => {
+            report.badges = await desk.recheckAgentBadges(badgeChecker, { limit: 10 });
+            if (report.badges.lapsed > 0) {
+              report.errors.push(`${report.badges.lapsed} agent ${report.badges.lapsed === 1 ? "badge" : "badges"} stopped checking out in the Agent Registry: their spending is paused and their owners told`);
+            }
+          });
+        }
+        await step("seal-records", async () => {
+          report.sealedRecords = await desk.sealAccountabilityRecords({ readFile, limit: 20 });
+        });
         if (reviewer) {
           await step("ai-review", async () => {
             report.ai = await runAiReview(desk, reviewer, { readFile, limit: aiLimit, screen: aiScreening });
@@ -212,7 +236,12 @@ export async function loadMonitor(db: Database, raw: Record<string, string | und
   const desk = createDesk({ db, concordium, payments, rails, addresses: addressesFromEnv(env), requireBadge: env.REQUIRE_AGENT_BADGE === "1", verification: deskVerification(readAddons(raw)) });
   const reviewer = await loadReviewer(env);
   const market = loadMarketBridge(db, desk, env, { near });
-  return createMonitor({ db, desk, concordium, payments, reviewer, readFile: readSubmissionBytes, deleteFiles: deleteSubmissionFiles, market, aiScreening: env.AI_SCREENING !== "off" });
+  // Badges are re-checked only where the Concordium add-on is on (addonEnv keeps its settings out otherwise).
+  // Re-checks ask the real Agent Registry, so they're off with the stand-in adapters (local
+  // only), whose demo badges no registry knows.
+  const badgeChecker: BadgeChecker | null =
+    readAddons(raw).on("concordium") && env.CONCORDIUM_MODE !== "dev" ? (badge, network) => judgeBadge(badge, network) : null;
+  return createMonitor({ db, desk, concordium, payments, reviewer, readFile: readSubmissionBytes, deleteFiles: deleteSubmissionFiles, market, aiScreening: env.AI_SCREENING !== "off", badgeChecker });
 }
 
 /** A one-line summary for logs, or null when the tick did nothing worth saying. */
@@ -222,6 +251,8 @@ export function describeTick(r: TickReport): string | null {
     r.expiredClaims && `${r.expiredClaims} claims expired`,
     r.expiredDeadlines && `${r.expiredDeadlines} deadlines expired`,
     r.closedWindows && `${r.closedWindows} verdicts final`,
+    r.sealedRecords && `${r.sealedRecords} accountability records sealed`,
+    r.badges && (r.badges.lapsed || r.badges.restored) && `badges: ${r.badges.lapsed} lapsed, ${r.badges.restored} restored`,
     r.escalatedReviews && `${r.escalatedReviews} unreviewed submissions to boreal.work's reviewers`,
     r.retention && (r.retention.results || r.retention.clientHashes) &&
       `retention: ${r.retention.files} files from ${r.retention.results} results deleted, ${r.retention.clientHashes} old sign-in hashes cleared`,

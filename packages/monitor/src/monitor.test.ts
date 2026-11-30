@@ -223,3 +223,25 @@ describe("overdue work", () => {
     expect((await desk.getTask(requester, task.id)).status).toBe("disputed");
   });
 });
+
+describe("badges", () => {
+  it("re-checks linked badges with the registry and reports a lapse", async () => {
+    await db.update(agents).set({ registryId: "JyP9XtT2fKaQLnJ9zbkRa", badgeVerifiedAt: clock, badgeNetwork: "testnet", ownerAccount: "acct" }).where(eq(agents.id, requester.role === "requester" ? requester.agentId : ""));
+    const asked: string[] = [];
+    const report = await createMonitor({
+      db,
+      desk,
+      concordium: null,
+      reviewer: null,
+      readFile: async () => null,
+      now: () => clock,
+      badgeChecker: async (badge) => {
+        asked.push(badge);
+        return { outcome: "lapsed", ownerAccount: "acct", registryStatus: "Revoked", cardSha256: null, detail: "the registry entry was revoked" };
+      },
+    }).tick();
+    expect(asked).toEqual(["JyP9XtT2fKaQLnJ9zbkRa"]);
+    expect(report.badges).toMatchObject({ checked: 1, lapsed: 1 });
+    expect(report.errors.join(" ")).toMatch(/stopped checking out/);
+  });
+});

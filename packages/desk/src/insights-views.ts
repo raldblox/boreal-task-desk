@@ -117,7 +117,7 @@ export function insightsViews(db: Database) {
     async myEarnings(caller: Caller) {
       const workerId = asWorker(caller);
       const list = await db
-        .select({ task: tasks, requesterKind: agents.kind, badged: sql<boolean>`${agents.badgeVerifiedAt} is not null` })
+        .select({ task: tasks, requesterKind: agents.kind, badged: sql<boolean>`${agents.badgeVerifiedAt} is not null and ${agents.badgeLapsedAt} is null` })
         .from(tasks)
         .innerJoin(agents, eq(agents.id, tasks.agentId))
         .where(and(eq(tasks.claimedBy, workerId), eq(tasks.test, false)))

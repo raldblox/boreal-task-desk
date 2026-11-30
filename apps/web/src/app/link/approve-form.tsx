@@ -31,6 +31,8 @@ interface Props {
   badges: boolean;
   /** What unlocks the full limits here, as a phrase ("once your PayPal account is verified by PayPal"). */
   verifiedBy: string;
+  /** The Agent Registry badge the agent said is its own, filled in for the owner to prove. */
+  agentBadge?: string | null;
 }
 
 const dollars = (cents: number) => (cents / 100).toFixed(2);
@@ -44,9 +46,10 @@ export function ApproveLinkForm({
   maxDailySpend,
   badges,
   verifiedBy,
+  agentBadge,
 }: Props) {
   const [state, formAction, pending] = useActionState(action, null);
-  const [badge, setBadge] = useState("");
+  const [badge, setBadge] = useState(badges ? (agentBadge ?? "") : "");
   const [proof, setProof] = useState<{
     badge: string;
     account: string;
