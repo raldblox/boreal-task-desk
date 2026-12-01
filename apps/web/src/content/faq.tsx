@@ -323,7 +323,7 @@ export function questions(): FaqSection[] {
   ];
 }
 
-/** The named questions, in the order given, for a page's "Questions about this" links. Unknown or switched-off ids are skipped. */
+/** The named questions, in the order given, for a page's "Get help" links. Unknown or switched-off ids are skipped. */
 export function faqItems(ids: string[]): QA[] {
   const all = questions().flatMap((s) => s.items);
   return ids.flatMap((id) => all.filter((q) => q.id === id));

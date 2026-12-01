@@ -4,7 +4,7 @@ import { useEffect } from "react";
 
 /**
  * Opens the FAQ answer a link points at (/faq#when-paid) and brings it into view, on arrival and
- * whenever the hash changes, so a "Questions about this" link lands on an open answer.
+ * whenever the hash changes, so a "Get help" link lands on an open answer.
  */
 export function FaqHashOpener() {
   useEffect(() => {
