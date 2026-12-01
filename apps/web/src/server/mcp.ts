@@ -679,7 +679,25 @@ export function registerTools(server: McpServer): void {
         const content: ToolContent[] = [
           {
             type: "text",
-            text: JSON.stringify({ submittedAt: submission.createdAt, text: submission.text, files: submission.fileUrls.length }, null, 2),
+            text: JSON.stringify(
+              {
+                submittedAt: submission.createdAt,
+                text: submission.text,
+                files: submission.fileUrls.length,
+                fileHashes: submission.capture?.records.map((r) => ({ sha256: r.sha256, receivedAt: r.receivedAt })) ?? [],
+                capture: submission.capture
+                  ? {
+                      challengeWord: submission.capture.finding.challengeWord,
+                      distanceFromPlaceM: submission.capture.finding.distanceM,
+                      insidePlaceRadius: submission.capture.finding.inArea,
+                      concerns: submission.capture.finding.concerns,
+                    }
+                  : null,
+                workerTrackRecord: await desk.workerTrackRecord(submission.workerId),
+              },
+              null,
+              2,
+            ),
           },
         ];
         for (const path of submission.fileUrls) {

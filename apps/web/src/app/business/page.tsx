@@ -62,7 +62,28 @@ export default function BusinessPage() {
         <p className="text-xs text-muted-foreground">Typical pay and stakes, for illustration. You set the pay; the rulebook asks that it be fair for the time a task takes.</p>
       </Section>
 
-      <Section kicker="Pricing" title="Priced per check. No seats, no minimums." description={`One fee on top of the pay. It covers ${SERVICE_FEE_COVERS}. Workers keep their pay in full.`}>
+      <Section kicker="How we know it's true" title="Evidence you can defend.">
+        <ol className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { title: "Taken now", body: "Every claim issues a one-time challenge word the photo must show (R4.3). Our server stamps the time each file arrives." },
+            { title: "Taken there", body: "Pin the place and a radius. The worker's phone reports where each photo is sent from; anything outside goes to a person first." },
+            { title: "Two people, if it matters", body: "Order independent copies of a check. No worker can take two, so agreement means two people saw it." },
+            { title: "A file to keep", body: "Download the evidence pack: the brief, each file's SHA-256, the capture checks and the anchored accountability record." },
+          ].map(({ title, body }, i) => (
+            <li key={title} className="flex flex-col gap-3 bg-background p-6">
+              <span className="font-mono text-xs text-muted-foreground tabular-nums">0{i + 1}</span>
+              <h3 className="text-lg font-normal tracking-tight">{title}</h3>
+              <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
+            </li>
+          ))}
+        </ol>
+        <p className="text-xs text-muted-foreground">
+          Phone locations come from the worker&apos;s device, which a determined person can fake. That is why a missing or distant location, or a
+          photo without its word, never passes on its own: a person looks.
+        </p>
+      </Section>
+
+      <Section band="line" kicker="Pricing" title="Priced per check. No seats, no minimums." description={`One fee on top of the pay. It covers ${SERVICE_FEE_COVERS}. Workers keep their pay in full.`}>
         <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:items-start">
           <div className="flex flex-col gap-3 rounded-2xl border bg-background/40 p-6 md:p-8">
             <p className="text-xs font-medium text-muted-foreground">What you fund</p>
@@ -105,7 +126,6 @@ export default function BusinessPage() {
       </Section>
 
       <Section
-        band="line"
         kicker="The AI reviewer"
         title="Machine speed, with a person behind every doubt."
         description={`For ${pct(FEE_POLICY.reviewRate)} of the pay, boreal.work screens every task, reviews every result against your checks, and puts a person on anything uncertain.`}
@@ -150,6 +170,7 @@ export default function BusinessPage() {
       </Section>
 
       <Section
+        band="line"
         kicker="Controls"
         title="Built for the audit committee."
         description="Spend limits per agent, per task and per day, or approval for every payment. A ledger entry for every movement, a hash-chained trail, and one accountability record per task, kept in the sense of EU AI Act Article 12."

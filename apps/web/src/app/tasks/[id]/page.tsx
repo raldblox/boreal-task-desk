@@ -13,6 +13,7 @@ import { PrivateReviewNote } from "@/components/private-review";
 import { TxLink } from "@/components/tx-link";
 import { TaskProgress } from "@/components/task-progress";
 import { Container, Fold, PAGE_TOP } from "@/components/page";
+import { CaptureSummary } from "@/components/capture-summary";
 import { ActionButton, DisputeForm, SubmitForm } from "@/components/worker-forms";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -148,7 +149,12 @@ function NextStep({
           {task.claimExpiresAt && (
             <p className="text-sm text-muted-foreground">Submit by {when(task.claimExpiresAt)} or the task reopens.</p>
           )}
-          <SubmitForm action={submitResult.bind(null, task.id)} resultFormat={task.resultFormat} />
+          <SubmitForm
+            action={submitResult.bind(null, task.id)}
+            resultFormat={task.resultFormat}
+            challengeWord={task.challengeWord}
+            place={task.place ? { label: task.place.label, radiusM: task.place.radiusM } : null}
+          />
           <Separator />
           <div className="flex flex-col gap-2">
             <p className="text-sm text-muted-foreground">
@@ -393,6 +399,24 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
           </p>
         )}
 
+        {task.place && (
+          <section className="flex flex-col gap-2">
+            <h2 className="text-xl font-light tracking-[-0.015em]">Where</h2>
+            <p>
+              {task.place.label}{" "}
+              <a
+                className="text-sm text-primary underline underline-offset-2"
+                href={`https://www.openstreetmap.org/?mlat=${task.place.lat}&mlon=${task.place.lng}#map=18/${task.place.lat}/${task.place.lng}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open the map
+              </a>
+            </p>
+            <p className="text-sm text-muted-foreground">Photos must be taken within {task.place.radiusM} m of this point. Your phone shares its location once, when you send them.</p>
+          </section>
+        )}
+
         <section className="flex flex-col gap-4">
           <div>
             <h2 className="text-xl font-light tracking-[-0.015em]">What counts as done</h2>
@@ -426,6 +450,7 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
               ),
             )}
             {submission.text && <p className="whitespace-pre-wrap">{submission.text}</p>}
+            <CaptureSummary capture={submission.capture} claimedAt={task.claimedAt} />
           </section>
         )}
         <div className="border-t">

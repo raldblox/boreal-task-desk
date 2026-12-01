@@ -1,4 +1,4 @@
-import { TASK_STATUSES } from "@boreal/core";
+import { type CaptureFinding, type CaptureRecord, TASK_STATUSES, type TaskPlace } from "@boreal/core";
 import {
   bigserial,
   boolean,
@@ -246,6 +246,14 @@ export const tasks = pgTable(
     paymentRail: paymentRail("payment_rail"),
     claimedBy: uuid("claimed_by").references(() => workers.id),
     claimExpiresAt: timestamp("claim_expires_at", { withTimezone: true }),
+    /** When the current claim began: photos are checked against it (R4.3). */
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    /** Issued at each claim; a photo result shows it (R4.3). */
+    challengeWord: text("challenge_word"),
+    /** Where the task is done; photos are checked against it. Null when it has no single place. */
+    place: jsonb("place").$type<TaskPlace>(),
+    /** Tasks posted together as independent checks of one thing: no worker may take two of them. */
+    groupId: uuid("group_id"),
     /** Reviewer whose verdict stands; paid the review fee once the task is final. */
     reviewerRef: text("reviewer_ref"),
     verdictAt: timestamp("verdict_at", { withTimezone: true }),
@@ -281,6 +289,8 @@ export const submissions = pgTable(
       .references(() => workers.id),
     text: text("text"),
     fileUrls: jsonb("file_urls").$type<string[]>().notNull(),
+    /** What the server recorded of each file (hash, time received, phone location) and the checks made of it. */
+    capture: jsonb("capture").$type<{ records: CaptureRecord[]; finding: CaptureFinding }>(),
     /** When the result's files were deleted (90 days after the task was final); `fileUrls` is then empty. */
     filesDeletedAt: timestamp("files_deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

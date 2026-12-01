@@ -1,5 +1,5 @@
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, normalize } from "node:path";
 
@@ -45,6 +45,27 @@ export async function saveSubmissionFile(taskId: string, file: File): Promise<st
     await put(path, file, { access: "private", contentType: file.type, addRandomSuffix: false });
   }
   return path;
+}
+
+/**
+ * Saves a result file and records what the server knows of it: its SHA-256, size and type, when it
+ * arrived, and the phone's location the browser sent with it. The shape is @boreal/core's
+ * CaptureRecord.
+ */
+export async function saveCapturedFile(
+  taskId: string,
+  file: File,
+  device: { lat: number; lng: number; accuracyM: number; at: string } | null,
+  receivedAt: Date,
+) {
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const path = await saveSubmissionFile(taskId, file);
+  // The web form re-encodes photos in the browser (to fit the upload), which drops their own
+  // metadata, so the time and place a photo claims for itself aren't read here: the server's
+  // receipt time and the phone's location are the evidence. The fields stay for callers that
+  // send original files.
+  return { path, sha256, bytes: bytes.length, contentType: file.type, receivedAt: receivedAt.toISOString(), device, takenAt: null, exifLocation: null };
 }
 
 export async function readSubmissionFile(path: string): Promise<{ body: FileBody; contentType: string } | null> {

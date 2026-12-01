@@ -1,4 +1,5 @@
 import type { Reviewer } from "@boreal/brain";
+import { describeCapture } from "@boreal/core";
 
 import type { Caller, Desk } from "./desk";
 import { DeskError } from "./errors";
@@ -76,6 +77,11 @@ export async function runAiReview(
     await guarded(async () => {
       const submission = await desk.getSubmission(AI_REVIEWER, task.id);
       if (!submission) return settleUndecided(task.id, { outcome: "needs_human", reason: "no submission found" });
+      // Where or when the photos were taken doesn't check out: a person looks before any verdict (R5.5).
+      const concerns = submission.capture?.finding.concerns ?? [];
+      if (concerns.length > 0) {
+        return settleUndecided(task.id, { outcome: "needs_human", reason: `capture check: ${concerns.join("; ")}` });
+      }
       const files = await Promise.all(submission.fileUrls.map((path) => options.readFile(path)));
       if (files.some((f) => f === null)) {
         return settleUndecided(task.id, { outcome: "needs_human", reason: "a submitted file could not be read" });
@@ -85,6 +91,7 @@ export async function runAiReview(
         acceptanceCriteria: task.acceptanceCriteria,
         resultFormat: task.resultFormat,
         submission: { text: submission.text, files: files as { bytes: Buffer; contentType: string }[] },
+        capture: submission.capture ? describeCapture(submission.capture.finding, submission.capture.records, task.claimedAt) : undefined,
       });
       if ("reason" in result) return settleUndecided(task.id, result);
       await desk.recordVerdict(AI_REVIEWER, task.id, result);
@@ -107,6 +114,7 @@ export async function runAiReview(
         acceptanceCriteria: task.acceptanceCriteria,
         resultFormat: task.resultFormat,
         submission: { text: submission.text, files: files as { bytes: Buffer; contentType: string }[] },
+        capture: submission.capture ? describeCapture(submission.capture.finding, submission.capture.records, task.claimedAt) : undefined,
         verdict: context.verdict,
         statements: context.statements,
       });

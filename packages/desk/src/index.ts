@@ -2,6 +2,7 @@ export * from "./owner";
 export * from "./controls";
 export { type ClosingCheck, type DeleteFiles, RETENTION } from "./accounts";
 export type { StoredPasskey } from "./passkeys";
+export type { TrackRecord } from "./track-record";
 export { CONTACT_LIMITS, CONTACT_TOPICS, type ContactMessage, type ContactTopic } from "./contact";
 export { type Caller, type ConcordiumIdentity, createDesk, type Desk, type DeskOptions, type FundingPayment, type PayPalIdentity, type RequesterKind } from "./desk";
 export { DeskError, type DeskErrorCode } from "./errors";

@@ -19,6 +19,8 @@ import { ActionButton, DisputeForm } from "@/components/worker-forms";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { RuleRefs } from "@/components/rule-refs";
+import { CaptureSummary } from "@/components/capture-summary";
+import { TrackRecordLine } from "@/components/track-record";
 import { LoadingPanel } from "@/components/loader";
 import { attributeLabel, posterStatus, usd, when } from "@/lib/format";
 import { gatedEnv } from "@/server/addons";
@@ -28,7 +30,7 @@ import { kickMonitorSoon } from "@/server/monitor";
 import { posterFromSession } from "@/server/poster";
 import { SERVICE_FEE_COVERS } from "@/content/fees";
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ posted?: string; funded?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ posted?: string; funded?: string; pair?: string }> };
 
 // The rules a requester's fail can cite: the review rules a result can break.
 const REVIEW_RULES = RULES.filter((r) => r.stage === "review" && r.id !== "R4.4").map(({ id, text }) => ({ id, text }));
@@ -252,11 +254,13 @@ async function PostedTask({ params, searchParams }: Props) {
   }
   // Someone is watching their task: move timers and payouts along now.
   after(kickMonitorSoon);
-  const [submission, verdict, query, proof] = await Promise.all([
+  const [submission, verdict, query, proof, trackRecord, others] = await Promise.all([
     desk.getSubmission(poster.requester, id),
     desk.getVerdict(poster.requester, id),
     searchParams,
     desk.getReviewProof(poster.requester, id),
+    task.claimedBy ? desk.workerTrackRecord(task.claimedBy) : Promise.resolve(null),
+    task.groupId ? desk.independentChecks(poster.requester, id) : Promise.resolve([]),
   ]);
   const status = posterStatus(task);
 
@@ -292,8 +296,28 @@ async function PostedTask({ params, searchParams }: Props) {
       <div className="flex flex-col gap-6 lg:order-1">
         {query.posted && task.status === "awaiting_funding" && (
           <Alert>
-            <AlertDescription>Posted. Pay below to send it to screening.</AlertDescription>
+            <AlertDescription>
+              Posted. Pay below to send it to screening.
+              {query.pair === "1" && " Your second, independent check is posted too: fund it from the list below."}
+              {query.pair === "failed" && " The second, independent check couldn't be posted (you may have too many tasks waiting for payment)."}
+            </AlertDescription>
           </Alert>
+        )}
+        {others.length > 0 && (
+          <section className="flex flex-col gap-2 rounded-2xl border bg-card p-5">
+            <h2 className="font-semibold">Independent checks of the same thing</h2>
+            <p className="text-sm text-muted-foreground">Each is done by a different person, who can&apos;t see the others&apos; results.</p>
+            <ul className="flex flex-col gap-1 text-sm">
+              {others.map((o, i) => (
+                <li key={o.id}>
+                  <Link className="text-primary underline underline-offset-4" href={`/me/posted/${o.id}`}>
+                    Check {i + 2}
+                  </Link>{" "}
+                  <span className="text-muted-foreground">· {o.fundedAt ? o.status.replaceAll("_", " ") : "waiting for payment"}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
         {query.funded && (task.status === "posted" || task.status === "open") && (
           <Alert>
@@ -363,6 +387,11 @@ async function PostedTask({ params, searchParams }: Props) {
               ),
             )}
             {submission.text && <p className="whitespace-pre-wrap">{submission.text}</p>}
+            <CaptureSummary capture={submission.capture} claimedAt={task.claimedAt} />
+            <TrackRecordLine record={trackRecord} />
+            <a href={`/api/v1/tasks/${task.id}/evidence`} className="w-fit text-sm font-medium text-primary underline-offset-4 hover:underline">
+              Download the evidence pack (JSON)
+            </a>
           </section>
         )}
       </div>

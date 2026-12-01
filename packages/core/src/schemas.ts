@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { taskPlace } from "./capture";
 import { POLICY } from "./policy";
 
 // Input shapes shared by REST, MCP and A2A, so every surface validates the same way.
@@ -43,6 +44,17 @@ export const postTaskInput = z.object({
       "Who may do it. people (default): only verified people. people_or_agents: AI agents may take it too, " +
         "paid in USDC on NEAR under the same review. Only for text results with no required attributes: an agent " +
         "can't prove its age or residency, take a photo or go somewhere.",
+    ),
+  place: taskPlace
+    .optional()
+    .describe(
+      "Where the task is done, for photo tasks: a label and a point. Photos are then checked against it: the worker's phone reports where each photo was sent from, and anything outside the radius goes to a person before any verdict.",
+    ),
+  independentOf: z
+    .uuid()
+    .optional()
+    .describe(
+      "Post this as an independent check of another task of yours (usually the same brief): no worker may take both, so two different people verify the same thing. Each task is funded, reviewed and paid on its own.",
     ),
   reviewer: z
     .enum(["boreal", "requester"])

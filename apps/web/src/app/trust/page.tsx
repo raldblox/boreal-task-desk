@@ -18,6 +18,27 @@ export const metadata: Metadata = {
 
 const n = (value: number) => new Intl.NumberFormat("en-PH").format(value);
 
+const span = (m: number | null) => (m === null ? "—" : m < 60 ? `${m} min` : m < 48 * 60 ? `${(m / 60).toFixed(m < 600 ? 1 : 0)} h` : `${Math.round(m / 1440)} days`);
+
+/** How fast a funded task gets a person, a result and a verdict, and how often a verdict was reversed. */
+async function Speed() {
+  const t = await getDesk().trustTimes();
+  const pair = (x: { p50: number | null; p90: number | null }) => (x.p50 === null ? "—" : span(x.p50));
+  const slow = (x: { p50: number | null; p90: number | null }) => (x.p90 === null ? "Not measured yet" : `90% within ${span(x.p90)}`);
+  return (
+    <Panel className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      <Figure label="Funded task to a person claiming it" value={pair(t.toClaim)} hint={slow(t.toClaim)} />
+      <Figure label="Claim to result" value={pair(t.toResult)} hint={slow(t.toResult)} />
+      <Figure label="Result to verdict" value={pair(t.toVerdict)} hint={slow(t.toVerdict)} />
+      <Figure
+        label="Verdicts overturned on dispute"
+        value={t.verdicts === 0 ? "—" : `${((t.overturnedOnDispute / t.verdicts) * 100).toFixed(1)}%`}
+        hint={`${n(t.overturnedOnDispute)} of ${n(t.verdicts)} verdicts`}
+      />
+    </Panel>
+  );
+}
+
 async function Counts() {
   await connection();
   const c = await getDesk().trustCounts();
@@ -39,6 +60,11 @@ async function Counts() {
         <Figure label="Sealed accountability records" value={n(c.anchors.sealedRecords)} hint="One per final task, once its money settled" />
       </Panel>
       <p className="text-xs text-muted-foreground">Counts leave out test tasks and test workers. Read from the database now.</p>
+      <Speed />
+      <p className="text-xs text-muted-foreground">
+        Typical (median) and slow (90th percentile) times for tasks started in the last 30 days, from the time-stamped trail. Overturned: a
+        verdict the dispute panel reversed.
+      </p>
       {concordium && (anchorAccount || badge) && (
         <Panel className="flex flex-col gap-2 p-5 text-sm">
           {anchorAccount && (

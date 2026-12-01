@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Fold } from "@/components/page";
 import { Textarea } from "@/components/ui/textarea";
+import { BRIEF_TEMPLATES } from "@/content/brief-templates";
 import { SERVICE_FEE, SERVICE_FEE_COVERS, SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
 
 type Action = (prev: ActionState, form: FormData) => Promise<ActionState>;
@@ -65,6 +66,19 @@ export function PostForm({
   const [budget, setBudget] = useState("5.00");
   const [reviewer, setReviewer] = useState<"requester" | "boreal">("requester");
   const [criteria, setCriteria] = useState("");
+  const [description, setDescription] = useState("");
+  const [resultFormat, setResultFormat] = useState("photo");
+  const [template, setTemplate] = useState<string | null>(null);
+
+  function applyTemplate(id: string) {
+    const t = BRIEF_TEMPLATES.find((x) => x.id === id);
+    if (!t) return;
+    setTemplate(id);
+    setDescription(t.description);
+    setCriteria(t.criteria.join("\n"));
+    setResultFormat(t.resultFormat);
+    setBudget(t.pay);
+  }
 
   const cents = Math.round(Number(budget) * 100);
   const quote = Number.isSafeInteger(cents) && cents > 0 ? quoteFees(cents, { reviewer }) : null;
@@ -79,6 +93,24 @@ export function PostForm({
           The task
         </h2>
         <div className="flex flex-col gap-2">
+          <p className="text-sm font-medium">Start from a template</p>
+          <div className="flex flex-wrap gap-2">
+            {BRIEF_TEMPLATES.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => applyTemplate(t.id)}
+                aria-pressed={template === t.id}
+                className={`rounded-full border px-3 py-1.5 text-sm transition-colors ${template === t.id ? "border-primary bg-primary-soft text-primary-soft-foreground" : "text-muted-foreground hover:border-foreground/30 hover:text-foreground"}`}
+              >
+                {t.title}
+              </button>
+            ))}
+          </div>
+          {template && <p className="text-xs text-muted-foreground">Replace the parts in [brackets] with your own, and add the place below.</p>}
+        </div>
+
+        <div className="flex flex-col gap-2">
           <Label htmlFor="description">What should the worker do?</Label>
           <Textarea
             id="description"
@@ -87,6 +119,8 @@ export function PostForm({
             required
             minLength={20}
             maxLength={4000}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
             placeholder="Go to the convenience store at 1234 Main Street and photograph the 500 ml bottled water on the shelf, with its price tag."
           />
           <p className="text-xs text-muted-foreground">Plain words a stranger can follow: the exact place, item and what the result must show.</p>
@@ -111,12 +145,35 @@ export function PostForm({
 
         <div className="flex flex-col gap-2">
           <Label htmlFor="resultFormat">What the worker sends back</Label>
-          <select id="resultFormat" name="resultFormat" defaultValue="photo" className={selectClass}>
+          <select id="resultFormat" name="resultFormat" value={resultFormat} onChange={(e) => setResultFormat(e.target.value)} className={selectClass}>
             <option value="photo">A photo</option>
             <option value="text">A written answer</option>
             <option value="file">A file (image or PDF)</option>
           </select>
         </div>
+
+        <fieldset className="flex flex-col gap-3 rounded-xl border p-4">
+          <legend className="px-1 text-sm font-medium">
+            Where <span className="font-normal text-muted-foreground">(recommended for photos)</span>
+          </legend>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            The worker&apos;s phone reports where each photo is sent from. Anything outside the radius goes to a person before any verdict.
+          </p>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="placeLabel">Address or landmark</Label>
+            <Input id="placeLabel" name="placeLabel" maxLength={160} placeholder="Unit 4, 88 Plaridel St, Mandaue City" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="placePoint">Map point</Label>
+              <Input id="placePoint" name="placePoint" maxLength={500} placeholder="10.3236, 123.9447 or a Google Maps link" />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="placeRadius">Radius (m)</Label>
+              <Input id="placeRadius" name="placeRadius" type="number" min={25} max={5000} step={25} defaultValue={150} />
+            </div>
+          </div>
+        </fieldset>
       </section>
 
       <Fold
@@ -240,6 +297,17 @@ export function PostForm({
             </span>
           </label>
         </fieldset>
+
+        <label className="flex gap-3 rounded-xl border p-4 has-checked:border-primary/50 has-checked:bg-primary-soft/30">
+          <input type="checkbox" name="independent" className="mt-1" />
+          <span className="flex flex-col gap-0.5">
+            <span className="font-medium">Send two independent people</span>
+            <span className="text-sm text-muted-foreground">
+              For decisions that matter: a second copy of this task that the first worker can never take. Two people agreeing is stronger evidence
+              than one. Each copy is funded and paid on its own.
+            </span>
+          </span>
+        </label>
 
         <dl className="grid gap-1.5 rounded-xl bg-muted/60 p-4 text-sm" aria-live="polite">
           <div className="flex justify-between">

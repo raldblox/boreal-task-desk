@@ -1,8 +1,11 @@
 import type { PrivateInferenceProof } from "@boreal/brain";
-import { timingSafeEqual } from "node:crypto";
+import { randomInt, timingSafeEqual } from "node:crypto";
 
 import {
   type Actor,
+  type CaptureRecord,
+  captureFinding,
+  challengeWord,
   postTaskInput,
   POLICY,
   quoteFees,
@@ -42,6 +45,7 @@ import {
 
 import { adminCommands } from "./admin";
 import { contactCommands } from "./contact";
+import { trackRecordCommands } from "./track-record";
 import { passkeyCommands } from "./passkeys";
 import { controlCommands, railClosed } from "./controls";
 import { adminViews } from "./admin-views";
@@ -674,6 +678,16 @@ export function createDesk({
         throw new DeskError("limit", `you have ${POLICY.maxUnfundedTasks} tasks waiting for funding; fund or cancel one before posting another`);
       }
       const posted = await db.transaction(async (tx) => {
+        // An independent check of another task: both join one group, and no worker takes two of a group.
+        let groupId: string | null = null;
+        if (data.independentOf) {
+          const [first] = await tx.select().from(tasks).where(eq(tasks.id, data.independentOf)).for("update");
+          if (!first || first.agentId !== agent.id) throw new DeskError("not_found", "independentOf: no such task of yours");
+          groupId = first.groupId ?? first.id;
+          if (!first.groupId) await tx.update(tasks).set({ groupId }).where(eq(tasks.id, first.id));
+          const [members] = await tx.select({ n: sql<number>`count(*)::int` }).from(tasks).where(eq(tasks.groupId, groupId));
+          if ((members?.n ?? 0) >= 3) throw new DeskError("limit", "a check can have at most three independent copies");
+        }
         const [task] = await tx
           .insert(tasks)
           .values({
@@ -687,6 +701,8 @@ export function createDesk({
             reviewFee: quote.reviewFee,
             rulebookVersion: POLICY.rulebookVersion,
             deadline: new Date(data.deadline),
+            place: data.place ?? null,
+            groupId,
             test: agent.testMode,
             reviewMode: data.reviewer,
             fulfillers: data.fulfillers,
@@ -976,9 +992,22 @@ export function createDesk({
           if ((active?.n ?? 0) >= worker.maxActiveClaims) {
             throw new DeskError("limit", "finish your current task before claiming another");
           }
+          // Independent checks need different people: anyone who held or handed in another task of
+          // this group, ever, can't take this one.
+          if (task.groupId) {
+            const [seen] = await tx
+              .select({ n: sql<number>`count(*)::int` })
+              .from(taskEvents)
+              .innerJoin(tasks, eq(tasks.id, taskEvents.taskId))
+              .where(and(eq(tasks.groupId, task.groupId), sql`${tasks.id} <> ${task.id}`, eq(taskEvents.type, "claim"), sql`${taskEvents.payload}->>'workerId' = ${worker.id}`));
+            if ((seen?.n ?? 0) > 0) throw new DeskError("forbidden", "you already worked on another copy of this check; it needs a different person");
+          }
         },
         patch: (task, at) => ({
           claimedBy: caller.workerId,
+          claimedAt: at,
+          // A fresh word each claim, so no photo taken before this one can carry it (R4.3).
+          challengeWord: challengeWord(randomInt),
           claimExpiresAt: new Date(
             Math.min(at.getTime() + POLICY.claimDurationMs, task.deadline.getTime()),
           ),
@@ -989,16 +1018,29 @@ export function createDesk({
     async releaseTask(caller: Caller, taskId: string) {
       requireRole(caller, "worker");
       return mutate(taskId, caller, { type: "release" }, {
-        patch: () => ({ claimedBy: null, claimExpiresAt: null }),
+        patch: () => ({ claimedBy: null, claimExpiresAt: null, claimedAt: null, challengeWord: null }),
       });
     },
 
-    async submitResult(caller: Caller, taskId: string, result: { text?: string; fileUrls?: string[] }) {
+    /**
+     * Hands in a result. `captures` is what the web server recorded of each file it received (hash,
+     * time, the phone's location); the desk checks it against the task and keeps both with the
+     * submission, so the reviewer and the evidence pack see the same record.
+     */
+    async submitResult(caller: Caller, taskId: string, result: { text?: string; fileUrls?: string[]; captures?: CaptureRecord[] }) {
       requireRole(caller, "worker");
       const text = result.text?.trim() || null;
       const fileUrls = result.fileUrls ?? [];
+      const records = (result.captures ?? []).filter((r) => fileUrls.includes(r.path));
+      let capture: { records: CaptureRecord[]; finding: ReturnType<typeof captureFinding> } | null = null;
       return mutate(taskId, caller, { type: "submit" }, {
-        payload: { text, fileUrls },
+        // The trail keeps the file hashes and the capture checks, not the phone's coordinates.
+        payload: () => ({
+          text,
+          fileUrls,
+          files: records.map((r) => ({ path: r.path, sha256: r.sha256, receivedAt: r.receivedAt })),
+          capture: capture && { distanceM: capture.finding.distanceM, inArea: capture.finding.inArea, concerns: capture.finding.concerns },
+        }),
         check(_tx, task, at) {
           if (task.claimExpiresAt && task.claimExpiresAt <= at) {
             throw new DeskError("conflict", "your claim has expired");
@@ -1010,6 +1052,9 @@ export function createDesk({
           if (fileUrls.some((path) => !path.startsWith(`submissions/${task.id}/`) || path.includes(".."))) {
             throw new DeskError("invalid", "files must be uploaded for this task");
           }
+          if (records.length > 0 || task.place || task.challengeWord) {
+            capture = { records, finding: captureFinding(task, records) };
+          }
         },
         patch: () => ({ claimExpiresAt: null }),
         async after(tx, task, at) {
@@ -1018,6 +1063,7 @@ export function createDesk({
             workerId: caller.workerId,
             text,
             fileUrls,
+            capture,
             createdAt: at,
           });
         },
@@ -1177,7 +1223,7 @@ export function createDesk({
       return sweep(
         and(eq(tasks.status, "claimed"), lte(tasks.claimExpiresAt, now())),
         { type: "claim_expired" },
-        () => ({ claimedBy: null, claimExpiresAt: null }),
+        () => ({ claimedBy: null, claimExpiresAt: null, claimedAt: null, challengeWord: null }),
       );
     },
 
@@ -1831,6 +1877,18 @@ export function createDesk({
     },
 
     /** The latest submission, for the worker who made it or the task's requester. */
+    /** The other independent checks posted with this task (its group), for its requester. */
+    async independentChecks(caller: Caller, taskId: string) {
+      requireRole(caller, "requester");
+      const task = await this.getTask(caller, taskId);
+      if (!task.groupId) return [];
+      return db
+        .select({ id: tasks.id, status: tasks.status, fundedAt: tasks.fundedAt })
+        .from(tasks)
+        .where(and(eq(tasks.groupId, task.groupId), eq(tasks.agentId, caller.agentId), sql`${tasks.id} <> ${task.id}`))
+        .orderBy(asc(tasks.createdAt));
+    },
+
     async getSubmission(caller: Caller, taskId: string) {
       const task = await this.getTask(caller, taskId);
       if (caller.role === "worker" && task.claimedBy !== caller.workerId) return null;
@@ -1930,7 +1988,7 @@ export function createDesk({
 
   // Object.assign is typed for up to three sources, so the read-only views go in as one.
   const owner = ownerCommands(db, now, (caller, taskId, approvalId) => commands.fundTask(caller, taskId, { vault: true }, { rail: "paypal", approvalId }));
-  return Object.assign(commands, { ...adminViews(db, now), ...consoleViews(db, now), ...insightsViews(db), ...owner }, { ...adminCommands(db, now, commands), ...controlCommands(db, now), ...passkeyCommands(db, now), ...accountCommands(db, now), ...contactCommands(db, now) });
+  return Object.assign(commands, { ...adminViews(db, now), ...consoleViews(db, now), ...insightsViews(db), ...owner }, { ...adminCommands(db, now, commands), ...controlCommands(db, now), ...passkeyCommands(db, now), ...accountCommands(db, now), ...contactCommands(db, now), ...trackRecordCommands(db) });
 
   async function sweep(
     where: ReturnType<typeof and>,

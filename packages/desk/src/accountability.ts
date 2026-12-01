@@ -402,6 +402,67 @@ export function accountabilityCommands(db: Database, now: () => Date, options: R
       return { body, count: records.length, sha256: sha256(body) };
     },
 
+    /**
+     * Public speed and accuracy for /trust, over the last `days` (30), test tasks left out: how
+     * long a funded task waits for a person, how long they take, how long a verdict takes, and how
+     * often a dispute overturned a verdict. Minutes; null where nothing happened yet.
+     */
+    async trustTimes(days = 30) {
+      const since = new Date(now().getTime() - days * 86_400_000);
+      type Row = {
+        claims: number;
+        claim_p50: number | null;
+        claim_p90: number | null;
+        work_p50: number | null;
+        work_p90: number | null;
+        verdict_p50: number | null;
+        verdict_p90: number | null;
+        verdicts: number;
+        overturned: number;
+      };
+      const result = await db.execute(sql`
+        with t as (
+          select e.task_id,
+            min(e.created_at) filter (where e.type = 'screen_ok') as opened,
+            min(e.created_at) filter (where e.type = 'claim') as first_claim,
+            max(e.created_at) filter (where e.type = 'claim') as last_claim,
+            min(e.created_at) filter (where e.type = 'submit') as submitted,
+            min(e.created_at) filter (where e.type in ('verdict_pass', 'verdict_fail')) as verdict_at,
+            bool_or(e.type = 'verdict_pass') as verdict_pass,
+            bool_or(e.type = 'verdict_fail') as verdict_fail,
+            bool_or(e.type = 'panel_pass') as panel_pass,
+            bool_or(e.type = 'panel_fail') as panel_fail
+          from ${taskEvents} e
+          join ${tasks} k on k.id = e.task_id and k.test = false
+          group by e.task_id
+          having min(e.created_at) >= ${since}
+        )
+        select
+          count(first_claim)::int as claims,
+          percentile_cont(0.5) within group (order by extract(epoch from first_claim - opened) / 60) filter (where first_claim is not null and opened is not null) as claim_p50,
+          percentile_cont(0.9) within group (order by extract(epoch from first_claim - opened) / 60) filter (where first_claim is not null and opened is not null) as claim_p90,
+          percentile_cont(0.5) within group (order by extract(epoch from submitted - last_claim) / 60) filter (where submitted is not null and last_claim <= submitted) as work_p50,
+          percentile_cont(0.9) within group (order by extract(epoch from submitted - last_claim) / 60) filter (where submitted is not null and last_claim <= submitted) as work_p90,
+          percentile_cont(0.5) within group (order by extract(epoch from verdict_at - submitted) / 60) filter (where verdict_at is not null and submitted is not null) as verdict_p50,
+          percentile_cont(0.9) within group (order by extract(epoch from verdict_at - submitted) / 60) filter (where verdict_at is not null and submitted is not null) as verdict_p90,
+          count(verdict_at)::int as verdicts,
+          count(*) filter (where (verdict_pass and panel_fail) or (verdict_fail and panel_pass))::int as overturned
+        from t
+      `);
+      // node-postgres and PGlite both answer raw SQL with { rows }.
+      const r = (result as unknown as { rows: Row[] }).rows[0];
+      const minutes = (v: number | string | null | undefined) => (v === null || v === undefined ? null : Math.round(Number(v)));
+      return {
+        days,
+        tasksClaimed: r?.claims ?? 0,
+        toClaim: { p50: minutes(r?.claim_p50), p90: minutes(r?.claim_p90) },
+        toResult: { p50: minutes(r?.work_p50), p90: minutes(r?.work_p90) },
+        toVerdict: { p50: minutes(r?.verdict_p50), p90: minutes(r?.verdict_p90) },
+        verdicts: r?.verdicts ?? 0,
+        overturnedOnDispute: r?.overturned ?? 0,
+      };
+    },
+
     /** Public counts for /trust. Test tasks are left out. */
     async trustCounts() {
       const [people] = await db

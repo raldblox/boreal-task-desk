@@ -11,7 +11,7 @@ import { redirect } from "next/navigation";
 import { SITE } from "@/content/agent-guide";
 import { gatedEnv, requireAddonPart } from "@/server/addons";
 import { getDesk } from "@/server/desk";
-import { FileRejected, saveSubmissionFile } from "@/server/files";
+import { FileRejected, saveCapturedFile } from "@/server/files";
 import { kickMonitor } from "@/server/monitor";
 import { endWorkerSession, startWorkerSession, workerFromSession } from "@/server/session";
 
@@ -95,11 +95,23 @@ export async function releaseTask(taskId: string): Promise<ActionState> {
 export async function submitResult(taskId: string, _prev: ActionState, form: FormData): Promise<ActionState> {
   return asWorker(async (worker) => {
     const text = String(form.get("text") ?? "").trim() || undefined;
-    const file = form.get("file");
+    const files = form
+      .getAll("file")
+      .filter((f): f is File => f instanceof File && f.size > 0)
+      .slice(0, 4);
     // Nothing is stored unless this worker holds the task: no uploads for other people's tasks.
     await getDesk().assertCanSubmit(worker, taskId);
-    const fileUrls = file instanceof File && file.size > 0 ? [await saveSubmissionFile(taskId, file)] : [];
-    await getDesk().submitResult(worker, taskId, { text, fileUrls });
+    // The server's own record of each file: its hash and the time it arrived, with the phone's
+    // location as the browser reported it. The desk checks it against the task's place.
+    const num = (name: string) => Number(form.get(name));
+    const device =
+      form.get("lat") !== null && Math.abs(num("lat")) <= 90 && Math.abs(num("lng")) <= 180 && Number.isFinite(num("accuracy"))
+        ? { lat: num("lat"), lng: num("lng"), accuracyM: Math.max(0, num("accuracy")), at: String(form.get("fixAt") ?? "").slice(0, 40) }
+        : null;
+    const receivedAt = new Date();
+    const captures = [];
+    for (const file of files) captures.push(await saveCapturedFile(taskId, file, device, receivedAt));
+    await getDesk().submitResult(worker, taskId, { text, fileUrls: captures.map((c) => c.path), captures });
   });
 }
 

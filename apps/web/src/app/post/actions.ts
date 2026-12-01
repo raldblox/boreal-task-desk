@@ -9,6 +9,7 @@ import { after } from "next/server";
 
 import type { ActionState } from "@/app/actions";
 import { CHECKOUT_COOKIE } from "@/lib/checkout";
+import { parsePoint } from "@/lib/place";
 import { getDesk, getRails } from "@/server/desk";
 import { kickMonitor } from "@/server/monitor";
 import { posterFromSession } from "@/server/poster";
@@ -48,6 +49,18 @@ export async function postTask(_prev: ActionState, form: FormData): Promise<Acti
   const dollars = Number(text("budget"));
   const hours = Number(text("deadlineHours"));
   const country = text("country").toUpperCase();
+  // Optional: where the task is. A label alone isn't enough to check photos against, so the
+  // point is required once a label is given, and the other way round.
+  const placeLabel = text("placeLabel");
+  const placePoint = text("placePoint");
+  let place: { label: string; lat: number; lng: number; radiusM: number } | undefined;
+  if (placeLabel || placePoint) {
+    const point = parsePoint(placePoint);
+    if (!placeLabel) return { error: "Add the place's address or name, as a worker would find it." };
+    if (!point) return { error: "Paste the place's coordinates (like 10.3236, 123.9447) or a Google Maps or OpenStreetMap link to it." };
+    const radius = Number(text("placeRadius"));
+    place = { label: placeLabel, ...point, radiusM: Number.isFinite(radius) && radius >= 25 ? Math.min(5_000, Math.round(radius)) : 150 };
+  }
   const input = {
     description: text("description"),
     acceptanceCriteria: text("criteria")
@@ -62,6 +75,7 @@ export async function postTask(_prev: ActionState, form: FormData): Promise<Acti
     budget: Number.isFinite(dollars) ? Math.round(dollars * 100) : NaN,
     deadline: new Date(Date.now() + (Number.isFinite(hours) && hours > 0 ? hours : 72) * HOUR).toISOString(),
     reviewer: text("reviewer") === "boreal" ? "boreal" : "requester",
+    ...(place ? { place } : {}),
   };
 
   let taskId: string;
@@ -72,8 +86,19 @@ export async function postTask(_prev: ActionState, form: FormData): Promise<Acti
     console.error("[post task] failed", error);
     return { error: "Something went wrong. Try again." };
   }
+  // A second, independent check of the same thing: a different person must do it.
+  let pair = "";
+  if (form.get("independent") === "on") {
+    try {
+      await getDesk().postTask(poster.requester!, { ...input, independentOf: taskId });
+      pair = "&pair=1";
+    } catch (error) {
+      if (!(error instanceof DeskError)) console.error("[post task] second check failed", error);
+      pair = "&pair=failed";
+    }
+  }
   after(kickMonitor);
-  redirect(`/me/posted/${taskId}?posted=1`);
+  redirect(`/me/posted/${taskId}?posted=1${pair}`);
 }
 
 /** The schema's field paths, in the words the form uses. */
