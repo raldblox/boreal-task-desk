@@ -260,7 +260,7 @@ export default function Home() {
       </Section>
 
       {/* Guarantees: what holds for every task, enforced in code. Live numbers are on /trust. */}
-      <Section band="line" kicker="Guarantees" title="Enforced in code, not promised in copy." action={<MoreLink href="/trust">See the live numbers</MoreLink>}>
+      <Section band="line" kicker="Guarantees" title="What holds on every task, at any volume." action={<MoreLink href="/trust">See the live numbers</MoreLink>}>
         <ol className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-4">
           {guarantees(addons.on("concordium")).map(({ title, body, rule }, i) => (
             <li key={title} className="flex flex-col gap-3 bg-background/85 p-6">
