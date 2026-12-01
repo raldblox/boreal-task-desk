@@ -5,6 +5,8 @@ import { SITE } from "@/content/agent-guide";
 // The public pages, plus the agent-readable guides.
 const PAGES: { path: string; priority: number; changeFrequency: "daily" | "weekly" | "monthly" }[] = [
   { path: "/", priority: 1, changeFrequency: "weekly" },
+  { path: "/opportunities", priority: 0.9, changeFrequency: "weekly" },
+  { path: "/business", priority: 0.9, changeFrequency: "weekly" },
   { path: "/tasks", priority: 0.9, changeFrequency: "daily" },
   { path: "/agents", priority: 0.9, changeFrequency: "weekly" },
   { path: "/post", priority: 0.8, changeFrequency: "monthly" },

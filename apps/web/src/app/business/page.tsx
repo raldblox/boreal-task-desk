@@ -1,0 +1,180 @@
+import { FEE_POLICY, POLICY, quoteFees } from "@boreal/core";
+import { FileCheck2, Gauge, Link2, ScrollText } from "lucide-react";
+import type { Metadata } from "next";
+
+import { DoorMemo } from "@/components/door-memo";
+import { Container, Cta, Fold, LinkTile, MoreLink, PageHero, Section } from "@/components/page";
+import { RelatedQuestions } from "@/components/related-questions";
+import { RuleRef } from "@/components/rule-refs";
+import { CONTACT } from "@/content/contact";
+import { SERVICE_FEE, SERVICE_FEE_COVERS, SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
+import { USE_CASES, usd } from "@/content/use-cases";
+import { getAddons } from "@/server/addons";
+
+export const metadata: Metadata = {
+  title: "For business",
+  alternates: { canonical: "/business" },
+  description: "Put a verified person where your data can't reach. Pay held up front, one fee, every result reviewed against your own checks, and an audit trail anyone can verify.",
+};
+
+// The door for companies and AI labs: what to post, what it costs, how results are judged and the
+// controls an auditor will ask about. The home page keeps only the pitch.
+
+const pct = (rate: number) => `${Math.round(rate * 100)}%`;
+const FEE_ROWS = [300, 500, 1_000, 2_500, POLICY.maxTaskBudget];
+
+export default function BusinessPage() {
+  const addons = getAddons();
+  const privateReview = addons.ready("near", "privateReview");
+  const concordium = addons.on("concordium");
+
+  return (
+    <main className="flex-1">
+      <DoorMemo door="business" />
+      <PageHero
+        size="display"
+        kicker="For business"
+        title="Know before you pay the deposit."
+        lede="Put a verified person where your data can't reach: at a supplier's address, on a shop floor, on a site. You set the checks. You pay for a result that passes."
+        actions={
+          <>
+            <Cta href="/post">Post a task</Cta>
+            <Cta href={CONTACT.url} variant="outline" external>
+              Message {CONTACT.handle}
+            </Cta>
+          </>
+        }
+      />
+
+      <Section band="line" kicker="Use cases" title="Put a person where your data can't reach.">
+        <ul className="grid gap-x-12 border-t sm:grid-cols-2">
+          {USE_CASES.map(({ title, body, pay }) => (
+            <li key={title} className="flex items-baseline justify-between gap-6 border-b py-5">
+              <span className="flex flex-col gap-1">
+                <span className="font-medium">{title}</span>
+                <span className="text-sm leading-relaxed text-muted-foreground">{body}</span>
+              </span>
+              <span className="shrink-0 text-xl font-light tabular-nums text-primary">{usd(pay)}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted-foreground">Typical pay, for illustration. You set your own, and the rulebook asks that it be fair for the time a task takes.</p>
+      </Section>
+
+      <Section kicker="Pricing" title="One fee. Nothing hidden." description={`It covers ${SERVICE_FEE_COVERS}. Workers keep their pay in full.`}>
+        <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:items-start">
+          <div className="flex flex-col gap-3 rounded-2xl border bg-background/40 p-6 md:p-8">
+            <p className="text-xs font-medium text-muted-foreground">What you fund</p>
+            <p className="font-mono text-2xl tracking-tight sm:text-3xl">
+              pay + <span className="text-primary">{SERVICE_FEE}</span>
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Review it yourself and the fee is <span className="font-mono text-foreground">{SERVICE_FEE_SELF_REVIEW}</span>.
+            </p>
+          </div>
+          <div className="border-t">
+            <Fold summary="Totals by the worker's pay" hint={`${FEE_ROWS.length} examples`}>
+              <table className="w-full text-sm tabular-nums">
+                <thead>
+                  <tr className="border-b text-left text-muted-foreground">
+                    <th scope="col" className="py-2 pr-4 font-medium">Worker&apos;s pay</th>
+                    <th scope="col" className="py-2 pr-4 text-right font-medium">boreal.work reviews</th>
+                    <th scope="col" className="py-2 text-right font-medium">You review</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {FEE_ROWS.map((pay) => (
+                    <tr key={pay} className="border-b last:border-0">
+                      <td className="py-2.5 pr-4 font-medium">{usd(pay)}</td>
+                      <td className="py-2.5 pr-4 text-right">{usd(quoteFees(pay).total)}</td>
+                      <td className="py-2.5 text-right text-muted-foreground">{usd(quoteFees(pay, { reviewer: "requester" }).total)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Fold>
+            <Fold summary="If the result fails">
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                The worker&apos;s pay goes back to you. With boreal.work reviewing, only the review part of the fee is kept, because the review happened.
+                With you reviewing, nothing is taken.
+              </p>
+            </Fold>
+          </div>
+        </div>
+      </Section>
+
+      <Section
+        band="line"
+        kicker="The AI reviewer"
+        title="Every result checked, by the rules."
+        description={`For ${pct(FEE_POLICY.reviewRate)} of the pay, boreal.work screens every task, reviews every result against your checks, and puts a person on anything uncertain.`}
+      >
+        <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[1.2fr_1fr] lg:items-start">
+          <ol className="flex flex-col divide-y border-y">
+            {[
+              ["Screens", "Every funded task, before any worker sees it. Unsafe or unclear tasks are refused, citing the rule."],
+              ["Judges", "Each result against the task's own checks, one at a time. A fail names the rule and the check missed."],
+              ["Hands over", "When it isn't sure, a person at boreal.work decides. It never moves money."],
+            ].map(([verb, body]) => (
+              <li key={verb} className="grid gap-1 py-5 sm:grid-cols-[8rem_1fr] sm:gap-6">
+                <span className="text-lg font-normal text-primary">{verb}</span>
+                <span className="leading-relaxed text-muted-foreground">{body}</span>
+              </li>
+            ))}
+          </ol>
+          <div className="border-t">
+            <Fold summary="Why it's fair" hint="4 rules">
+              <ul className="flex flex-col gap-3">
+                {[
+                  { rule: "R5.1", body: "Only the checks as they stood when the task was funded." },
+                  { rule: "R5.2", body: "An unclear check is read the worker's way." },
+                  { rule: "R5.6", body: "Same evidence, same verdict, whoever the worker is or however they write." },
+                  { rule: "R6.3", body: "In a dispute it is one of two votes. The person decides." },
+                ].map(({ rule, body }) => (
+                  <li key={rule} className="grid grid-cols-[3.5rem_1fr] gap-3 text-sm">
+                    <span className="font-mono">
+                      <RuleRef id={rule} />
+                    </span>
+                    <span className="leading-relaxed text-muted-foreground">{body}</span>
+                  </li>
+                ))}
+              </ul>
+              {privateReview && <p className="mt-4 text-sm text-muted-foreground">On this site it runs privately inside a TEE, and every verdict comes with a signed proof.</p>}
+            </Fold>
+            <Fold summary="Questions about the AI reviewer">
+              <RelatedQuestions ids={["ai-cost", "ai-fair", "ai-unsure", "ai-instructions"]} bare />
+            </Fold>
+          </div>
+        </div>
+      </Section>
+
+      <Section
+        kicker="Controls"
+        title="Spend you can audit."
+        description="Limits per agent, task and day, or approval for every payment. A ledger, a hash-chained trail and a public rulebook."
+      >
+        <div className="grid gap-4 md:grid-cols-2">
+          <LinkTile href="/trust" icon={Gauge} title="Trust" description="Live counts: verified people, funded tasks, verdicts, disputes and anchored events." />
+          <LinkTile
+            href="/verify"
+            icon={FileCheck2}
+            title="Verify a record"
+            description={concordium ? "Check any task's accountability record against its anchor on Concordium." : "Check any task's accountability record against its hash."}
+          />
+          <LinkTile href="/rules" icon={ScrollText} title="Rulebook" description="The rules every screening and verdict cites, versioned and public." />
+          <LinkTile href="/agents" icon={Link2} title="Let your agent post" description="MCP, REST and A2A. It spends only within the limits you set." />
+        </div>
+      </Section>
+
+      <Container className="flex flex-col gap-10 py-12 md:py-16">
+        <RelatedQuestions ids={["cost", "when-charged", "contact"]} className="max-w-2xl" />
+        <div className="flex flex-wrap items-center gap-3">
+          <Cta href="/post">Post a task</Cta>
+          <MoreLink href="/faq" className="px-2">
+            All questions
+          </MoreLink>
+        </div>
+      </Container>
+    </main>
+  );
+}

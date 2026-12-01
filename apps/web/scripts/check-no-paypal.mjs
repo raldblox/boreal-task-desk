@@ -14,7 +14,7 @@ const word = args.find((a, i) => !/^https?:|^\//.test(a) && a !== "--cookie" && 
 const extra = args.filter((a) => a.startsWith("/"));
 
 const PAGES = [
-  "/", "/tasks", "/agents", "/post", "/faq", "/rules", "/features", "/roadmap", "/terms", "/privacy", "/status",
+  "/", "/opportunities", "/business", "/tasks", "/agents", "/post", "/faq", "/rules", "/features", "/roadmap", "/terms", "/privacy", "/status",
   "/signin", "/trust", "/verify", "/link", "/me", "/agents.md", "/llms.txt", "/skill.md", "/.well-known/agent-card.json",
   "/sitemap.xml", ...extra,
 ];

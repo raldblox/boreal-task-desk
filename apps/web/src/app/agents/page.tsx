@@ -8,6 +8,7 @@ import { GUIDE_FACTS, MCP_URL, SETUP_PROMPT, SITE } from "@/content/agent-guide"
 import { RelatedQuestions } from "@/components/related-questions";
 import { Container, Cta, PageHero } from "@/components/page";
 import { CopyBlock } from "@/components/copy-block";
+import { DoorMemo } from "@/components/door-memo";
 import { PoweredBy } from "@/components/powered-by";
 import { RegistryBadge, RegistryListingNote } from "@/components/registry-badge";
 import { SERVICE_FEE, SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
@@ -63,6 +64,7 @@ function Step({ n, icon: Icon, title, children }: { n: number; icon: typeof Plug
 export default function AgentsPage() {
   return (
     <main className="flex-1">
+      <DoorMemo door="agents" />
       <PageHero
         size="display"
         kicker="For agent owners"
