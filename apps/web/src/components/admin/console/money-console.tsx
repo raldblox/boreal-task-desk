@@ -8,6 +8,7 @@ import { cn } from "cn";
 import { Bot, LayoutDashboard, PencilRuler, RotateCcw, ScanSearch } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { ButtonLoader } from "@/components/loader";
 import { Button } from "@/components/ui/button";
 
 import { borealAi } from "./agents";
@@ -145,7 +146,7 @@ export default function MoneyConsole({ rows, anomalies, licenseKey, aiEnabled, d
             {aiEnabled ? "Ops agent on · Claude" : "Ops agent off"}
           </span>
           <Button variant="outline" size="sm" onClick={() => void scan()} disabled={scanning}>
-            <ScanSearch className={cn(scanning && "animate-pulse")} />
+            {scanning ? <ButtonLoader /> : <ScanSearch />}
             {scanning ? "Scanning…" : "Scan for anomalies"}
             {critical > 0 && <span className="rounded-full bg-[var(--bc-bad)] px-1.5 text-[10px] leading-4 font-semibold text-white">{critical}</span>}
           </Button>

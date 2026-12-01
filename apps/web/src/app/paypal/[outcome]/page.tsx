@@ -10,6 +10,7 @@ import { Eyebrow } from "@/components/brand";
 import { Container, PAGE_TOP } from "@/components/page";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
+import { LoadingPanel } from "@/components/loader";
 import { CHECKOUT_COOKIE, readCheckout } from "@/lib/checkout";
 import { getDesk, getRails } from "@/server/desk";
 import { kickMonitor } from "@/server/monitor";
@@ -130,7 +131,7 @@ export default function PayPalReturnPage(props: Props) {
     <main className="flex-1">
       <Container className={`flex flex-col gap-8 ${PAGE_TOP} pb-10 md:pb-14 [&>*]:max-w-[860px]`}>
       <Eyebrow>Task payment</Eyebrow>
-      <Suspense fallback={<div className="h-44 animate-pulse rounded-2xl bg-muted" />}>
+      <Suspense fallback={<LoadingPanel className="h-44" />}>
         <Outcome {...props} />
       </Suspense>
       </Container>

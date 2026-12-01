@@ -148,9 +148,9 @@ Things arrive the way the aurora does: rising a little as they brighten. Never b
 - **Arrival.** A page's heading, then its content, a beat apart (`.rise-in`, stagger by `--i`). Lists stagger their items the same way. Section headings rise in as they scroll into view (`.reveal`).
 - **The mark's motions.**
   - The eyebrow needle slides out once.
-  - A card's needle slides in on hover.
+  - A card's hover is its border brightening. No needle or arrow pops in at its edge.
   - A primary button sinks a touch while pressed. Nothing bursts, rings or flies off on a click.
-  - The loader (`MarkLoader`, `LoadingPanel`, `ButtonLoader` in `components/loader.tsx`) runs light along the seven needles, west to east.
+  - The loader (`MarkLoader`, `LoadingPanel`, `ButtonLoader` in `components/loader.tsx`) runs light along the seven needles, west to east. It is the only loading animation: no spinners, pulsing skeletons or "Loading…" text.
   - The needles themselves never move, turn or part. Only the light changes.
 - **Presenting a sequence.** How it works is one journey on one track. When it comes on screen, a token (a needle on its side) travels from Quote to Settle, lighting each stop as it arrives, then goes round again. It runs across on wide screens and down on phones.
 - **The home page's night.** The scene stays behind the whole page. As the page scrolls, the camera looks up: the land sinks out of frame and the sky fills it, until only the aurora is left behind the closing band.

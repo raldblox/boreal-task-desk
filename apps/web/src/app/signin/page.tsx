@@ -13,6 +13,7 @@ import { RelatedQuestions } from "@/components/related-questions";
 import { DevWallet } from "@/components/worker-forms";
 import { ZkPassportSignIn } from "@/components/zkpassport-sign-in";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { LoadingPanel } from "@/components/loader";
 import { gatedEnv, getAddons } from "@/server/addons";
 import { demoMoney, getConcordium, getDesk } from "@/server/desk";
 import { getIdAppVerifier } from "@/server/id-app";
@@ -209,7 +210,7 @@ export default function SignInPage({ searchParams }: { searchParams: Promise<{ n
       className={`mx-auto grid w-full max-w-[1280px] flex-1 grid-cols-1 items-start gap-12 px-5 pb-14 sm:px-8 md:grid-cols-[1.1fr_minmax(0,26rem)] md:pb-24 lg:gap-24 lg:px-12 ${PAGE_TOP}`}
     >
       <Intro />
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl border bg-card" />}>
+      <Suspense fallback={<LoadingPanel className="h-64" />}>
         <SignInCard searchParams={searchParams} />
       </Suspense>
       <RelatedQuestions ids={["who-can-take-tasks", "what-you-keep", "no-concordium-id", "contact"]} className="max-w-2xl md:col-span-2" />

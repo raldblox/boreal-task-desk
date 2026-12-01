@@ -33,7 +33,7 @@ export function RelatedQuestions({ ids, className, bare = false }: { ids: string
           All answers
         </a>
         {!bare && (
-          <a href={CONTACT.url} target="_blank" rel="noreferrer" className="w-fit font-medium text-primary underline-offset-4 hover:underline">
+          <a href={CONTACT.page} className="w-fit font-medium text-primary underline-offset-4 hover:underline">
             Talk to a person
           </a>
         )}

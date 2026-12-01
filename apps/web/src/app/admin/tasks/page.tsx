@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { LiveBadge, Mono, shortId, StatusBadge, Table } from "@/components/admin/parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LoadingPanel } from "@/components/loader";
 import { usd, when } from "@/lib/format";
 import { requireAdmin } from "@/server/admin";
 import { getDesk } from "@/server/desk";
@@ -77,7 +78,7 @@ export default function AdminTasksPage({ searchParams }: PageProps<"/admin/tasks
   return (
     <main className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">Tasks</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+      <Suspense fallback={<LoadingPanel />}>
         <Results searchParams={searchParams as Promise<Search>} />
       </Suspense>
     </main>

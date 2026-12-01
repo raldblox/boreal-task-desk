@@ -4,6 +4,7 @@ import { setAgentStatus } from "@/app/admin/actions";
 import { AdminForm } from "@/components/admin/admin-form";
 import { Mono, StatusBadge, Table } from "@/components/admin/parts";
 import { Badge } from "@/components/ui/badge";
+import { LoadingPanel } from "@/components/loader";
 import { usd, when } from "@/lib/format";
 import { requireAdmin } from "@/server/admin";
 import { getDesk } from "@/server/desk";
@@ -73,7 +74,7 @@ export default function AdminAgentsPage() {
           Owners show as their Concordium ID pseudonym (or LEI for businesses). Spend counts live money funded into escrow.
         </p>
       </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+      <Suspense fallback={<LoadingPanel />}>
         <Agents />
       </Suspense>
     </main>

@@ -310,7 +310,11 @@ export function questions(): FaqSection[] {
           q: "How do I reach boreal.work?",
           a: (
             <>
-              Send a direct message to{" "}
+              Use the{" "}
+              <a href={CONTACT.page} className="text-primary underline-offset-4 hover:underline">
+                contact form
+              </a>
+              , and a person replies by email. Or send a direct message to{" "}
               <a href={CONTACT.url} target="_blank" rel="noreferrer" className="text-primary underline-offset-4 hover:underline">
                 {CONTACT.handle} on X
               </a>

@@ -19,6 +19,7 @@ import { ActionButton, DisputeForm } from "@/components/worker-forms";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { RuleRefs } from "@/components/rule-refs";
+import { LoadingPanel } from "@/components/loader";
 import { attributeLabel, posterStatus, usd, when } from "@/lib/format";
 import { gatedEnv } from "@/server/addons";
 import { getDesk, getRails } from "@/server/desk";
@@ -377,7 +378,7 @@ export default function PostedTaskPage(props: Props) {
         <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-0.5" /> Tasks you posted
       </Link>
       <Eyebrow>Your task</Eyebrow>
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-muted" />}>
+      <Suspense fallback={<LoadingPanel className="h-64" />}>
         <PostedTask {...props} />
       </Suspense>
       </Container>

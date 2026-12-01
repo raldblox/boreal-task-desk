@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { BarChart, duration, Stat } from "@/components/admin/parts";
+import { LoadingPanel } from "@/components/loader";
 import { usd } from "@/lib/format";
 import { requireAdmin } from "@/server/admin";
 import { getDesk } from "@/server/desk";
@@ -39,7 +40,7 @@ export default function AdminAnalyticsPage({ searchParams }: PageProps<"/admin/a
   return (
     <main className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">Analytics</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+      <Suspense fallback={<LoadingPanel />}>
         <Charts searchParams={searchParams as Promise<{ test?: string }>} />
       </Suspense>
     </main>

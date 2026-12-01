@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { PasskeyPanel } from "@/components/admin/passkey-panel";
 import { Container, PageHero } from "@/components/page";
+import { LoadingPanel } from "@/components/loader";
 import { enrollCode } from "@/lib/admin-passkey";
 import { when } from "@/lib/format";
 import { adminPasskeyState } from "@/server/admin";
@@ -40,7 +41,7 @@ export default function AdminPasskeyPage(props: Props) {
     <>
       <PageHero title="Admin passkey" lede="The admin area opens with a passkey as well as your sign-in, like two-step sign-in on GitHub or Google." />
       <Container className="max-w-2xl py-10">
-        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+        <Suspense fallback={<LoadingPanel />}>
           <Passkeys {...props} />
         </Suspense>
       </Container>

@@ -6,6 +6,7 @@ import { LiveBadge, Mono, Section, StatusBadge, Table } from "@/components/admin
 import { PanelAiVote } from "@/components/admin/panel-ai-vote";
 import { canDecide, ReviewControls } from "@/components/admin/review-controls";
 import { Badge } from "@/components/ui/badge";
+import { LoadingPanel } from "@/components/loader";
 import { attributeLabel, usd, when } from "@/lib/format";
 import { requireAdmin } from "@/server/admin";
 import { getDesk } from "@/server/desk";
@@ -184,7 +185,7 @@ export default function AdminTaskPage({ params }: PageProps<"/admin/tasks/[id]">
   return (
     <main className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">Task</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+      <Suspense fallback={<LoadingPanel />}>
         <Detail params={params} />
       </Suspense>
     </main>

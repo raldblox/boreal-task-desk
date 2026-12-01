@@ -4,6 +4,7 @@ import { setWorkerBlocked } from "@/app/admin/actions";
 import { AdminForm } from "@/components/admin/admin-form";
 import { Mono, Table } from "@/components/admin/parts";
 import { Badge } from "@/components/ui/badge";
+import { LoadingPanel } from "@/components/loader";
 import { attributeLabel, usd, when } from "@/lib/format";
 import { requireAdmin } from "@/server/admin";
 import { getDesk } from "@/server/desk";
@@ -113,7 +114,7 @@ export default function AdminWorkersPage() {
           <SamePerson />
         </Suspense>
       </section>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+      <Suspense fallback={<LoadingPanel />}>
         <Workers />
       </Suspense>
     </main>

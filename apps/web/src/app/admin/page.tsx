@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { Section, Stat, Table } from "@/components/admin/parts";
 import { AddonsPanel } from "@/components/addons-panel";
+import { LoadingPanel } from "@/components/loader";
 import { usd, when } from "@/lib/format";
 import { getAddons } from "@/server/addons";
 import { requireAdmin } from "@/server/admin";
@@ -180,7 +181,7 @@ export default function AdminOverviewPage() {
   return (
     <main className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">Overview</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+      <Suspense fallback={<LoadingPanel />}>
         <Overview />
       </Suspense>
     </main>

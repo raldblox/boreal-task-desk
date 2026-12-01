@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { retryOutbox, runMonitorTick, setRailClosed } from "@/app/admin/actions";
 import { AdminForm } from "@/components/admin/admin-form";
 import { Mono, Section, shortId, Table } from "@/components/admin/parts";
+import { LoadingPanel } from "@/components/loader";
 import { when } from "@/lib/format";
 import { requireAdmin } from "@/server/admin";
 import { getDesk, paymentRails } from "@/server/desk";
@@ -134,7 +135,7 @@ export default function AdminControlsPage() {
         title="Payment rails"
         description="Close a rail to stop it taking new money at once, with no deploy: funding on it is refused everywhere. Money already held on it still pays out or goes back. Turning a whole integration off is still BOREAL_ADDONS."
       >
-        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+        <Suspense fallback={<LoadingPanel />}>
           <Rails />
         </Suspense>
       </Section>
@@ -142,7 +143,7 @@ export default function AdminControlsPage() {
         title="Outbox"
         description="Side effects still to send, oldest first. A failing row backs off up to an hour between tries; retry makes it due now."
       >
-        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+        <Suspense fallback={<LoadingPanel />}>
           <Outbox />
         </Suspense>
       </Section>
@@ -150,7 +151,7 @@ export default function AdminControlsPage() {
         title="Audit log"
         description="Every change made from the admin area, newest first. Agents are frozen from the Agents page; reviews from the Review queue."
       >
-        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+        <Suspense fallback={<LoadingPanel />}>
           <Audit />
         </Suspense>
       </Section>

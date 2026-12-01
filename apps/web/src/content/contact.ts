@@ -1,9 +1,11 @@
-// How people reach boreal.work. One place, so every page says the same thing.
-// For now that's a direct message on X; swap in an email or a support chat here once there is one.
+// How people reach boreal.work. One place, so every page says the same thing. The contact form
+// (/contact) is the main way in; its messages land in /admin/inbox. A direct message on X also works.
 
 export const CONTACT = {
+  /** The contact form. */
+  page: "/contact",
   handle: "@borealwork",
   url: "https://x.com/borealwork",
   /** One line for pages and the agent guide. */
-  line: "Send a direct message to @borealwork on X (https://x.com/borealwork).",
+  line: "Use the contact form at https://boreal.work/contact, or send a direct message to @borealwork on X (https://x.com/borealwork).",
 } as const;

@@ -22,6 +22,13 @@ const BOTS = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|whatsap
 
 function doorRedirect(request: NextRequest): NextResponse | null {
   if (request.nextUrl.searchParams.has("home")) return null;
+  // Only a real page load: never the router's own fetches of `/` (RSC payloads, prefetches,
+  // refreshes), which carry neither `?home` nor always a referer and would bounce a visitor who
+  // is already reading the home page.
+  const h = request.headers;
+  if (h.has("rsc") || h.has("next-router-prefetch") || h.has("next-router-state-tree")) return null;
+  const dest = h.get("sec-fetch-dest");
+  if (dest && dest !== "document") return null;
   const door = DOOR_PATHS[request.cookies.get("boreal_door")?.value ?? ""];
   if (!door) return null;
   if (BOTS.test(request.headers.get("user-agent") ?? "")) return null;

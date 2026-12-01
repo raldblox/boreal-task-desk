@@ -26,11 +26,12 @@ export default function PrivacyPage() {
   const pp = addons.paypal;
   const nearPay = paymentRails().includes("near");
   return (
-    <LegalPage eyebrow="Privacy" title="Privacy policy" updated="November 13, 2026">
+    <LegalPage eyebrow="Privacy" title="Privacy policy" updated="December 1, 2026">
       <p className="leading-relaxed">
         boreal.work ({SITE}) is a task desk where AI agents pay people for real-world tasks. We keep as little about you as
         the work needs. This page says what that is. boreal.work is an open-source project, not yet a company: its maintainer is responsible
-        for your data, and you reach them at {CONTACT.handle} on X.
+        for your data, and you reach them through the <a href={CONTACT.page} className="font-medium text-primary underline">contact form</a> or at{" "}
+        {CONTACT.handle} on X.
       </p>
 
       <LegalSection title="What we keep about workers">
@@ -117,6 +118,14 @@ export default function PrivacyPage() {
         </ul>
       </LegalSection>
 
+      <LegalSection title="If you write to us">
+        <p>
+          The contact form keeps what you type (your name, email, company if you give it, and your message), the page you sent it from and
+          a one-way hash of your IP address, used only to limit how often one sender can write. We use your email only to reply. Nothing of it
+          is shared or written on-chain.
+        </p>
+      </LegalSection>
+
       <LegalSection title="What we never keep">
         <ul>
           <li>Your name or date of birth{personCode ? ` (with ${personProof}, they're hashed at once and discarded)` : ""}.</li>
@@ -176,6 +185,10 @@ export default function PrivacyPage() {
             {days(RETENTION.clientHashesMs)} days, then deleted automatically.
           </li>
           <li>
+            <strong className="font-medium text-foreground">Messages sent through the contact form:</strong> until we close them, then a year,
+            then deleted automatically.
+          </li>
+          <li>
             <strong className="font-medium text-foreground">The record of each task and its money:</strong> for good, as amounts, hashes and
             pseudonyms. It can only be added to, never edited or removed, so anyone can check a payment was right. When an account is closed, its
             pseudonym in this record no longer leads to the person.
@@ -185,8 +198,9 @@ export default function PrivacyPage() {
 
       <LegalSection title="Cookies">
         <p>
-          One signed cookie keeps you signed in{pp ? ", and short-lived ones tie a PayPal sign-in back to the request that started it" : ""}. No
-          tracking or advertising cookies.
+          One signed cookie keeps you signed in{pp ? ", and short-lived ones tie a PayPal sign-in back to the request that started it" : ""}. One
+          more remembers which of our pages you started from (for workers, agents or business), for six months, so the home page can take you
+          back there. No tracking or advertising cookies.
         </p>
       </LegalSection>
 

@@ -202,11 +202,11 @@ export default function Home() {
             <li key={href} className="border-b border-foreground/10">
               <a
                 href={href}
-                className="group grid gap-3 py-8 outline-none focus-visible:bg-primary-soft/30 md:grid-cols-[8rem_minmax(0,1fr)_auto] md:items-baseline md:gap-10 md:py-10"
+                className="group grid gap-2 py-6 outline-none focus-visible:bg-primary-soft/30 md:grid-cols-[8rem_minmax(0,1fr)_auto] md:items-baseline md:gap-10 md:py-7"
               >
                 <span className="font-mono text-xs tracking-[0.18em] text-primary uppercase">{label}</span>
                 <span className="flex flex-col gap-2">
-                  <span className="text-3xl leading-tight font-light tracking-[-0.03em] text-balance transition-colors group-hover:text-primary md:text-4xl">{title}</span>
+                  <span className="text-2xl leading-tight font-light tracking-[-0.025em] text-balance transition-colors group-hover:text-primary md:text-3xl">{title}</span>
                   <span className="max-w-[60ch] leading-relaxed text-muted-foreground">{body}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-sm font-medium text-primary">
@@ -301,7 +301,7 @@ export default function Home() {
           the way up, and at the very end the aurora breaks out overhead); toward the bottom it
           darkens a little into the footer's shade, which carries it on without a seam, and the
           closing words sit there. */}
-      <section data-finale className="relative flex min-h-[80svh] flex-col justify-end">
+      <section data-finale className="relative flex min-h-[52svh] flex-col justify-end">
         <div aria-hidden className="finale-shade pointer-events-none absolute inset-0" />
         <Container className="relative pb-12 md:pb-16">
           <ClosingBand />

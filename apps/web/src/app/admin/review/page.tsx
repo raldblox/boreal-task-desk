@@ -5,6 +5,7 @@ import { LiveBadge, Mono, shortId, StatusBadge } from "@/components/admin/parts"
 import { PanelAiVote } from "@/components/admin/panel-ai-vote";
 import { ReviewControls } from "@/components/admin/review-controls";
 import { Badge } from "@/components/ui/badge";
+import { LoadingPanel } from "@/components/loader";
 import { usd, when } from "@/lib/format";
 import { requireAdmin } from "@/server/admin";
 import { getDesk } from "@/server/desk";
@@ -63,7 +64,7 @@ export default function AdminReviewPage() {
           key, this is how live tasks get screened. Cite rule IDs from the rulebook for any refusal or fail.
         </p>
       </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+      <Suspense fallback={<LoadingPanel />}>
         <Queue />
       </Suspense>
     </main>

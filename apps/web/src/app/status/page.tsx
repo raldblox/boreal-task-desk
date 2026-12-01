@@ -7,6 +7,7 @@ import { Suspense } from "react";
 
 import { AddonsPanel } from "@/components/addons-panel";
 import { Container, PageHero } from "@/components/page";
+import { LoadingPanel } from "@/components/loader";
 import { GUIDE_VERSION, LIVE_SITE, NETWORK, SITE, TESTNET_SITE } from "@/content/agent-guide";
 import { getAddons, gatedEnv } from "@/server/addons";
 import { getConcordium, getDesk, paymentRails } from "@/server/desk";
@@ -196,7 +197,7 @@ export default function StatusPage() {
         }
       />
       <Container className="flex flex-col gap-8 py-10 md:py-14">
-      <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-muted" />}>
+      <Suspense fallback={<LoadingPanel className="h-80" />}>
         <Checks />
       </Suspense>
       <dl className="grid grid-cols-2 gap-4 rounded-2xl border bg-card p-6 text-sm sm:grid-cols-4">

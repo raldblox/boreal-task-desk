@@ -7,6 +7,7 @@ import { useEffect } from "react";
 
 import { anomalyStore, useAnomalies } from "../anomaly-store";
 import { money } from "./use-widget-rows";
+import { ButtonLoader } from "@/components/loader";
 
 // The anomaly agent's alert board: failed payouts, refund spikes, payouts stuck on their way,
 // holds not captured and escrow that doesn't match the ledger, from the desk's own read-only
@@ -37,7 +38,7 @@ export function AlertsWidget({ widgetApi }: AgWidgetParams) {
           disabled={scanning}
           className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium hover:bg-accent disabled:opacity-60"
         >
-          <RefreshCw className={`size-3 ${scanning ? "animate-spin" : ""}`} /> {scanning ? "Checking" : "Rescan"}
+          {scanning ? <ButtonLoader /> : <RefreshCw className="size-3" />} {scanning ? "Checking" : "Rescan"}
         </button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">

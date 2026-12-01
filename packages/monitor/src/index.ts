@@ -161,6 +161,10 @@ export function createMonitor({
             report.retention = await desk.applyRetention(deleteFiles);
           });
         }
+        // Closed contact messages go after a year (desk/contact.ts); open ones stay until handled.
+        await step("contact-retention", async () => {
+          await desk.purgeContactMessages();
+        });
         if (badgeChecker) {
           await step("recheck-badges", async () => {
             report.badges = await desk.recheckAgentBadges(badgeChecker, { limit: 10 });

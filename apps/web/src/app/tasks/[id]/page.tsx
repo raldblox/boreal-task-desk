@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { RuleRefs } from "@/components/rule-refs";
+import { LoadingPanel } from "@/components/loader";
 import { attributeLabel, usd, when, WORKER_STATUS } from "@/lib/format";
 import { canBePaidOn, RAIL_LABEL } from "@/lib/rails";
 import { getDesk } from "@/server/desk";
@@ -444,7 +445,7 @@ export default function TaskPage({ params }: PageProps<"/tasks/[id]">) {
       <Link href="/tasks" className="group flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
         <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-0.5" /> Open tasks
       </Link>
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-muted" />}>
+      <Suspense fallback={<LoadingPanel className="h-64" />}>
         <TaskDetail params={params} />
       </Suspense>
       </Container>

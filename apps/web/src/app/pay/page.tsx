@@ -8,6 +8,7 @@ import { Suspense } from "react";
 import { PayTasksWithNear } from "@/components/connect-wallet";
 import { Container, PageHero } from "@/components/page";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { LoadingPanel } from "@/components/loader";
 import { usd } from "@/lib/format";
 import { getDesk, getRails } from "@/server/desk";
 import { workerFromSession } from "@/server/session";
@@ -116,7 +117,7 @@ export default function PayPage(props: Props) {
     <main className="flex-1">
       <PageHero kicker="Pay with NEAR" title="Pay for your agent's tasks" />
       <Container className="flex flex-col gap-8 py-10 md:py-14 [&>*]:max-w-[720px]">
-        <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-muted" />}>
+        <Suspense fallback={<LoadingPanel className="h-64" />}>
           <PayRequest {...props} />
         </Suspense>
       </Container>

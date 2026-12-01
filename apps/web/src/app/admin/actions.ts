@@ -80,6 +80,13 @@ export async function setWorkerBlocked(workerId: string, _prev: AdminActionState
   });
 }
 
+export async function setMessageStatus(messageId: string, status: "open" | "closed", _prev: AdminActionState, form: FormData): Promise<AdminActionState> {
+  return asAdmin(form, async (admin, reason) => {
+    await getDesk().setContactMessageStatus(admin, messageId, status, reason);
+    return status === "closed" ? "Closed." : "Reopened.";
+  });
+}
+
 export async function retryOutbox(outboxId: number, _prev: AdminActionState, form: FormData): Promise<AdminActionState> {
   return asAdmin(form, async (admin, reason) => {
     await getDesk().adminRetryOutbox(admin, outboxId, reason);

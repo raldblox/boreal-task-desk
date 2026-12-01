@@ -39,7 +39,7 @@ export default function BusinessPage() {
         actions={
           <>
             <Cta href="/post">Commission a check</Cta>
-            <Cta href={CONTACT.url} variant="outline" external>
+            <Cta href={`${CONTACT.page}?topic=business`} variant="outline">
               Talk to us
             </Cta>
           </>

@@ -496,6 +496,33 @@ export const verificationRequests = pgTable(
  * Every change an operator makes from the admin area: who (their worker pseudonym), what,
  * on which target, when and why. Append-only, written with the change it records.
  */
+/**
+ * Messages sent through the contact form (/contact), read and closed by admins at /admin/inbox.
+ * Kept apart from everything else: no worker or owner is linked, and the sender's IP is kept only
+ * as a salted hash, for rate limiting. Closed messages are deleted after a year (desk/contact.ts).
+ */
+export const contactMessages = pgTable(
+  "contact_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** What it's about: `business`, `agents`, `work`, `press` or `other`. */
+    topic: text("topic").notNull(),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    company: text("company"),
+    message: text("message").notNull(),
+    /** The page the form was sent from, for context. */
+    source: text("source"),
+    senderHash: text("sender_hash").notNull(),
+    /** `open` until an admin closes it. */
+    status: text("status").notNull().default("open"),
+    closedBy: text("closed_by"),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("contact_messages_status_idx").on(t.status, t.createdAt), index("contact_messages_sender_idx").on(t.senderHash, t.createdAt)],
+);
+
 export const adminActions = pgTable(
   "admin_actions",
   {

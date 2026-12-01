@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { AdminForm } from "@/components/admin/admin-form";
 import { LiveBadge, Mono, Section, shortId, StatusBadge, Table } from "@/components/admin/parts";
+import { LoadingPanel } from "@/components/loader";
 import { usd, when } from "@/lib/format";
 import { resendPayout, retryOutbox } from "@/app/admin/actions";
 import { requireAdmin } from "@/server/admin";
@@ -206,7 +207,7 @@ export default function AdminMoneyPage() {
   return (
     <main className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">Money</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+      <Suspense fallback={<LoadingPanel />}>
         <Money />
       </Suspense>
     </main>

@@ -7,6 +7,7 @@ import { RelatedQuestions } from "@/components/related-questions";
 import { Container, Fold, PageHero } from "@/components/page";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
+import { LoadingPanel } from "@/components/loader";
 import { getAddons, verification } from "@/server/addons";
 import { getDesk, paymentRails } from "@/server/desk";
 import { workerFromSession } from "@/server/session";
@@ -95,7 +96,7 @@ export default function PostPage() {
       />
       <Container className="grid items-start gap-10 py-10 md:py-14 lg:grid-cols-[minmax(0,1fr)_340px] xl:gap-16">
         <div className="flex min-w-0 flex-col gap-8">
-          <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-muted" />}>
+          <Suspense fallback={<LoadingPanel className="h-96" />}>
             <Form />
           </Suspense>
         </div>

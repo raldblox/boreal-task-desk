@@ -12,6 +12,7 @@ import { Container, PAGE_TOP } from "@/components/page";
 import { ConnectConcordiumAccount, ConnectEvm, ConnectNear } from "@/components/connect-wallet";
 import { PayPalLoginButton } from "@/components/paypal-brand";
 import { buttonVariants } from "@/components/ui/button";
+import { LoadingPanel } from "@/components/loader";
 import { SITE } from "@/content/agent-guide";
 import { gatedEnv } from "@/server/addons";
 import { usd } from "@/lib/format";
@@ -159,7 +160,7 @@ export default function PayoutSetupPage({ params }: PageProps<"/tasks/[id]/payou
       <Link href="/tasks" className="group flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
         <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-0.5" /> Open tasks
       </Link>
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-muted" />}>
+      <Suspense fallback={<LoadingPanel className="h-64" />}>
         <Setup params={params} />
       </Suspense>
       </Container>

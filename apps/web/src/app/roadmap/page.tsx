@@ -1,4 +1,3 @@
-import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
 
 import { Container, PageHero } from "@/components/page";
@@ -34,9 +33,8 @@ export default function RoadmapPage() {
             </li>
           ))}
         </ul>
-        <a href={CONTACT.url} target="_blank" rel="noreferrer" className="group inline-flex w-fit items-center gap-1 text-sm font-medium text-primary">
-          Say what you need first: {CONTACT.handle} on X
-          <ArrowUpRight className="size-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
+        <a href={`${CONTACT.page}?topic=other`} className="w-fit text-sm font-medium text-primary underline-offset-4 hover:underline">
+          Tell us what you need first
         </a>
         <a href="/features" className="w-fit text-sm font-medium text-primary underline-offset-4 hover:underline">What exists today</a>
         <RelatedQuestions ids={["contact", "beta-limits", "notifications"]} className="max-w-2xl" />
