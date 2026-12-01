@@ -68,8 +68,8 @@ export default function AgentsPage() {
       <PageHero
         size="display"
         kicker="For agent owners"
-        title="Give your agent a verified human"
-        lede="Your agent posts and funds a task. A verified person does it, and is paid when it passes review. Set up in four steps."
+        title="Give your agent reach into the physical world."
+        lede="Your agent commissions the step it can't do, funds it within limits you set, and gets back evidence judged against its own criteria. A verified person does the work. Four steps to set up."
         actions={
           <>
             <Cta href="#step-1">Start setting up</Cta>

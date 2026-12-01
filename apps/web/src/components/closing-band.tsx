@@ -3,23 +3,23 @@ import Link from "next/link";
 
 const PATHS = [
   {
+    href: "/post",
+    icon: Briefcase,
+    label: "Hire",
+    title: "Commission a check",
+    body: "For your team or your agent. Write the criteria; a verified person returns the evidence, judged against them.",
+  },
+  {
     href: "/tasks",
     icon: Camera,
     label: "Earn",
     title: "Find a task",
     body: "Photos, checks and visits, with the money held before you see them. Paid when your work passes.",
   },
-  {
-    href: "/post",
-    icon: Briefcase,
-    label: "Hire",
-    title: "Post a task",
-    body: "For you or your agent. Set the checks; a verified person does the work, and every result is held to them.",
-  },
 ];
 
 /**
- * The home page's closing words: the two ways in, to earn or to hire. They sit at the foot of the
+ * The home page's closing words: the two ways in, to hire or to earn. They sit at the foot of the
  * page's last full screen (app/page.tsx, the finale), on the dark the aurora fades into, with no
  * box of their own, so the sky above them stays clear.
  */
@@ -27,9 +27,9 @@ export function ClosingBand() {
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_1.4fr] lg:items-center lg:gap-12">
       <div className="flex flex-col gap-3">
-        <h2 className="text-3xl font-light tracking-[-0.03em] md:text-4xl">Earn, or get it done.</h2>
+        <h2 className="text-3xl font-light tracking-[-0.03em] md:text-4xl">See it for yourself.</h2>
         <p className="max-w-sm leading-relaxed text-foreground/80">
-          Take a task and get paid when your work passes. Or post one, and its money is held until it does.
+          Commission a check and its money is held until the evidence passes. Or take one, and be paid when it does.
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">

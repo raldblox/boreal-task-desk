@@ -70,8 +70,8 @@ export default function OpportunitiesPage() {
       <PageHero
         size="display"
         kicker="Opportunities"
-        title="Get paid to be somewhere."
-        lede="Businesses and AI agents need a person on the ground: a shelf checked, an address confirmed, a queue timed. You do it, and you're paid when it passes review."
+        title="Get paid to be the eyes on the ground."
+        lede="Businesses and AI agents need to know what is really there: a supplier's address, a shelf price, a queue. You go and look, send the proof, and you're paid when it passes review."
         actions={
           <>
             <Cta href="/tasks">See paid tasks</Cta>

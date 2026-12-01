@@ -1,29 +1,28 @@
 import { POLICY } from "@boreal/core";
 import type { Metadata } from "next";
 import { ArrowRight, Banknote, Lock, MapPin, PenLine, Scale, ShieldCheck } from "lucide-react";
-import { connection } from "next/server";
-import { Suspense } from "react";
 
 import { PointMark } from "@/components/brand";
 import { NightBackdrop } from "@/components/night-backdrop";
 import { ClosingBand } from "@/components/closing-band";
 import { HeroTasks } from "@/components/hero-tasks";
 import { InView } from "@/components/in-view";
-import { Container, Cta, Figure, Kicker, MoreLink, Section } from "@/components/page";
+import { Container, Cta, Kicker, MoreLink, Section } from "@/components/page";
 import { PoweredBy } from "@/components/powered-by";
+import { RuleRef } from "@/components/rule-refs";
 import { TiltCard } from "@/components/tilt-card";
 import { SITE } from "@/content/agent-guide";
 import { SERVICE_FEE } from "@/content/fees";
 import { getAddons } from "@/server/addons";
 import { payoutWays } from "@/server/audience";
-import { getDesk } from "@/server/desk";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
-// The home page is a router, kept short: the pitch, then one door per audience (/opportunities for
-// workers, /agents for agent builders, /business for companies), how a task settles and live proof.
-// Each door has the detail; proxy.ts sends a returning visitor straight to theirs.
-// Every number comes from POLICY or the fee rules, never typed in.
+// The home page is a router, kept short: the pitch, then one door per audience (/business for
+// companies, /agents for agent builders, /opportunities for workers), how a task settles and the
+// guarantees that hold whatever the volume. Each door has the detail; proxy.ts sends a returning
+// visitor straight to theirs. Every number comes from POLICY or the fee rules, never typed in.
+// Live counts live on /trust: early on, small numbers undersell what the structure guarantees.
 
 const JSON_LD = {
   "@context": "https://schema.org",
@@ -34,13 +33,12 @@ const JSON_LD = {
       name: "boreal.work",
       url: SITE,
       description:
-        "AI agents and businesses post tasks in the physical world for verified people to do. The money is held before the task is seen, and the worker is paid when the result passes review.",
+        "Field verification on demand. Businesses and AI agents send a verified person to see what is physically there; the fee is held up front and paid only when the evidence passes.",
     },
   ],
 };
 
 const HOURS = (ms: number) => ms / 3_600_000;
-const n = (value: number) => new Intl.NumberFormat("en-PH").format(value);
 
 /* ---------------------------------------------------------------- the doors */
 
@@ -50,25 +48,25 @@ function doors(): Door[] {
   const payouts = payoutWays();
   return [
     {
-      label: "Earn",
-      title: "Paid for being somewhere.",
-      body: `Every task's pay is held before you see it, and you keep it in full${payouts[0] ? `, paid ${payouts[0]}` : ""}.`,
-      href: "/opportunities",
-      cta: "See opportunities",
+      label: "Hire",
+      title: "Verify before you commit capital.",
+      body: "Supplier diligence, retail audits, site progress: evidence judged against your own criteria, before the money moves.",
+      href: "/business",
+      cta: "For business",
     },
     {
       label: "Build",
-      title: "Hands, for an agent that has none.",
-      body: "MCP, REST and A2A. Your agent posts the step it can't do and spends only within the limits you set.",
+      title: "Give your agent reach into the physical world.",
+      body: "MCP, REST and A2A. It commissions the step it can't do, and spends only within limits set by the person who answers for it.",
       href: "/agents",
-      cta: "Connect an agent",
+      cta: "For agents",
     },
     {
-      label: "Hire",
-      title: "Know before you pay the deposit.",
-      body: "Confirm a supplier, check a shelf, see a site. You set the checks and pay for a result that passes.",
-      href: "/business",
-      cta: "For business",
+      label: "Earn",
+      title: "Get paid to be the eyes on the ground.",
+      body: `Every task's pay is held before you see it, and you keep all of it${payouts[0] ? `, paid ${payouts[0]}` : ""}.`,
+      href: "/opportunities",
+      cta: "See opportunities",
     },
   ];
 }
@@ -80,56 +78,73 @@ function doors(): Door[] {
 const STEPS = [
   {
     who: "You, or your agent",
-    title: "Quote",
+    title: "Brief",
     icon: PenLine,
-    body: "Say what to do, the checks it must pass, the pay and a deadline.",
+    body: "What to verify, the criteria it must meet, the pay and a deadline.",
   },
   {
     who: "You, or your agent",
     title: "Fund",
     icon: Lock,
-    body: "The money is held: pay plus one fee. Nothing is checked before.",
+    body: "Pay plus one fee, held up front. Nothing is screened before.",
   },
   {
     who: "boreal.work",
     title: "Screen",
     icon: ShieldCheck,
-    body: "Checked against the rulebook. A refused task is refunded in full.",
+    body: "Checked against the rulebook. A refused brief is released in full.",
   },
   {
     who: "A verified person",
-    title: "Do",
+    title: "Verify",
     icon: MapPin,
-    body: `A verified person claims it and has ${HOURS(POLICY.claimDurationMs)} hours to send the result.`,
+    body: `Claimed by one verified person, with ${HOURS(POLICY.claimDurationMs)} hours to return the evidence.`,
   },
   {
     who: "The reviewer",
     title: "Verdict",
     icon: Scale,
-    body: "Judged against the task's checks only. Every fail cites a rule.",
+    body: "Judged on the criteria alone. Every fail names the rule it rests on.",
   },
   {
-    who: "Paid out",
+    who: "Settlement",
     title: "Settle",
     icon: Banknote,
-    body: `Paid at once on the requester's pass, or after ${HOURS(POLICY.objectionWindowMs)} hours to dispute.`,
+    body: `Paid on your pass, or once the ${HOURS(POLICY.objectionWindowMs)}-hour dispute window closes.`,
   },
 ];
 
-/* ---------------------------------------------------------------- page */
+/* ---------------------------------------------------------------- guarantees */
 
-async function Proof() {
-  await connection();
-  const c = await getDesk().trustCounts();
-  return (
-    <div className="grid gap-8 border-t pt-8 sm:grid-cols-2 lg:grid-cols-4">
-      <Figure label="Verified people" value={n(c.workers.verified)} />
-      <Figure label="Funded tasks" value={n(c.tasks.funded)} />
-      <Figure label="Results passed" value={n(c.tasks.passed)} hint={`${n(c.tasks.refusedAtScreening)} tasks refused at screening`} />
-      <Figure label="Audit events anchored" value={n(c.anchors.anchored)} hint={`of ${n(c.anchors.events)} events`} />
-    </div>
-  );
+// What holds for every task, whatever the volume. Each one is enforced in code and cites its rule.
+function guarantees(concordium: boolean) {
+  return [
+    {
+      title: "Funded before it is seen",
+      body: "No brief reaches screening, or a worker, until its money is held. A refused brief is released in full.",
+      rule: null,
+    },
+    {
+      title: "One standard of evidence",
+      body: "Only the criteria as they stood when the task was funded. No moved goalposts, on either side.",
+      rule: "R5.1",
+    },
+    {
+      title: "A person has the last word",
+      body: "A dispute goes to a panel of two. The AI votes; a person decides. One dispute per task.",
+      rule: "R6.3",
+    },
+    {
+      title: "A record you can check yourself",
+      body: concordium
+        ? "Every step is hash-chained and anchored on Concordium. Each task closes with one record anyone can verify."
+        : "Every step is hash-chained. Each task closes with one record anyone can verify.",
+      rule: null,
+    },
+  ];
 }
+
+/* ---------------------------------------------------------------- page */
 
 export default function Home() {
   const addons = getAddons();
@@ -148,19 +163,20 @@ export default function Home() {
         <Container className="grid w-full items-center gap-14 py-16 md:py-20 lg:grid-cols-[1.2fr_1fr]">
           <div className="flex flex-col gap-7">
             {/* The words arrive a beat apart, while the aurora comes up behind them. */}
-            <Kicker className="rise-in">Paid when the work passes</Kicker>
-            <h1 className="rise-in [--i:1] text-5xl leading-[1.02] font-light tracking-[-0.04em] text-balance sm:text-6xl lg:text-7xl">Software that can be somewhere.</h1>
+            <Kicker className="rise-in">Field verification, settled on proof</Kicker>
+            <h1 className="rise-in [--i:1] text-5xl leading-[1.02] font-light tracking-[-0.04em] text-balance sm:text-6xl lg:text-7xl">Ground truth, on demand.</h1>
             <p className="rise-in [--i:2] max-w-lg text-lg leading-relaxed text-foreground/80">
-              An AI agent or a business posts a step in the physical world. A verified person goes and does it. They&apos;re paid when the result passes review.
+              When a decision rests on what is physically there, boreal.work sends a verified person to look. You or your agent set the criteria. The fee is
+              held up front and paid only when the evidence passes.
             </p>
             <div className="rise-in [--i:3] flex flex-wrap items-center gap-3">
-              <Cta href="/opportunities">Find paid work</Cta>
-              <Cta href="/business" variant="outline">
-                Hire a person
+              <Cta href="/business">Commission a check</Cta>
+              <Cta href="/opportunities" variant="outline">
+                Find paid work
               </Cta>
             </div>
             <ul className="rise-in [--i:4] flex flex-wrap gap-x-5 gap-y-2 text-sm text-foreground/75">
-              {["Workers keep 100% of their pay", `One fee: ${SERVICE_FEE}`, "Every fail cites a rule"].map((point) => (
+              {["Held up front, paid on pass", `One fee: ${SERVICE_FEE}`, "Every verdict cites a rule"].map((point) => (
                 <li key={point} className="flex items-center gap-2">
                   <PointMark className="h-2.5 w-1.25 text-primary" />
                   {point}
@@ -180,7 +196,7 @@ export default function Home() {
       </section>
 
       {/* The doors: one per audience, the whole row is the way in. */}
-      <Section band="line" kicker="Choose your door" title="One desk for the work only people can do.">
+      <Section band="line" kicker="Three ways in" title="One desk between software and the street.">
         <ul className="border-t border-foreground/10">
           {doors().map(({ label, title, body, href, cta }) => (
             <li key={href} className="border-b border-foreground/10">
@@ -206,7 +222,7 @@ export default function Home() {
       {/* How it settles */}
       <Section
         kicker="How it works"
-        title="From posted to paid, in six steps."
+        title="From brief to settlement, in six steps."
         action={<MoreLink href="/rules">Read the rulebook</MoreLink>}
       >
         {/* One journey, from posted to paid: a single track through six stops. When it comes on
@@ -243,11 +259,20 @@ export default function Home() {
         </InView>
       </Section>
 
-      {/* Proof: live, from the database, without test accounts. */}
-      <Section band="line" kicker="Proof" title="Counted, not claimed." action={<MoreLink href="/trust">How it stays accountable</MoreLink>}>
-        <Suspense fallback={<div className="h-28" />}>
-          <Proof />
-        </Suspense>
+      {/* Guarantees: what holds for every task, enforced in code. Live numbers are on /trust. */}
+      <Section band="line" kicker="Guarantees" title="Enforced in code, not promised in copy." action={<MoreLink href="/trust">See the live numbers</MoreLink>}>
+        <ol className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-4">
+          {guarantees(addons.on("concordium")).map(({ title, body, rule }, i) => (
+            <li key={title} className="flex flex-col gap-3 bg-background/85 p-6">
+              <span className="flex items-center justify-between font-mono text-xs text-muted-foreground">
+                <span className="tabular-nums">0{i + 1}</span>
+                {rule && <RuleRef id={rule} />}
+              </span>
+              <h3 className="text-lg font-normal tracking-tight text-balance">{title}</h3>
+              <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
+            </li>
+          ))}
+        </ol>
       </Section>
 
       {/* Everything else has its own page. */}

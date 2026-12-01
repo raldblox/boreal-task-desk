@@ -12,6 +12,8 @@ type Sample = {
   outcome: "pass" | "fail";
   verdict: string;
   rule: string;
+  /** The decision the check protects: why a business pays a few dollars for it. */
+  stake: string;
 };
 
 // Real-world steps an agent can't do itself, each the kind of check a business pays a person for.
@@ -24,6 +26,7 @@ const SAMPLES: Sample[] = [
     outcome: "pass",
     verdict: "Storefront, business sign and street number match",
     rule: "R4.1",
+    stake: "Before a $48,000 deposit",
   },
   {
     task: "Photograph the price tags of the three top-selling sunscreens at a big beauty store downtown",
@@ -32,6 +35,7 @@ const SAMPLES: Sample[] = [
     outcome: "pass",
     verdict: "Three tags readable, store visible in the second photo",
     rule: "R4.1",
+    stake: "Feeds a regional pricing model",
   },
   {
     task: "From the street, photograph the pre-selling tower a buyer is paying for, and count its finished floors",
@@ -40,6 +44,7 @@ const SAMPLES: Sample[] = [
     outcome: "pass",
     verdict: "Whole tower in frame; 14 finished floors, matching the photo",
     rule: "R4.1",
+    stake: "Before the next $12,000 instalment",
   },
   {
     task: "Check that the bank's branch on the main square opens at 9 a.m. on Saturdays, as its website says",
@@ -48,6 +53,7 @@ const SAMPLES: Sample[] = [
     outcome: "fail",
     verdict: "The photo shows the door, but the posted hours aren't readable",
     rule: "R4.2",
+    stake: "Keeps a branch directory honest",
   },
   {
     task: "Order the café's best seller and note how long it takes from paying to getting it",
@@ -56,6 +62,7 @@ const SAMPLES: Sample[] = [
     outcome: "pass",
     verdict: "Receipt time and pickup photo show 7 minutes",
     rule: "R4.1",
+    stake: "Benchmarks service across 40 outlets",
   },
 ];
 
@@ -100,6 +107,7 @@ export function HeroTasks({ privateReview }: { privateReview: boolean }) {
           <p className="min-h-[4.5rem] text-lg leading-snug">{s.task}</p>
           <p className="text-3xl font-light tracking-tight tabular-nums text-primary">{usd(s.pay)}</p>
         </div>
+        <p className="-mt-2 font-mono text-xs tracking-[0.08em] text-primary">{s.stake}</p>
         <div className="flex flex-wrap gap-2">
           {s.chips.map((c) => (
             <Badge key={c} variant="outline">

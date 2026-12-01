@@ -34,34 +34,35 @@ export default function BusinessPage() {
       <PageHero
         size="display"
         kicker="For business"
-        title="Know before you pay the deposit."
-        lede="Put a verified person where your data can't reach: at a supplier's address, on a shop floor, on a site. You set the checks. You pay for a result that passes."
+        title="Verify before you commit capital."
+        lede="Diligence used to stop where your data ends. boreal.work puts a verified person at the supplier's gate, on the shop floor or on site, and judges the evidence against criteria you write. The money is held up front; the worker is paid only when the evidence passes."
         actions={
           <>
-            <Cta href="/post">Post a task</Cta>
+            <Cta href="/post">Commission a check</Cta>
             <Cta href={CONTACT.url} variant="outline" external>
-              Message {CONTACT.handle}
+              Talk to us
             </Cta>
           </>
         }
       />
 
-      <Section band="line" kicker="Use cases" title="Put a person where your data can't reach.">
+      <Section band="line" kicker="Where it pays for itself" title="A few dollars of evidence, ahead of the decisions that cost real money.">
         <ul className="grid gap-x-12 border-t sm:grid-cols-2">
-          {USE_CASES.map(({ title, body, pay }) => (
+          {USE_CASES.map(({ title, body, pay, stake }) => (
             <li key={title} className="flex items-baseline justify-between gap-6 border-b py-5">
               <span className="flex flex-col gap-1">
                 <span className="font-medium">{title}</span>
                 <span className="text-sm leading-relaxed text-muted-foreground">{body}</span>
+                <span className="mt-1 font-mono text-[0.7rem] tracking-[0.06em] text-primary/80">{stake}</span>
               </span>
               <span className="shrink-0 text-xl font-light tabular-nums text-primary">{usd(pay)}</span>
             </li>
           ))}
         </ul>
-        <p className="text-xs text-muted-foreground">Typical pay, for illustration. You set your own, and the rulebook asks that it be fair for the time a task takes.</p>
+        <p className="text-xs text-muted-foreground">Typical pay and stakes, for illustration. You set the pay; the rulebook asks that it be fair for the time a task takes.</p>
       </Section>
 
-      <Section kicker="Pricing" title="One fee. Nothing hidden." description={`It covers ${SERVICE_FEE_COVERS}. Workers keep their pay in full.`}>
+      <Section kicker="Pricing" title="Priced per check. No seats, no minimums." description={`One fee on top of the pay. It covers ${SERVICE_FEE_COVERS}. Workers keep their pay in full.`}>
         <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:items-start">
           <div className="flex flex-col gap-3 rounded-2xl border bg-background/40 p-6 md:p-8">
             <p className="text-xs font-medium text-muted-foreground">What you fund</p>
@@ -106,7 +107,7 @@ export default function BusinessPage() {
       <Section
         band="line"
         kicker="The AI reviewer"
-        title="Every result checked, by the rules."
+        title="Machine speed, with a person behind every doubt."
         description={`For ${pct(FEE_POLICY.reviewRate)} of the pay, boreal.work screens every task, reviews every result against your checks, and puts a person on anything uncertain.`}
       >
         <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[1.2fr_1fr] lg:items-start">
@@ -150,8 +151,8 @@ export default function BusinessPage() {
 
       <Section
         kicker="Controls"
-        title="Spend you can audit."
-        description="Limits per agent, task and day, or approval for every payment. A ledger, a hash-chained trail and a public rulebook."
+        title="Built for the audit committee."
+        description="Spend limits per agent, per task and per day, or approval for every payment. A ledger entry for every movement, a hash-chained trail, and one accountability record per task, kept in the sense of EU AI Act Article 12."
       >
         <div className="grid gap-4 md:grid-cols-2">
           <LinkTile href="/trust" icon={Gauge} title="Trust" description="Live counts: verified people, funded tasks, verdicts, disputes and anchored events." />
