@@ -140,8 +140,10 @@ only as the private AI reviewer. It's a profile of the same `main`, set by envir
 `concordium.boreal.work`. Live and checked: `/api/v1/health` ok, `check-no-paypal.mjs` clean on
 every page, Concordium ID, anchors and NEAR AI review working. It shares testnet's anchor account
 (and Reown project, and NEAR AI key); its session, cron and pseudonym secrets are its own.
-2026-12-06: `CONCORDIUM_PAYMENT_SECRET` (new, its own), `OPERATING_ACCOUNT_ADDRESS` and
-`REVIEWER_ADDRESSES` (`boreal-ai-reviewer` and `boreal-panel`, both the anchor account) are set.
+2026-12-06: `OPERATING_ACCOUNT_ADDRESS` and `REVIEWER_ADDRESSES` (`boreal-ai-reviewer` and
+`boreal-panel`, both the anchor account) are set. Set `CONCORDIUM_PAYMENT_SECRET` only together
+with `CONCORDIUM_ESCROW_ACCOUNT`/`_KEY`: the secret alone, or an escrow equal to the anchor or
+sponsor account, fails the build (`testnetConfigFromEnv` throws while `/agents` prerenders).
 Still to do: an escrow account of its own for x402 funding (`/status` says "agents can link but
 not pay" until then), the registry entry (step 6),
 and `ADMIN_PSEUDONYMS` after the owner's first sign-in. The first deploy was uploaded from a clean
