@@ -139,9 +139,11 @@ only as the private AI reviewer. It's a profile of the same `main`, set by envir
 (migrated), a private Blob store `boreal-concordium-files` (sin1), and the domain
 `concordium.boreal.work`. Live and checked: `/api/v1/health` ok, `check-no-paypal.mjs` clean on
 every page, Concordium ID, anchors and NEAR AI review working. It shares testnet's anchor account
-(and Reown project, and NEAR AI key); its session, cron and pseudonym secrets are its own. Still
-to do: an escrow account, `CONCORDIUM_PAYMENT_SECRET` and `OPERATING_ACCOUNT_ADDRESS` for x402
-funding (`/status` says "agents can link but not pay" until then), the registry entry (step 6),
+(and Reown project, and NEAR AI key); its session, cron and pseudonym secrets are its own.
+2026-12-06: `CONCORDIUM_PAYMENT_SECRET` (new, its own), `OPERATING_ACCOUNT_ADDRESS` and
+`REVIEWER_ADDRESSES` (`boreal-ai-reviewer` and `boreal-panel`, both the anchor account) are set.
+Still to do: an escrow account of its own for x402 funding (`/status` says "agents can link but
+not pay" until then), the registry entry (step 6),
 and `ADMIN_PSEUDONYMS` after the owner's first sign-in. The first deploy was uploaded from a clean
 `git archive` of `main` (`vercel deploy --prod --archive=tgz`); pushes to `main` deploy it from now on.
 
