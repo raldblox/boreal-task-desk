@@ -5,6 +5,7 @@ import {
   buildBasicAccountSigner,
   Cbor,
   CborAccountAddress,
+  CcdAmount,
   type ConcordiumGRPCClient,
   SequenceNumber,
   TokenAmount,
@@ -24,10 +25,13 @@ import {
   type Chain,
   createTestnetConcordium,
   type Facilitator,
+  type FundingTransfer,
   grpcChain,
   type PreparedTransaction,
   type TestnetConfig,
   testnetConfigFromEnv,
+  walletFundingMemo,
+  walletFundingMemoHex,
 } from "./testnet";
 
 const address = () => AccountAddress.fromBuffer(Uint8Array.from(randomBytes(32)).buffer).address;
@@ -54,6 +58,7 @@ function config(overrides: Partial<TestnetConfig> = {}): TestnetConfig {
     anchorAccount: address(),
     anchorKey: key(),
     tokenId: "USDR",
+    ccdPerUsd: 10,
     paymentSecret: "p".repeat(32),
     ...overrides,
   };
@@ -76,6 +81,8 @@ function memoryJournal(): TransferJournal & { entries: Map<string, SentTransfer>
 function fakeChain(clock: () => Date) {
   const log: string[] = [];
   const outcomes = new Map<string, "success" | "rejected" | "pending">();
+  /** Finalized transfers a payer sent from their own wallet, by hash. */
+  const walletTransfers = new Map<string, FundingTransfer | null>();
   let n = 0;
   let rejectNext = false;
   const prepare = (kind: string, detail: string): PreparedTransaction => {
@@ -113,8 +120,11 @@ function fakeChain(clock: () => Date) {
       const o = outcomes.get(txHash);
       return o === "rejected" ? { status: "rejected", reason: "InsufficientFunds" } : { status: "success" };
     },
+    async fundingTransfer(txHash) {
+      return walletTransfers.get(txHash) ?? null;
+    },
   };
-  return { chain, log, outcomes, rejectNext: () => (rejectNext = true) };
+  return { chain, log, outcomes, walletTransfers, rejectNext: () => (rejectNext = true) };
 }
 
 /** What an agent's x402 client sends back: the requirement it accepted plus its signed transfer. */
@@ -261,6 +271,71 @@ describe("testnet anchors", () => {
   });
 });
 
+describe("native CCD at a test rate", () => {
+  let ccd: PayingConcordium;
+  beforeEach(() => {
+    cfg = config({ tokenId: "CCD", ccdPerUsd: 10 });
+    ccd = createTestnetConcordium(cfg, {
+      journal,
+      chain: fake.chain,
+      facilitator,
+      registry: { lookup: async () => null },
+      now: () => clock,
+    }) as PayingConcordium;
+  });
+
+  it("asks for CCD at the rate, with the task's wallet memo", async () => {
+    const r = await ccd.payments.createPaymentRequest("task-1", 1_170);
+    // $11.70 at 10 CCD to the dollar is 117 CCD, in microCCD.
+    expect(r).toMatchObject({ asset: "CCD", amount: "117000000", extra: { minorUnits: 1_170, memo: walletFundingMemo("task-1") } });
+    expect(walletFundingMemo("task-1")).toMatch(/^boreal-fund:[0-9a-f]{32}$/);
+    expect(walletFundingMemo("task-1")).not.toContain("task-1");
+  });
+
+  it("pays out in microCCD and reads escrow's CCD in cents", async () => {
+    await ccd.payments.sponsoredTransfer({ to: "worker-acct", amount: 1_000, idempotencyKey: "k" });
+    expect(fake.log[0]).toMatch(/^send \S+ worker-acct 100000000 boreal:/);
+    expect(await ccd.payments.escrowBalance()).toBe(123); // 12.345678 CCD is $1.23 at the rate
+  });
+
+  describe("paid from the owner's Concordium Wallet", () => {
+    const hash = "ab".repeat(32);
+    const sent = (overrides: Partial<FundingTransfer> = {}): FundingTransfer => ({
+      sender: "owner-acct",
+      to: cfg.escrowAccount,
+      amount: 117_000_000n,
+      memo: walletFundingMemoHex("task-1"),
+      ...overrides,
+    });
+
+    it("confirms a finalized transfer to escrow with the task's memo, read from the chain", async () => {
+      fake.walletTransfers.set(hash, sent());
+      // The payer is the chain's sender, so a refund goes back to the owner's account.
+      expect(await ccd.payments.confirmPayment("task-1", { txHash: hash.toUpperCase() })).toEqual({ txHash: hash, amount: 1_170, payer: "owner-acct" });
+      expect(facilitator.settle).not.toHaveBeenCalled();
+    });
+
+    it("refuses a transfer for another task, to another account, of uneven cents, or that isn't a transfer", async () => {
+      fake.walletTransfers.set(hash, sent());
+      await expect(ccd.payments.confirmPayment("task-2", { txHash: hash })).rejects.toThrow(/isn't for this task/);
+      fake.walletTransfers.set(hash, sent({ to: address() }));
+      await expect(ccd.payments.confirmPayment("task-1", { txHash: hash })).rejects.toThrow(/escrow/);
+      fake.walletTransfers.set(hash, sent({ amount: 117_000_001n }));
+      await expect(ccd.payments.confirmPayment("task-1", { txHash: hash })).rejects.toThrow(/whole number of cents/);
+      fake.walletTransfers.set(hash, sent({ memo: null }));
+      await expect(ccd.payments.confirmPayment("task-1", { txHash: hash })).rejects.toThrow(/isn't for this task/);
+      fake.walletTransfers.set(hash, null);
+      await expect(ccd.payments.confirmPayment("task-1", { txHash: hash })).rejects.toThrow(/isn't a CCD transfer/);
+      await expect(ccd.payments.confirmPayment("task-1", { txHash: "nope" })).rejects.toThrow(/64-character/);
+    });
+
+    it("only with native CCD: a token rail takes x402 alone", async () => {
+      fake.walletTransfers.set(hash, sent());
+      await expect(c.payments.confirmPayment("task-1", { txHash: hash })).rejects.toThrow(/CCD only/);
+    });
+  });
+});
+
 describe("testnet config", () => {
   const env = () => ({
     CONCORDIUM_MODE: "testnet",
@@ -271,10 +346,18 @@ describe("testnet config", () => {
     CONCORDIUM_PAYMENT_SECRET: "p".repeat(32),
   });
 
-  it("defaults the sponsor to the anchor account and the token to USDR", () => {
+  it("defaults the sponsor to the anchor account and the currency to native CCD at 10 to the dollar", () => {
     const e = env();
     const parsed = testnetConfigFromEnv(e);
-    expect(parsed).toMatchObject({ sponsorAccount: e.CONCORDIUM_ANCHOR_ACCOUNT, tokenId: "USDR", grpcHost: "grpc.testnet.concordium.com" });
+    expect(parsed).toMatchObject({ sponsorAccount: e.CONCORDIUM_ANCHOR_ACCOUNT, tokenId: "CCD", ccdPerUsd: 10, grpcHost: "grpc.testnet.concordium.com" });
+    expect(testnetConfigFromEnv({ ...e, CONCORDIUM_TOKEN_ID: "USDR" }).tokenId).toBe("USDR");
+  });
+
+  it("refuses a CCD rate that isn't a whole number of microCCD per cent", () => {
+    expect(testnetConfigFromEnv({ ...env(), CONCORDIUM_CCD_PER_USD: "2.5" }).ccdPerUsd).toBe(2.5);
+    for (const bad of ["0", "-1", "abc", "0.00001", "1.000001"]) {
+      expect(() => testnetConfigFromEnv({ ...env(), CONCORDIUM_CCD_PER_USD: bad })).toThrow(/CONCORDIUM_CCD_PER_USD/);
+    }
   });
 
   it("refuses mainnet, missing keys and an escrow that doubles as the sponsor", () => {
@@ -420,5 +503,48 @@ describe("grpc chain", () => {
     const chain = grpcChain(client, cfg);
     expect(await chain.status("00".repeat(32))).toEqual({ status: "unknown" });
     expect(await chain.status("ab".repeat(32))).toEqual({ status: "rejected", reason: "TokenUpdateTransactionFailed" });
+  });
+
+  it("with native CCD: a sponsored CCD transfer with a memo, CCD balances, and wallet payments read back", async () => {
+    const { client, sent } = fakeGrpc();
+    const owner = address();
+    const ccdCfg = { ...cfg, tokenId: "CCD" };
+    const memo = walletFundingMemoHex("task-1");
+    Object.assign(client, {
+      async getTokenInfo() {
+        throw new Error("CCD isn't a token: never asked");
+      },
+      async getAccountInfo() {
+        return { accountAmount: CcdAmount.fromMicroCcd(7_000_000n), accountTokens: [] };
+      },
+      async waitForTransactionFinalization(hash: TransactionHash.Type) {
+        const h = TransactionHash.toHexString(hash);
+        if (h.startsWith("cc")) {
+          return {
+            summary: {
+              type: "accountTransaction",
+              transactionType: "transferWithMemo",
+              sender: AccountAddress.fromBase58(owner),
+              transfer: { tag: "Transferred", amount: CcdAmount.fromMicroCcd(117_000_000n), to: AccountAddress.fromBase58(ccdCfg.escrowAccount) },
+              memo: { tag: "TransferMemo", memo },
+            },
+          };
+        }
+        return { summary: { type: "accountTransaction", transactionType: "registerData", sender: AccountAddress.fromBase58(owner) } };
+      },
+    });
+    const chain = grpcChain(client, ccdCfg, { now: () => clock });
+    expect(await chain.tokenDecimals()).toBe(6);
+    expect(await chain.tokenBalance(ccdCfg.escrowAccount)).toBe(7_000_000n);
+
+    const tx = await chain.prepareTransfer({ to: address(), amount: 10_000_000n, memo: "boreal:abc" });
+    await tx.send();
+    const json = JSON.stringify(sent[0], (_k, v) => (typeof v === "bigint" ? v.toString() : v));
+    expect(json).toContain(ccdCfg.sponsorAccount);
+    expect(json).toContain(Buffer.from("boreal:abc").toString("hex"));
+    expect(createHash("sha256").update(Transaction.serializeBlockItem(sent[0]!)).digest("hex")).toBe(tx.txHash);
+
+    expect(await chain.fundingTransfer("cc".repeat(32))).toEqual({ sender: owner, to: ccdCfg.escrowAccount, amount: 117_000_000n, memo });
+    expect(await chain.fundingTransfer("dd".repeat(32))).toBeNull();
   });
 });

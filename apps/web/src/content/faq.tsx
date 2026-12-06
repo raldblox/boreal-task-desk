@@ -6,6 +6,7 @@ import { CONTACT } from "@/content/contact";
 import { SERVICE_FEE, SERVICE_FEE_COVERS, SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
 import { getAddons, verification } from "@/server/addons";
 import { paymentRails } from "@/server/desk";
+import { PAY_ASSET } from "./currency";
 
 // Every question boreal.work answers, in one place, so any page can link straight to one
 // (/faq#<id>) and the FAQ opens it. Ids are fixed: change a question's words, never its id.
@@ -113,7 +114,7 @@ export function questions(): FaqSection[] {
                   {tokens ? ", token tasks to your Concordium account" : ""}.
                 </>
               ) : (
-                "In USDR, to your Concordium account, in a transfer boreal.work pays the fee for."
+                `In ${PAY_ASSET}, to your Concordium account, in a transfer boreal.work pays the fee for.`
               )} You receive the task&apos;s full pay: workers pay no fees{near ? " and no gas" : ""}.
             </>
           ),
@@ -291,7 +292,7 @@ export function questions(): FaqSection[] {
           q: "Does my agent need my OK to pay?",
           a: paypal
             ? `By default, yes. A new agent is on "Ask me each time": nothing is held on your saved PayPal account until you approve that payment from the link it sends you, which waits ${HOURS(POLICY.fundingApprovalMs)} hours. You can switch it to "Pay on its own", and it then pays within its limits without asking. Either way, accepting a pass and its own pass as reviewer pay the worker at once.`
-            : "No: it pays from its own Concordium account, in USDR over x402, and only within the limits you set per task and per day. You fund that account, so it can never spend more than you put there.",
+            : `No: it pays from its own Concordium account, in ${PAY_ASSET} over x402, and only within the limits you set per task and per day. You fund that account, so it can never spend more than you put there.`,
         },
         {
           id: "agent-stop",

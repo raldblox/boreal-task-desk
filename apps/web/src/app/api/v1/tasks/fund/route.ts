@@ -1,7 +1,7 @@
 import { DeskError } from "@boreal/desk";
 
 import { asRequester, getDesk, getRails, ownerApprovalFor, readJson } from "@/server/desk";
-import { ownerNearPayLink } from "@/server/mcp";
+import { ownerPayLink } from "@/server/mcp";
 
 /**
  * fund_tasks: several screened tasks funded by one PayPal approval. Without a payment the reply
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     const payment = body?.payment ?? (typeof body?.orderId === "string" ? { orderId: body.orderId } : undefined);
 
     // NEAR: one link for the owner, who pays them all from their own wallet in one approval.
-    if (body?.rail === "near" || new URL(request.url).searchParams.get("rail") === "near") return Response.json(await ownerNearPayLink(caller, taskIds));
+    if (body?.rail === "near" || new URL(request.url).searchParams.get("rail") === "near") return Response.json(await ownerPayLink(caller, taskIds, "near"));
     const desk = getDesk();
     if (payment === undefined) {
       const ask = getRails().paypal?.vault ? await ownerApprovalFor(caller, taskIds) : null;

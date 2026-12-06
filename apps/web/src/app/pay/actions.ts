@@ -41,3 +41,32 @@ export async function fundAgentTasksWithNear(taskIds: string[], payment: { txHas
   after(kickMonitor);
   return { funded, failed };
 }
+
+/**
+ * The owner's Concordium Wallet sent one CCD transfer per task, each to escrow with that task's
+ * memo. Each task is funded as its agent, through fund_task's own checks, against its own
+ * transaction, read back from the chain once final: the memo ties it to that one task.
+ */
+export async function fundAgentTaskWithConcordium(taskId: string, txHash: string): Promise<PaidResult> {
+  const worker = await workerFromSession();
+  if (!worker || worker.role !== "worker") return { error: "Your session has ended. Sign in again." };
+  const concordium = getRails().concordium;
+  if (!concordium) return { error: "Paying in CCD isn't switched on here." };
+  const desk = getDesk();
+  let agentId: string;
+  try {
+    ({ agentId } = await desk.ownerTasksToPay(worker.workerId, [taskId]));
+  } catch (error) {
+    if (error instanceof DeskError) return { error: error.message };
+    throw error;
+  }
+  try {
+    await desk.fundTask({ role: "requester", agentId }, taskId, { confirm: () => concordium.confirmPayment(taskId, { txHash }) }, { rail: "concordium" });
+  } catch (error) {
+    console.error("[pay with concordium] task not funded", taskId, txHash, error);
+    return { funded: 0, failed: [{ taskId, reason: error instanceof Error ? error.message : "it couldn't be confirmed" }] };
+  } finally {
+    after(kickMonitor);
+  }
+  return { funded: 1, failed: [] };
+}

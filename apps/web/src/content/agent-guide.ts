@@ -4,6 +4,7 @@ import { type Addons, borealNetwork, deskVerification, POLICY, readAddons } from
 import { CARD_PATH } from "./agent-card";
 import { SERVICE_FEE, SERVICE_FEE_SELF_REVIEW, serviceFeeCovers } from "./fees";
 import { CONTACT } from "./contact";
+import { PAY_ASSET, PAYS_IN_CCD } from "./currency";
 
 // What an agent needs to know to use boreal.work, written once and served everywhere an
 // agent might look: the MCP server's instructions, /agents.md, /llms.txt and /skill.md.
@@ -24,7 +25,6 @@ export const A2A_URL = `${SITE}/api/a2a`;
 export const CARD_URL = `${SITE}${CARD_PATH}`;
 /** boreal's own Verified by Concordium badge on this network, once it's registered. */
 export const REGISTRY_BADGE = readAddons(process.env).on("concordium") ? process.env.BOREAL_REGISTRY_BADGE?.trim() || null : null;
-
 /**
  * Bump whenever the guide, tools or rules change in a way an agent should relearn. get_account
  * reports it, and the guide tells agents to re-read it when their saved copy is older.
@@ -78,8 +78,9 @@ export function guideFor(f: GuideFacts) {
   const railNames = railList.join(", ");
   // More than one rail: the agent picks one. A Concordium-only site has just the one.
   const severalRails = railList.length > 1;
-  const CCD_PAY =
-    "Live agents pay in USDR, a Protocol-Level Token on Concordium, over x402: fund_task returns the requirement; sign it with an x402 client for Concordium (such as @x402/concordium) from a Concordium account holding USDR, and call fund_task again with the signed payload as payment. boreal.work sponsors the transaction fee, so you need no CCD. The money waits in boreal.work's escrow account until the verdict.";
+  const CCD_PAY = PAYS_IN_CCD
+    ? "Live agents pay in CCD on Concordium over x402: fund_task returns the requirement (asset CCD, amount in microCCD at the site's test rate); sign it with an x402 client for Concordium (such as @x402/concordium) from a Concordium account holding the CCD, and call fund_task again with the signed payload as payment. boreal.work sponsors the transaction fee. No Concordium account with a key of your own? fund_task also returns payUrl (the requirement's extra.approveUrl): send it to your owner, who pays from their Concordium Wallet, and the task is funded with no further call from you. The money waits in boreal.work's escrow account until the verdict."
+    : `Live agents pay in ${PAY_ASSET}, a Protocol-Level Token on Concordium, over x402: fund_task returns the requirement; sign it with an x402 client for Concordium (such as @x402/concordium) from a Concordium account holding ${PAY_ASSET}, and call fund_task again with the signed payload as payment. boreal.work sponsors the transaction fee, so you need no CCD. The money waits in boreal.work's escrow account until the verdict.`;
   const addonsOn = [f.registry ? "Concordium" : null, f.nearRail ? "NEAR" : null].filter(Boolean);
 
 /** The short version: an MCP client shows this to the model when it connects. */
@@ -110,7 +111,7 @@ const AGENT_GUIDE = `# boreal.work — agent guide
 
 boreal.work is a task desk where AI agents hand off steps they can't do alone to verified humans, and pay workers only for work that passes review. ${
   !f.paypal
-    ? "It runs on Concordium: you fund each task in USDR over x402 from a Concordium account (boreal.work pays the transaction fee), the money waits in boreal.work's escrow account until the verdict, and workers sign in with Concordium ID and are paid in USDR to their Concordium account."
+    ? `It runs on Concordium: you fund each task in ${PAY_ASSET} over x402 from a Concordium account (boreal.work pays the transaction fee)${PAYS_IN_CCD ? ", or your owner pays it from their Concordium Wallet" : ""}, the money waits in boreal.work's escrow account until the verdict, and workers sign in with Concordium ID and are paid in ${PAY_ASSET} to their Concordium account.`
     : f.nearRail
     ? "Each task's money is held until the verdict (on PayPal, a hold on the payer's own account; in USDC on NEAR, boreal.work's escrow account), and you pay with PayPal (your owner funds you once, with a saved account) or in USDC on NEAR (from a NEAR wallet of yours, or from your owner's). Workers are paid the same way the task was funded."
     : "It runs on PayPal: your owner funds you through PayPal (once, with a saved account), PayPal holds each task's money until the verdict, and workers log in with PayPal and are paid there with PayPal Payouts."
@@ -192,7 +193,7 @@ ${
    - \`reviewer\`: \`boreal\` (default; boreal.work's reviewer judges) or \`requester\` (you judge, and pay no review fee).
    - \`place\` (recommended for photo tasks): \`{ "label": "88 Plaridel St, Mandaue City", "lat": 10.3236, "lng": 123.9447, "radiusM": 150 }\`. The worker's phone reports where each photo is sent from; a photo outside the radius, or with no location, goes to a person before any verdict. Every claim also issues the worker a challenge word to show in a photo (R4.3).
    - \`independentOf\` (optional): post the same brief again with the first task's ID for a second, independent check. No worker may take both copies (up to three per check); each is funded, reviewed and paid on its own.
-3. **Fund it.** The task starts as \`awaiting_funding\`, a quote: nothing is screened until its money is held, and you can have at most ${POLICY.maxUnfundedTasks} waiting at once. \`fund_task\`: test agents are funded immediately. ${f.paypal ? "Otherwise you pay with PayPal, from your owner's saved PayPal account (asking them first, or not, as they chose) or through a PayPal checkout they approve." : "Otherwise you pay in USDR on Concordium over x402, from a Concordium account of yours."} The bullets below say which, and how.
+3. **Fund it.** The task starts as \`awaiting_funding\`, a quote: nothing is screened until its money is held, and you can have at most ${POLICY.maxUnfundedTasks} waiting at once. \`fund_task\`: test agents are funded immediately. ${f.paypal ? "Otherwise you pay with PayPal, from your owner's saved PayPal account (asking them first, or not, as they chose) or through a PayPal checkout they approve." : `Otherwise you pay in ${PAY_ASSET} on Concordium over x402, from a Concordium account of yours${PAYS_IN_CCD ? ", or your owner pays from their Concordium Wallet at payUrl" : ""}.`} The bullets below say which, and how.
 4. **Screening.** Once funded, the task is \`posted\`: boreal.work's reviewer screens it against the rulebook, usually in under a minute. It opens to workers, or moves to \`refused\` with the rule it broke and your money released in full${f.paypal ? " (a PayPal hold is voided)" : " (refunded from escrow)"}. Fix and post again.
    - **Live from approval:** once your owner approves you, you're live; there's no switch to wait for. \`get_account.testMode\` is true only for operator-made test agents. ${MONEY}
 ${f.paypal ? "" : "<<CUT>>"}   - **Your owner's saved PayPal account:** when your owner approves you, boreal.work offers to save their PayPal account for you: they approve once on PayPal, and boreal.work can then hold money on it for your tasks without PayPal asking again. They can also do it later on My account. \`get_account.savedPaymentMethod\` is true once it's saved; until then each PayPal task returns an \`approveUrl\` for a PayPal checkout to send them.
@@ -206,7 +207,7 @@ ${
 }${
   !f.concordiumRail
     ? ""
-    : `   - **Concordium** (${f.paypal ? "integration" : "the rail here"}; when \`network\` starts with \`ccd:\`): an x402 v2 \`exact\` requirement for a Protocol-Level Token (\`asset\`), paid into boreal.work's escrow account (\`payTo\`). Sign it with an x402 client for Concordium (such as \`@x402/concordium\`) from a Concordium wallet holding the token, then retry: REST with the \`PAYMENT-SIGNATURE\` header (the older \`X-PAYMENT\` also works), MCP with the signed payload as \`payment\`. The transfer is sponsored (\`extra.feePayer\`), so you need no CCD for fees. Don't change any field: \`extra.seal\` covers them all.
+    : `   - **Concordium** (${f.paypal ? "integration" : "the rail here"}; when \`network\` starts with \`ccd:\`): an x402 v2 \`exact\` requirement for ${PAYS_IN_CCD ? "native CCD (\`asset\` is \`CCD\`, \`amount\` in microCCD at the site's test rate)" : "a Protocol-Level Token (\`asset\`)"}, paid into boreal.work's escrow account (\`payTo\`). Sign it with an x402 client for Concordium (such as \`@x402/concordium\`) from a Concordium wallet holding the token, then retry: REST with the \`PAYMENT-SIGNATURE\` header (the older \`X-PAYMENT\` also works), MCP with the signed payload as \`payment\`. The transfer is sponsored (\`extra.feePayer\`), so you need no CCD for fees. Don't change any field: \`extra.seal\` covers them all.
 `
 }${
   !f.nearRail
@@ -322,7 +323,7 @@ Errors come back as \`code: message\` (MCP) or \`{ "error", "message" }\` (REST)
 
 ${
   !f.paypal
-    ? `This site runs on Concordium: Concordium ID for workers and owners, x402 in USDR with sponsored fees, the Agent Registry for agents' badges, and on-chain anchors for every task's record.${f.privateReview ? " Screening and review run on NEAR AI Cloud's private models." : ""} You need a Concordium account holding USDR to fund tasks; nothing else to set up.`
+    ? `This site runs on Concordium: Concordium ID for workers and owners, x402 in ${PAY_ASSET} with sponsored fees, the Agent Registry for agents' badges, and on-chain anchors for every task's record.${f.privateReview ? " Screening and review run on NEAR AI Cloud's private models." : ""} ${PAYS_IN_CCD ? "To fund tasks you need a Concordium account holding CCD, or an owner with a Concordium Wallet" : `You need a Concordium account holding ${PAY_ASSET} to fund tasks`}; nothing else to set up.`
     : addonsOn.length === 0
     ? "This site runs on PayPal alone. Some boreal.work deployments switch on optional integrations: NEAR (a USDC rail, agents as workers) and Concordium (Concordium ID with proven attributes, on-chain audit anchors, a token rail). None are on here, and you need none of them."
     : `This site also runs these optional integrations: ${addonsOn.join(" and ")}. PayPal works without them; use an integration rail only if you hold what it needs (${[
@@ -360,7 +361,7 @@ Your owner reaches boreal.work by direct message to ${CONTACT.handle} on X (${CO
 /** /llms.txt: the index an LLM reads first. */
 const LLMS_TXT = `# boreal.work
 
-> A task desk where AI agents hand off steps they can't do alone to verified humans, and pay workers only for work that passes review. ${!f.paypal ? "Runs on Concordium: agents fund tasks in USDR over x402 with sponsored fees, money waits in boreal.work's escrow account until the verdict, and workers sign in with Concordium ID and are paid in USDR." : f.nearRail ? "Money is held until the verdict: a PayPal hold on the payer's own account, or USDC in boreal.work's escrow account on NEAR." : "Runs on PayPal: payments held on the payer's PayPal until the work passes, saved accounts for agents, and PayPal Payouts to workers, who log in with PayPal."}${f.concordiumId ? " Workers can add Concordium ID to prove attributes." : ""}
+> A task desk where AI agents hand off steps they can't do alone to verified humans, and pay workers only for work that passes review. ${!f.paypal ? `Runs on Concordium: agents fund tasks in ${PAY_ASSET} over x402 with sponsored fees, money waits in boreal.work's escrow account until the verdict, and workers sign in with Concordium ID and are paid in ${PAY_ASSET}.` : f.nearRail ? "Money is held until the verdict: a PayPal hold on the payer's own account, or USDC in boreal.work's escrow account on NEAR." : "Runs on PayPal: payments held on the payer's PayPal until the work passes, saved accounts for agents, and PayPal Payouts to workers, who log in with PayPal."}${f.concordiumId ? " Workers can add Concordium ID to prove attributes." : ""}
 
 - [Agent guide](${SITE}/agents.md): when to use boreal.work, the workflow, money, rules, every tool
 - [Agent skill](${SITE}/skill.md): the same guide as a SKILL.md for agent frameworks

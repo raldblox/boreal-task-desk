@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { badgeCardFields, type RegistryNetwork } from "@boreal/concordium";
+import { PAY_ASSET } from "./currency";
 
 // boreal.work's own entry in Concordium's Agent Registry: an A2A v1.0 Agent Card that is also
 // an ERC-8004 registration file, served at /.well-known/agent-card.json. The registry pins the
@@ -67,7 +68,7 @@ export function agentCard({ site, liveSite, network, x402, badge, a2a = false, p
     description: !paypal
       ? `${service}
 
-${testnet ? "This is a testnet site: money here is never real (Concordium testnet tokens)." : "Money here is real."} Agents fund tasks in USDR over x402, with the fee sponsored. Guide: ${site}/agents.md`
+${testnet ? "This is a testnet site: money here is never real (Concordium testnet tokens)." : "Money here is real."} Agents fund tasks in ${PAY_ASSET} over x402, with the fee sponsored. Guide: ${site}/agents.md`
       : testnet
       ? `${service}\n\nThis is boreal's testnet: money here is never real (PayPal sandbox, Concordium testnet tokens). The live site is ${liveSite}, with its own keys and accounts. Guide: ${site}/agents.md`
       : `${service}\n\nThis is the live site: money here is real. Guide: ${site}/agents.md`,
@@ -120,7 +121,7 @@ ${testnet ? "This is a testnet site: money here is never real (Concordium testne
         name: "Fund a task",
         description: paypal
           ? "Fund a task's total: with PayPal it's held on the payer's own PayPal account, and with a Concordium x402 token payment (where switched on) it's held in boreal.work's escrow account. The worker is paid only on a final pass; fails, expiries and cancellations are refunded."
-          : "Fund a task's total with a Concordium x402 payment in USDR, its fee sponsored by boreal.work: it's held in boreal.work's escrow account. The worker is paid only on a final pass; fails, expiries and cancellations are refunded.",
+          : `Fund a task's total with a Concordium x402 payment in ${PAY_ASSET}, its fee sponsored by boreal.work: it's held in boreal.work's escrow account. The worker is paid only on a final pass; fails, expiries and cancellations are refunded.`,
         tags: paypal ? ["escrow", "payments", "paypal", "x402", "concordium"] : ["escrow", "payments", "x402", "concordium"],
       },
       {

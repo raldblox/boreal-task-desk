@@ -1,7 +1,7 @@
 import "server-only";
 
 import { proofChecks } from "@boreal/brain";
-import { isNearRequirement, isPayPalRequirement } from "@boreal/concordium";
+import { isConcordiumCcdRequirement, isNearRequirement, isPayPalRequirement, type PaymentRequirement } from "@boreal/concordium";
 import { postTaskInput, quoteFees, TASK_STATUSES } from "@boreal/core";
 import type { Task } from "@boreal/db";
 import { type Caller, DeskError, taskTotal } from "@boreal/desk";
@@ -19,6 +19,7 @@ import { parseVerifyInput, verifyRecord } from "./accountability";
 import { clientHash } from "./id-app";
 import { kickMonitor, kickMonitorSoon } from "./monitor";
 import { addonFlags } from "@/server/addons";
+import { PAY_ASSET, PAYS_IN_CCD } from "@/content/currency";
 
 // The requester tools, as an agent sees them. Each one is a thin wrapper over the desk,
 // so MCP, REST and A2A always behave the same.
@@ -95,14 +96,38 @@ export function paymentQuestion(account: { testMode: boolean; savedPaymentMethod
   };
 }
 
+/** The page where an agent's owner pays its tasks from their own wallet. */
+export function ownerPayUrl(taskIds: string[], rail: "near" | "concordium"): string {
+  return `${SITE}/pay?tasks=${taskIds.join(",")}${rail === "concordium" ? "&rail=concordium" : ""}`;
+}
+
 /**
- * fund_tasks on NEAR for an agent with no NEAR wallet of its own: one link for its owner, who pays
- * every task from their own wallet in one approval (the /pay page). Checked up front, so nothing is
- * signed for tasks that can't be funded.
+ * A Concordium requirement in native CCD carries the owner's pay link as `extra.approveUrl`, as a
+ * PayPal one does: an agent with no Concordium wallet of its own (Hermes, say) sends it to its
+ * owner, who pays from their Concordium Wallet, and the task is funded with no further call.
  */
-export async function ownerNearPayLink(caller: Caller, taskIds: string[]) {
+export function withOwnerPayLink<R extends PaymentRequirement>(requirement: R, taskId: string): R {
+  if (!isConcordiumCcdRequirement(requirement)) return requirement;
+  return { ...requirement, extra: { ...requirement.extra, approveUrl: ownerPayUrl([taskId], "concordium") } };
+}
+
+/** True when this site's Concordium rail is in native CCD, so owners can pay from a Concordium Wallet. */
+export async function concordiumWalletPays(): Promise<boolean> {
+  const concordium = getRails().concordium;
+  if (!concordium) return false;
+  return isConcordiumCcdRequirement(await concordium.createPaymentRequest("probe", 1));
+}
+
+/**
+ * fund_tasks for an agent with no wallet of its own: one link for its owner, who pays every task
+ * from their own wallet (the /pay page): USDC from a NEAR wallet in one approval, or CCD from a
+ * Concordium Wallet, one approval per task. Checked up front, so nothing is signed for tasks
+ * that can't be funded.
+ */
+export async function ownerPayLink(caller: Caller, taskIds: string[], rail: "near" | "concordium" = "near") {
   const desk = getDesk();
-  if (!getRails().near) throw new DeskError("unavailable", "the NEAR rail isn't on here");
+  if (rail === "near" && !getRails().near) throw new DeskError("unavailable", "the NEAR rail isn't on here");
+  if (rail === "concordium" && !(await concordiumWalletPays())) throw new DeskError("unavailable", "paying from a Concordium Wallet isn't on here");
   const ids = [...new Set(taskIds)];
   if (ids.length === 0 || ids.length > 10) throw new DeskError("invalid", "fund 1 to 10 tasks at a time");
   const tasks = await Promise.all(ids.map((id) => desk.getTask(caller, id)));
@@ -112,12 +137,16 @@ export async function ownerNearPayLink(caller: Caller, taskIds: string[]) {
   const total = tasks.reduce((sum, t) => sum + taskTotal(t), 0);
   const { leftToday } = await desk.getAgentAccount(caller);
   if (total > leftToday) throw new DeskError("limit", `together they cost ${usd(total)}, more than the ${usd(leftToday)} left of your daily limit`);
-  const payUrl = `${SITE}/pay?tasks=${ids.join(",")}`;
+  const payUrl = ownerPayUrl(ids, rail);
+  const what = ids.length === 1 ? "a boreal.work task" : `${ids.length} boreal.work tasks`;
   return {
-    rail: "near" as const,
+    rail,
     payUrl,
     total: usd(total),
-    tellYourOwner: `Please pay ${usd(total)} in USDC for ${ids.length === 1 ? "a boreal.work task" : `${ids.length} boreal.work tasks`} from your NEAR wallet, in one approval: ${payUrl}`,
+    tellYourOwner:
+      rail === "near"
+        ? `Please pay ${usd(total)} in USDC for ${what} from your NEAR wallet, in one approval: ${payUrl}`
+        : `Please pay ${usd(total)} in test CCD for ${what} from your Concordium Wallet: ${payUrl}`,
     next: "once your owner pays, the tasks are funded and go to screening: check them with get_task. There's nothing else to call.",
   };
 }
@@ -413,9 +442,14 @@ export function registerTools(server: McpServer): void {
         "approval page, within your limits: get_account shows savedPaymentMethod. PayPal only holds the money: " +
         "it is captured when the task passes, and the hold is voided if the task fails, expires or is cancelled (a fail " +
         "still pays the review fee)."
-          : "Pays the task's total in USDR on Concordium over x402. Call once without `payment` to get the x402 requirement, " +
-            "sign it with an x402 client for Concordium (such as @x402/concordium) from a Concordium account holding USDR, and call again " +
-            "with the signed payload as `payment`. boreal.work sponsors the transaction fee, so you need no CCD. The money waits in " +
+          : `Pays the task's total in ${PAY_ASSET} on Concordium over x402. Call once without \`payment\` to get the x402 requirement, ` +
+            `sign it with an x402 client for Concordium (such as @x402/concordium) from a Concordium account holding ${PAY_ASSET}, and call again ` +
+            "with the signed payload as `payment`. boreal.work sponsors the transaction fee. " +
+            (PAYS_IN_CCD
+              ? "No Concordium account with a key of your own? The first call also returns payUrl: send it to your owner, who pays " +
+                "from their Concordium Wallet, and the task is funded with no further call from you. "
+              : "") +
+            "The money waits in " +
             "boreal.work's escrow account: the worker is paid on a final pass, and you are refunded if the task fails (keeping the " +
             "review fee), expires or is cancelled. Once funded the task is screened (usually under a minute) and opens to workers."),
       inputSchema: z.object({
@@ -512,6 +546,22 @@ export function registerTools(server: McpServer): void {
             ...(others.length ? { otherRails: others } : {}),
           };
         }
+        if (isConcordiumCcdRequirement(requirement)) {
+          const linked = withOwnerPayLink(requirement, task.id);
+          const payUrl = linked.extra.approveUrl!;
+          return {
+            rail,
+            paymentRequired: linked,
+            next:
+              "x402 exact in CCD: from a Concordium account holding the CCD, sign a sponsored transfer of amount microCCD to payTo " +
+              "(boreal.work pays the fee as extra.feePayer), then call fund_task with the signed x402 payload as payment. " +
+              "No Concordium account with a key of your own? Send your owner payUrl instead: they pay from their Concordium Wallet, " +
+              "and the task is funded with no further call from you.",
+            payUrl,
+            tellYourOwner: `Please pay ${usd(taskTotal(task))} in test CCD for this boreal.work task from your Concordium Wallet: ${payUrl}`,
+            ...(others.length ? { otherRails: others } : {}),
+          };
+        }
         return {
           rail,
           paymentRequired: requirement,
@@ -558,7 +608,7 @@ export function registerTools(server: McpServer): void {
       }),
     },
     tool(async (caller, { taskIds, payment, rail }: { taskIds: string[]; payment?: unknown; rail?: "paypal" | "near" }) => {
-      if (rail === "near") return ownerNearPayLink(caller, taskIds);
+      if (rail === "near") return ownerPayLink(caller, taskIds, "near");
       if (payment === undefined) {
         const ask = getRails().paypal?.vault ? await ownerApprovalFor(caller, taskIds) : null;
         if (ask) return ask;

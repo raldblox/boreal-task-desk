@@ -5,6 +5,7 @@ import {
   type AccountSigner,
   buildBasicAccountSigner,
   Cbor,
+  CcdAmount,
   CborAccountAddress,
   CborMemo,
   type ConcordiumGRPCClient,
@@ -16,18 +17,22 @@ import {
 } from "@concordium/web-sdk";
 import { ConcordiumGRPCNodeClient, credentials } from "@concordium/web-sdk/nodejs";
 import { Transaction } from "@concordium/web-sdk/transactions";
-import { CONCORDIUM_TESTNET_CAIP2, toConcordiumFacilitatorSigner, USDR_TOKEN_ID } from "@x402/concordium";
+import { CONCORDIUM_TESTNET_CAIP2, toConcordiumFacilitatorSigner } from "@x402/concordium";
 import { ExactConcordiumScheme } from "@x402/concordium/exact/facilitator";
 import type { PaymentPayload, PaymentRequirements, SettleResponse } from "@x402/core/types";
 
 import { checkRegistryBadge, BadgeError } from "./registry";
 import type { Concordium, X402PaymentRequirement, SentTransfer, TransferJournal } from "./index";
 
-// boreal's real money path on Concordium testnet:
+// boreal's real money path on Concordium testnet. The task currency is native CCD by default
+// (`CONCORDIUM_TOKEN_ID=CCD`), at a fixed test rate (`CONCORDIUM_CCD_PER_USD`), or a protocol-level
+// token such as USDR:
 // - Funding is x402 `exact` as Concordium's mechanism (`@x402/concordium`) defines it: the agent
-//   signs a sponsored PLT transfer to the escrow account, and boreal acts as its own facilitator,
-//   adding the sponsor's signature and paying the fee. Agents need no CCD.
-// - Payouts and refunds are sponsored PLT transfers out of escrow, journaled before they are sent,
+//   signs a sponsored transfer to the escrow account, and boreal acts as its own facilitator,
+//   adding the sponsor's signature and paying the fee. Agents need no CCD for fees.
+// - Or, with native CCD, the agent's owner pays from their Concordium Wallet (the /pay link): a
+//   transfer to escrow carrying the task's funding memo, confirmed from the chain by its hash.
+// - Payouts and refunds are sponsored transfers out of escrow, journaled before they are sent,
 //   so a retry can tell whether the first attempt can still land and never sends twice.
 // - Anchors register the event hash as data from the anchor account.
 // The escrow account holds only open tasks' money and never pays fees; the sponsor pays them.
@@ -46,8 +51,10 @@ export interface TestnetConfig {
   /** Pays for anchors. */
   anchorAccount: string;
   anchorKey: string;
-  /** The task currency: a protocol-level token id, such as USDR. */
+  /** The task currency: `CCD` (native) or a protocol-level token id, such as USDR. */
   tokenId: string;
+  /** With native CCD: how many CCD make one US dollar. A fixed test rate; testnet only. */
+  ccdPerUsd: number;
   /** Seals payment requirements, so a payer can't change the amount or task. */
   paymentSecret: string;
 }
@@ -69,6 +76,16 @@ export interface PreparedTransaction {
 
 export type TransactionOutcome = { status: "success" } | { status: "rejected"; reason: string };
 
+/** A finalized CCD transfer as the chain recorded it, for confirming a wallet payment. */
+export interface FundingTransfer {
+  sender: string;
+  to: string;
+  /** microCCD. */
+  amount: bigint;
+  /** The memo's bytes, hex; null when the transfer carried none. */
+  memo: string | null;
+}
+
 /** The chain operations the adapter needs; `grpcChain` is the real one, tests use a fake. */
 export interface Chain {
   tokenDecimals(): Promise<number>;
@@ -81,6 +98,11 @@ export interface Chain {
   status(txHash: string): Promise<{ status: "unknown" | "pending" } | TransactionOutcome>;
   /** Waits for finalization; throws on timeout. */
   waitFor(txHash: string): Promise<TransactionOutcome>;
+  /**
+   * Waits for a payer's transaction to finalize and reads it as a CCD transfer: null when it
+   * isn't one (or failed), so it can fund nothing.
+   */
+  fundingTransfer(txHash: string): Promise<FundingTransfer | null>;
 }
 
 /** The x402 facilitator role: verify the payer's signed transfer, sponsor it and settle it. */
@@ -105,6 +127,22 @@ const MAX_TIMEOUT_SECONDS = 300;
 const MINOR_DECIMALS = 2;
 
 const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{50}$/;
+/** Native CCD as the task currency, as `@x402/concordium` names it. */
+export const CCD = "CCD";
+/** The test rate when `CONCORDIUM_CCD_PER_USD` is unset: 10 test CCD to the dollar. */
+const DEFAULT_CCD_PER_USD = 10;
+
+export function isNativeCcd(tokenId: string): boolean {
+  return tokenId.toUpperCase() === CCD;
+}
+
+/**
+ * The memo a wallet payment for a task must carry. It ties the transfer to that one task, so one
+ * transfer can never fund two; a short hash, so the chain shows nothing about the task.
+ */
+export function walletFundingMemo(taskId: string): string {
+  return `boreal-fund:${createHash("sha256").update(`fund:${taskId}`).digest("hex").slice(0, 32)}`;
+}
 const KEY = /^[0-9a-fA-F]{64}$/;
 
 /**
@@ -127,10 +165,16 @@ export function testnetConfigFromEnv(env: Record<string, string | undefined> = p
     sponsorKey: env.CONCORDIUM_SPONSOR_KEY || anchorKey,
     anchorAccount,
     anchorKey,
-    tokenId: env.CONCORDIUM_TOKEN_ID || USDR_TOKEN_ID,
+    tokenId: env.CONCORDIUM_TOKEN_ID || CCD,
+    ccdPerUsd: env.CONCORDIUM_CCD_PER_USD ? Number(env.CONCORDIUM_CCD_PER_USD) : DEFAULT_CCD_PER_USD,
     paymentSecret: env.CONCORDIUM_PAYMENT_SECRET ?? "",
   };
   const problems: string[] = [];
+  // microCCD per cent must be a whole number, so a rate keeps at most 4 decimals.
+  const microPerCent = config.ccdPerUsd * 1e4;
+  if (!(microPerCent >= 1) || Math.abs(microPerCent - Math.round(microPerCent)) > 1e-6) {
+    problems.push("CONCORDIUM_CCD_PER_USD must be a positive number with at most 4 decimals");
+  }
   // With no escrow settings at all, testnet mode runs anchor-only: anchors, the registry and
   // sign-in work, and Concordium stays off as a payment rail.
   const paying = Boolean(env.CONCORDIUM_ESCROW_ACCOUNT || env.CONCORDIUM_ESCROW_KEY || env.CONCORDIUM_PAYMENT_SECRET);
@@ -170,6 +214,11 @@ function cborText(text: string): Uint8Array {
   return Buffer.concat([Buffer.from(head), bytes]);
 }
 
+/** The wallet funding memo's bytes as the wallet sends them and the chain reports them: CBOR text, hex. */
+export function walletFundingMemoHex(taskId: string): string {
+  return Buffer.from(cborText(walletFundingMemo(taskId))).toString("hex");
+}
+
 /** Not personal and not reversible to a task without boreal's data: a short hash of the ledger key. */
 function transferMemo(idempotencyKey: string): string {
   return `boreal:${createHash("sha256").update(idempotencyKey).digest("hex").slice(0, 32)}`;
@@ -193,8 +242,11 @@ export function createTestnetConcordium(config: TestnetConfig, options: TestnetO
 
   const seal = (r: X402PaymentRequirement) => createHmac("sha256", config.paymentSecret).update(sealedFields(r)).digest("base64url");
 
-  /** Token units per minor unit, from the token's on-chain decimals. */
+  const native = isNativeCcd(config.tokenId);
+
+  /** Token units per minor unit: microCCD per cent at the test rate, or from the token's on-chain decimals. */
   async function scale(): Promise<bigint> {
+    if (native) return BigInt(Math.round(config.ccdPerUsd * 1e4));
     const decimals = await chain.tokenDecimals();
     if (decimals < MINOR_DECIMALS) throw new TestnetConcordiumError(`${config.tokenId} has ${decimals} decimals; cents need at least 2`);
     return BigInt(10) ** BigInt(decimals - MINOR_DECIMALS);
@@ -205,6 +257,25 @@ export function createTestnetConcordium(config: TestnetConfig, options: TestnetO
     const outcome = await chain.waitFor(tx.txHash);
     if (outcome.status === "rejected") throw new TestnetConcordiumError(`${what} ${tx.txHash} was rejected on-chain: ${outcome.reason}`);
     return tx.txHash;
+  }
+
+  /**
+   * The owner paid from their Concordium Wallet: a CCD transfer to escrow carrying this task's
+   * funding memo. Read from the chain once final, never from what the caller says; the sender
+   * is the payer, so a refund goes back to it.
+   */
+  async function confirmWalletPayment(taskId: string, txHash: string) {
+    if (!native) throw new TestnetConcordiumError("wallet payments are in CCD only here; pay with x402");
+    if (!/^[0-9a-f]{64}$/i.test(txHash)) throw new TestnetConcordiumError("txHash must be a 64-character hex transaction hash");
+    const sent = await chain.fundingTransfer(txHash.toLowerCase());
+    if (!sent) throw new TestnetConcordiumError("that transaction isn't a CCD transfer that went through");
+    if (sent.to !== config.escrowAccount) throw new TestnetConcordiumError("that transfer didn't go to boreal.work's escrow account");
+    if (sent.memo !== walletFundingMemoHex(taskId)) {
+      throw new TestnetConcordiumError("that transfer isn't for this task: its memo doesn't match");
+    }
+    const unit = await scale();
+    if (sent.amount % unit !== BigInt(0)) throw new TestnetConcordiumError("the amount isn't a whole number of cents at the test rate");
+    return { txHash: txHash.toLowerCase(), amount: Number(sent.amount / unit), payer: sent.sender };
   }
 
   return {
@@ -227,7 +298,7 @@ export function createTestnetConcordium(config: TestnetConfig, options: TestnetO
         const requirement: X402PaymentRequirement = {
           scheme: "exact",
           network: config.network,
-          asset: config.tokenId,
+          asset: native ? CCD : config.tokenId,
           payTo: config.escrowAccount,
           amount: (BigInt(amount) * (await scale())).toString(),
           maxTimeoutSeconds: MAX_TIMEOUT_SECONDS,
@@ -240,6 +311,8 @@ export function createTestnetConcordium(config: TestnetConfig, options: TestnetO
           },
         };
         requirement.extra.seal = seal(requirement);
+        // Not sealed: it follows from the task. Only a wallet payment (native CCD) carries it.
+        if (native) requirement.extra.memo = walletFundingMemo(taskId);
         return requirement;
       },
 
@@ -249,6 +322,10 @@ export function createTestnetConcordium(config: TestnetConfig, options: TestnetO
        * on-chain (finalized) or throws, and moves nothing if any check fails.
        */
       async confirmPayment(taskId, payment) {
+        const wallet = payment as { txHash?: unknown; x402Version?: unknown } | null;
+        if (wallet && typeof wallet.txHash === "string" && wallet.x402Version === undefined) {
+          return confirmWalletPayment(taskId, wallet.txHash);
+        }
         const p = payment as Partial<PaymentPayload> | null;
         if (p?.x402Version !== 2 || !p.accepted || !p.payload) {
           throw new TestnetConcordiumError("payment must be an x402 v2 payment payload with `accepted` and `payload`");
@@ -354,7 +431,8 @@ export function grpcChain(
   options: { now?: () => Date; finalizationTimeoutMs?: number } = {},
 ): Chain {
   const { now = () => new Date(), finalizationTimeoutMs = 60_000 } = options;
-  const tokenId = TokenId.fromString(config.tokenId);
+  const native = isNativeCcd(config.tokenId);
+  const tokenId = native ? null : TokenId.fromString(config.tokenId);
   const escrow = config.escrowAccount ? AccountAddress.fromBase58(config.escrowAccount) : null;
   const sponsor = AccountAddress.fromBase58(config.sponsorAccount);
   const anchorAccount = AccountAddress.fromBase58(config.anchorAccount);
@@ -364,6 +442,7 @@ export function grpcChain(
   let decimals: Promise<number> | undefined;
 
   function tokenDecimals(): Promise<number> {
+    if (!tokenId) return Promise.resolve(6);
     decimals ??= client.getTokenInfo(tokenId).then(
       (info) => info.state.decimals,
       (error) => {
@@ -410,11 +489,17 @@ export function grpcChain(
 
     async tokenBalance(account) {
       const info = await client.getAccountInfo(AccountAddress.fromBase58(account));
+      if (!tokenId) return info.accountAmount.microCcdAmount;
       const entry = info.accountTokens.find((t) => t.id.value === tokenId.value);
       return entry ? entry.state.balance.value : BigInt(0);
     },
 
     async prepareTransfer({ to, amount, memo }) {
+      if (!escrow || !escrowSigner) throw new TestnetConcordiumError("no escrow account: this deployment runs anchor-only");
+      if (!tokenId) {
+        const payload = { amount: CcdAmount.fromMicroCcd(amount), toAddress: AccountAddress.fromBase58(to) };
+        return signed(Transaction.transfer(payload, new DataBlob(Uint8Array.from(cborText(memo)).buffer)), escrow, escrowSigner, true);
+      }
       const operations = Cbor.encode([
         {
           transfer: {
@@ -424,7 +509,6 @@ export function grpcChain(
           },
         },
       ]);
-      if (!escrow || !escrowSigner) throw new TestnetConcordiumError("no escrow account: this deployment runs anchor-only");
       return signed(Transaction.tokenUpdate({ tokenId, operations }), escrow, escrowSigner, true);
     },
 
@@ -445,6 +529,25 @@ export function grpcChain(
     async waitFor(txHash) {
       const item = await client.waitForTransactionFinalization(TransactionHash.fromHexString(txHash), finalizationTimeoutMs);
       return outcomeOf(item.summary);
+    },
+
+    async fundingTransfer(txHash) {
+      const item = await client.waitForTransactionFinalization(TransactionHash.fromHexString(txHash), finalizationTimeoutMs);
+      const s = item.summary as {
+        type?: string;
+        transactionType?: string;
+        sender?: AccountAddress.Type;
+        transfer?: { amount: CcdAmount.Type; to: AccountAddress.Type };
+        memo?: { memo: string };
+      };
+      if (s.type !== "accountTransaction" || (s.transactionType !== "transfer" && s.transactionType !== "transferWithMemo")) return null;
+      if (!s.sender || !s.transfer) return null;
+      return {
+        sender: AccountAddress.toBase58(s.sender),
+        to: AccountAddress.toBase58(s.transfer.to),
+        amount: s.transfer.amount.microCcdAmount,
+        memo: s.memo?.memo ?? null,
+      };
     },
   };
 }

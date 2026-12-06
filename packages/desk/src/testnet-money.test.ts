@@ -1,4 +1,4 @@
-import { type Chain, createTestnetConcordium, type PayingConcordium, type PaymentRequirement } from "@boreal/concordium";
+import { type Chain, createTestnetConcordium, type PayingConcordium, type PaymentRequirement, walletFundingMemoHex } from "@boreal/concordium";
 import { agents, type Database, eq, ledgerEntries, outbox, owners, workers } from "@boreal/db";
 import { createTestDb } from "@boreal/db/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -52,8 +52,12 @@ function fakeChain(): Chain {
     },
     status: async (txHash) => (landed.has(txHash) ? { status: "success" } : { status: "unknown" }),
     waitFor: async () => ({ status: "success" }),
+    fundingTransfer: async (txHash) => walletPayments.get(txHash) ?? null,
   };
 }
+
+/** Transfers an owner sent from their own Concordium Wallet, as the chain would report them. */
+let walletPayments: Map<string, { sender: string; to: string; amount: bigint; memo: string | null }>;
 
 async function seedAgent(registryId: string) {
   const [owner] = await db.insert(owners).values({ kind: "individual", verifiedRef: `owner-${registryId}` }).returning();
@@ -69,7 +73,19 @@ beforeEach(async () => {
   clock = new Date("2026-11-02T00:00:00Z");
   balances = new Map([["agent-account", 100_000_000n]]);
   sent = [];
-  concordium = createTestnetConcordium(
+  walletPayments = new Map();
+  concordium = paying("USDR");
+  desk = createDesk({
+    db,
+    now: () => clock,
+    concordium,
+    addresses: { operating: "boreal-operating", reviewers: { "boreal-ai-reviewer": "reviewer-account" } },
+  });
+  requester = { role: "requester", agentId: (await seedAgent("badged-agent")).id };
+});
+
+function paying(tokenId: string) {
+  return createTestnetConcordium(
     {
       network: "ccd:4221332d34e1694168c2a0c0b3fd0f27",
       grpcHost: "localhost",
@@ -80,7 +96,8 @@ beforeEach(async () => {
       sponsorKey: "",
       anchorAccount: "anchor-account",
       anchorKey: "",
-      tokenId: "USDR",
+      tokenId,
+      ccdPerUsd: 10,
       paymentSecret: "p".repeat(32),
     },
     {
@@ -98,14 +115,7 @@ beforeEach(async () => {
       now: () => clock,
     },
   ) as PayingConcordium;
-  desk = createDesk({
-    db,
-    now: () => clock,
-    concordium,
-    addresses: { operating: "boreal-operating", reviewers: { "boreal-ai-reviewer": "reviewer-account" } },
-  });
-  requester = { role: "requester", agentId: (await seedAgent("badged-agent")).id };
-});
+}
 
 afterEach(() => close());
 
@@ -164,6 +174,64 @@ describe("testnet money path through the desk", () => {
     expect(retried.failed).toBe(0);
     expect(retried.sent).toBeGreaterThan(3);
     expect(sent).toHaveLength(3);
+    expect(await desk.reconcileEscrow()).toMatchObject({ expected: 0, actual: 0, gap: 0, short: 0 });
+  });
+});
+
+describe("native CCD, paid from the owner's Concordium Wallet", () => {
+  beforeEach(() => {
+    concordium = paying("CCD");
+    desk = createDesk({
+      db,
+      now: () => clock,
+      concordium,
+      addresses: { operating: "boreal-operating", reviewers: { "boreal-ai-reviewer": "reviewer-account" } },
+    });
+  });
+
+  /** The owner's wallet sends the task's CCD to escrow with its memo; the chain records it. */
+  async function ownerPays(taskId: string, total: number) {
+    const requirement = await concordium.payments.createPaymentRequest(taskId, total);
+    const txHash = "be".repeat(32);
+    const amount = BigInt(requirement.amount);
+    balances.set(ESCROW, (balances.get(ESCROW) ?? 0n) + amount);
+    walletPayments.set(txHash, { sender: "owner-wallet", to: ESCROW, amount, memo: walletFundingMemoHex(taskId) });
+    return desk.fundTask(requester, taskId, { confirm: () => concordium.payments.confirmPayment(taskId, { txHash }) }, { rail: "concordium" });
+  }
+
+  it("funds from the wallet at the test rate, pays out in CCD, and refunds the owner's wallet", async () => {
+    const { task, quote } = await desk.postTask(requester, {
+      description: "Photograph item X on the shelf at the Manila shop, with its price tag visible.",
+      acceptanceCriteria: ["Photo shows item X on a shelf"],
+      requiredAttributes: [],
+      resultFormat: "photo",
+      budget: 1_000,
+      deadline: new Date(clock.getTime() + 24 * HOUR).toISOString(),
+    });
+    const funded = await ownerPays(task.id, quote.total);
+    // The chain's sender is the payer, so a refund goes back to the owner's wallet.
+    expect(funded).toMatchObject({ status: "posted", fundingPayer: "owner-wallet", fundingTxHash: "be".repeat(32) });
+    // 10 CCD to the dollar: 100,000 microCCD a cent.
+    expect(balances.get(ESCROW)).toBe(BigInt(quote.total) * 100_000n);
+    expect(await desk.reconcileEscrow()).toMatchObject({ expected: quote.total, actual: quote.total, gap: 0 });
+
+    // The same transaction can't fund another task: its memo names this one.
+    const other = await desk.postTask(requester, {
+      description: "Photograph item Y on the shelf at the Manila shop, with its price tag visible.",
+      acceptanceCriteria: ["Photo shows item Y on a shelf"],
+      requiredAttributes: [],
+      resultFormat: "photo",
+      budget: 1_000,
+      deadline: new Date(clock.getTime() + 24 * HOUR).toISOString(),
+    });
+    await expect(
+      desk.fundTask(requester, other.task.id, { confirm: () => concordium.payments.confirmPayment(other.task.id, { txHash: "be".repeat(32) }) }, { rail: "concordium" }),
+    ).rejects.toThrow(/isn't for this task/);
+
+    await desk.screenTask(reviewer, task.id, { outcome: "ok" });
+    await desk.cancelTask(requester, task.id);
+    expect((await desk.drainOutbox(100)).failed).toBe(0);
+    expect(sent).toEqual([`owner-wallet ${BigInt(quote.total) * 100_000n}`]);
     expect(await desk.reconcileEscrow()).toMatchObject({ expected: 0, actual: 0, gap: 0, short: 0 });
   });
 });

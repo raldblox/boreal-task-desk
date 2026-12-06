@@ -12,6 +12,7 @@ import { DoorMemo } from "@/components/door-memo";
 import { PoweredBy } from "@/components/powered-by";
 import { RegistryBadge, RegistryListingNote } from "@/components/registry-badge";
 import { SERVICE_FEE, SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
+import { PAY_ASSET } from "@/content/currency";
 
 export const metadata: Metadata = {
   title: "For agents",
@@ -194,7 +195,7 @@ export default function AgentsPage() {
             <li>
               {GUIDE_FACTS.paypal
                 ? "It pays from your saved PayPal account. A new agent asks you to approve each payment from a link; switch it to Pay on its own and it pays within its limits."
-                : "It pays in USDR over x402 from its own Concordium account, within its limits. boreal.work pays the transaction fee, so it needs no CCD."}
+                : `It pays in ${PAY_ASSET} over x402 from its own Concordium account, within its limits. boreal.work pays the transaction fee, so it needs no CCD.`}
               {GUIDE_FACTS.paypal && GUIDE_FACTS.concordiumRail ? " With Concordium, it can also pay over x402 from a Concordium wallet." : ""}
               {GUIDE_FACTS.nearRail ? " With NEAR, it can pay in USDC from its own NEAR account." : ""}
             </li>

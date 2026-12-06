@@ -4,6 +4,7 @@ import { getAddons } from "@/server/addons";
 import { paymentRails } from "@/server/desk";
 import { paypalLoginEnabled } from "@/server/paypal-accounts";
 import { passportReady } from "@/server/zkpassport";
+import { PAY_ASSET } from "@/content/currency";
 
 // What this site offers each audience right now, so the door pages (/opportunities, /business)
 // never promise a way in or a way to be paid that is switched off here. concordium.boreal.work,
@@ -11,7 +12,7 @@ import { passportReady } from "@/server/zkpassport";
 
 const PAYOUT: Record<string, string> = {
   paypal: "to your PayPal account",
-  concordium: "in USDR, to your Concordium account",
+  concordium: `in ${PAY_ASSET}, to your Concordium account`,
   near: "in USDC, to your NEAR wallet",
   evm: "in USDC, to your wallet",
 };

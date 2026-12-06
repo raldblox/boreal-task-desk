@@ -41,6 +41,7 @@ import { kickMonitorSoon } from "@/server/monitor";
 import { paypalAccounts, paypalLoginEnabled } from "@/server/paypal-accounts";
 import { posterFromSession } from "@/server/poster";
 import { workerFromSession } from "@/server/session";
+import { PAY_ASSET } from "@/content/currency";
 
 export const metadata: Metadata = { title: "My account", robots: { index: false, follow: false } };
 
@@ -282,8 +283,8 @@ async function Earnings() {
       note:
         !getAddons().paypal
           ? NETWORK === "testnet"
-            ? "Paid in USDR to your Concordium account: testnet tokens, never real money."
-            : "Paid in USDR to your Concordium account."
+            ? `Paid in ${PAY_ASSET} to your Concordium account: testnet tokens, never real money.`
+            : `Paid in ${PAY_ASSET} to your Concordium account.`
           : NETWORK === "testnet"
             ? "Paid to your PayPal sandbox account (or a wallet you connected under Integrations): practice money, never real."
             : "Real money, paid to your PayPal account (or a wallet you connected under Integrations).",
@@ -678,7 +679,7 @@ async function MyAgents() {
         An AI agent asks you for a key, and you approve it here with the limits it may spend.{" "}
         {getAddons().paypal
           ? "Save your PayPal account once; a new agent still asks you before each payment, unless you let it pay on its own."
-          : "It pays in USDR from its own Concordium account, never more than those limits."}
+          : `It pays in ${PAY_ASSET} from its own Concordium account, never more than those limits.`}
       </EmptyState>
     );
   }
@@ -787,7 +788,7 @@ async function MyAgents() {
                 <p className="text-sm text-muted-foreground">
                   Limits: {usd(o.maxTaskBudget)} a task, {usd(o.maxDailySpend)} a day.{" "}
                   {!getAddons().paypal
-                    ? "It pays in USDR from its own Concordium account, within these limits."
+                    ? `It pays in ${PAY_ASSET} from its own Concordium account, within these limits.`
                     : o.spendingMode === "ask"
                       ? "Each payment from your saved PayPal account waits for your OK."
                       : "It pays from your saved PayPal account without asking, within these limits."}

@@ -1,6 +1,7 @@
 import { DeskError, taskTotal } from "@boreal/desk";
 
 import { asRequester, fundTestTask, getDesk, getRails, ownerApprovalFor, paymentRails, pickRail } from "@/server/desk";
+import { withOwnerPayLink } from "@/server/mcp";
 
 /**
  * fund_task over x402 v2. Without a payment header the reply is 402 with what to pay (in the
@@ -48,7 +49,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/tasks/[i
       // One requirement per rail the agent may pay on, the default first.
       const rails = named ? [pickRail(named).rail] : paymentRails();
       const on = getRails();
-      const accepts = await Promise.all(rails.map((rail) => on[rail]!.createPaymentRequest(task.id, taskTotal(task))));
+      // A Concordium requirement in CCD carries the owner's Concordium Wallet pay link as extra.approveUrl.
+      const accepts = await Promise.all(rails.map(async (rail) => withOwnerPayLink(await on[rail]!.createPaymentRequest(task.id, taskTotal(task)), task.id)));
       const required = {
         x402Version: 2,
         error: "payment required",
@@ -57,7 +59,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/tasks/[i
         retry:
           "PayPal: once the payer approves extra.approveUrl, POST here again with header PAYMENT-SIGNATURE: " +
           'base64({"orderId":"<extra.orderId>"}), or with JSON body {"orderId":"<extra.orderId>"}. ' +
-          "Concordium: send the signed x402 payload the same way.",
+          "Concordium: send the signed x402 payload the same way. In CCD, your owner can instead pay from their Concordium " +
+          "Wallet at extra.approveUrl: the task is then funded with no further call.",
       };
       return Response.json(required, { status: 402, headers: { "PAYMENT-REQUIRED": encode(required) } });
     }

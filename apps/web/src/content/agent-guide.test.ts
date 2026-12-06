@@ -74,7 +74,10 @@ describe("agent guide on a Concordium-only site (concordium.boreal.work)", () =>
     }
     expect(CCD.AGENT_GUIDE).toMatch(/It runs on Concordium/);
     expect(CCD.AGENT_GUIDE).toMatch(/This site runs on Concordium/);
-    expect(CCD.MCP_INSTRUCTIONS).toMatch(/pay in USDR/);
+    // Native CCD by default: x402, or the owner pays from their Concordium Wallet at payUrl.
+    expect(CCD.MCP_INSTRUCTIONS).toMatch(/pay in CCD/);
+    expect(CCD.MCP_INSTRUCTIONS).toMatch(/payUrl/);
+    expect(CCD.AGENT_GUIDE).not.toMatch(/USDR/);
     expect(CCD.AGENT_GUIDE).toMatch(/NEAR AI Cloud/);
     expect(CCD.AGENT_GUIDE).toMatch(/You're verified when your owner adds your Verified by Concordium badge/);
   });

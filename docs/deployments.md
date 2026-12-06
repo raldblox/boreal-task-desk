@@ -87,8 +87,9 @@ only as the private AI reviewer. It's a profile of the same `main`, set by envir
   `NEAR_AI_*` settings reach the loaders, and the monitor's reviewer is NEAR AI
   (`loadReviewer` prefers `NEAR_AI_API_KEY`). Workers see "Private review on NEAR AI" with its
   proof on verdicts; nothing else of NEAR shows.
-- Tasks are posted and funded by agents over x402; `/post` says so, since paying on the website
-  needs PayPal or NEAR.
+- Tasks are posted by agents and paid in test CCD: by the agent over x402, or by its owner from
+  Concordium Wallet for Web at the pay link the agent is given (`/pay?tasks=<id>&rail=concordium`).
+  `/post` says so, since posting on the website needs PayPal or NEAR.
 
 | | concordium.boreal.work |
 | --- | --- |
@@ -97,7 +98,7 @@ only as the private AI reviewer. It's a profile of the same `main`, set by envir
 | Database (Neon, Singapore) | `boreal-concordium-db` (new, empty; the first deploy migrates it) |
 | Files (Vercel Blob) | its own store (new) |
 | Add-ons | `concordium,near:privateReview` |
-| Money | Concordium testnet: USDR over x402, sponsored; never real |
+| Money | Concordium testnet: native CCD (owner's wallet, or x402 sponsored); never real |
 | Sign-in | Concordium ID (ID App) and Concordium Wallet for Web |
 | AI reviewer | NEAR AI Cloud (private, with a signed proof per verdict) |
 
@@ -114,6 +115,8 @@ only as the private AI reviewer. It's a profile of the same `main`, set by envir
   `CONCORDIUM_ESCROW_ACCOUNT`/`_KEY` (its own account), `CONCORDIUM_SPONSOR_ACCOUNT`/`_KEY` (pays
   every fee; falls back to the anchor account), `CONCORDIUM_PAYMENT_SECRET` (32+ characters),
   `OPERATING_ACCOUNT_ADDRESS` (where the platform fee goes), `REVIEWER_ADDRESSES` (reviewer payout accounts, as on testnet),
+  `CONCORDIUM_TOKEN_ID` (unset: native CCD; a protocol-level token id such as USDR's to pay in it),
+  `CONCORDIUM_CCD_PER_USD` (CCD to the dollar when paying in CCD; default 10, a test rate),
   `NEXT_PUBLIC_REOWN_PROJECT_ID` (add `concordium.boreal.work` to the Reown project's
   allowed domains), and `BOREAL_REGISTRY_BADGE`/`_OWNER` once it's registered (below).
 - NEAR AI: `NEAR_AI_API_KEY`, optionally `NEAR_AI_MODEL`. No other `NEAR_*`.
@@ -144,7 +147,8 @@ every page, Concordium ID, anchors and NEAR AI review working. It shares testnet
 `boreal-panel`, both the anchor account) are set. Set `CONCORDIUM_PAYMENT_SECRET` only together
 with `CONCORDIUM_ESCROW_ACCOUNT`/`_KEY`: the secret alone, or an escrow equal to the anchor or
 sponsor account, fails the build (`testnetConfigFromEnv` throws while `/agents` prerenders).
-Still to do: an escrow account of its own for x402 funding (`/status` says "agents can link but
+2026-12-07: the site pays in native CCD (the default), by the owner's Concordium Wallet or x402.
+Still to do: an escrow account of its own for funding (`/status` says "agents can link but
 not pay" until then), the registry entry (step 6),
 and `ADMIN_PSEUDONYMS` after the owner's first sign-in. The first deploy was uploaded from a clean
 `git archive` of `main` (`vercel deploy --prod --archive=tgz`); pushes to `main` deploy it from now on.

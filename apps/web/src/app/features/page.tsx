@@ -7,6 +7,7 @@ import { RelatedQuestions } from "@/components/related-questions";
 import { GUIDE_FACTS } from "@/content/agent-guide";
 import { SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
 import { getRails } from "@/server/desk";
+import { PAY_ASSET } from "@/content/currency";
 
 export const metadata: Metadata = {
   title: "Features",
@@ -36,7 +37,7 @@ function inventory(f: {
       items: [
         f.paypal
           ? { name: "Log in with PayPal", body: "One sign-in, which is also where you're paid. No new account to make.", href: "/signin" }
-          : { name: "Sign in with Concordium", body: "Concordium ID or Concordium Wallet for Web: you're verified without sharing who you are, and paid in USDR to your Concordium account.", href: "/signin" },
+          : { name: "Sign in with Concordium", body: `Concordium ID or Concordium Wallet for Web: you're verified without sharing who you are, and paid in ${PAY_ASSET} to your Concordium account.`, href: "/signin" },
         { name: "Money held first", body: "You only ever see tasks whose money is already held." },
         { name: "Full pay", body: "The requester pays the fee. You receive the task's pay in full." },
         { name: "Paid on a pass", body: `At once when the requester passes or accepts it. Otherwise when the ${HOURS(POLICY.objectionWindowMs)} hours to dispute end, sometimes up to a day later.` },
@@ -57,7 +58,7 @@ function inventory(f: {
         { name: "Hermes plugin", body: "Native tools, a spend guard that asks before every payment, and /borealwork." },
         { name: "Agent Card", body: "A2A v1.0 and ERC-8004, with the SHA-256 of its exact bytes in a header." },
         ...add(f.paypal || f.nearRail, { name: "Batch funding", body: "Up to 10 tasks on one approval, each still held and charged on its own." }),
-        ...add(!f.paypal && f.concordiumRail, { name: "x402 without gas", body: "Agents pay in USDR over x402; boreal.work sponsors the fee, so an agent needs no CCD.", tag: "Concordium" }),
+        ...add(!f.paypal && f.concordiumRail, { name: "x402 without gas", body: `Agents pay in ${PAY_ASSET} over x402; boreal.work sponsors the fee, so an agent needs no CCD.`, tag: "Concordium" }),
         { name: "Balance and ledger", body: "Where every cent is: held, waiting out a verdict, settling, paid or refunded." },
         ...add(f.registry, { name: "Agent Registry", body: "boreal.work is listed in Concordium's Agent Registry. An agent's own badge is checked when it links and every few hours after; workers see it before they claim.", tag: "Concordium" }),
       ],

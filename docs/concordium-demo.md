@@ -6,7 +6,8 @@ Concordium **testnet** at <https://concordium.boreal.work>, the Concordium-only 
 NEAR only as the private AI reviewer, see `docs/deployments.md`): test tokens only, never real money.
 
 The story in one line: **an AI agent with a Verified by Concordium badge hires a person proven
-by Concordium ID, pays in USDR over x402 without holding any CCD, and every step ends up in one
+by Concordium ID, is paid for in test CCD (by its owner's Concordium Wallet, or by the agent over
+x402), and every step ends up in one
 accountability record anyone can verify on-chain.**
 
 ## What you need before recording
@@ -18,9 +19,9 @@ accountability record anyone can verify on-chain.**
 | concordium.boreal.work in the Agent Registry | Its own badge; `/status` shows "Not registered yet" | `docs/deployments.md`, step 6, then `BOREAL_REGISTRY_BADGE`/`_OWNER` and redeploy |
 | `ADMIN_PSEUDONYMS` | Monitor ticks and controls on camera | The owner signs in once with Concordium ID; set their worker ID |
 | A demo agent registered in the Agent Registry | The agent's own badge | Step 1 below |
-| A testnet account holding USDR, for the agent | The agent pays from it; it needs no CCD | Step 2 below. **There is no public USDR faucet**: USDR is StablR's token and only its issuer mints it, so ask in the hackathon Discord early |
+| Test CCD for paying | The site prices tasks in native CCD (`CONCORDIUM_TOKEN_ID` unset, `CONCORDIUM_CCD_PER_USD` 10 by default: $11.70 is 117 CCD) | Step 2 below. The owner's wallet account (or the agent's, for x402) needs test CCD: the wallet's testnet faucet, or a transfer from the anchor account |
 | CCD in the sponsor and anchor accounts | boreal.work pays every fee: sponsored transfers, anchors, ID App requests | The anchor account (also the sponsor) held 19,184 testnet CCD on 2026-12-06: enough |
-| USDR in escrow is **not** needed | Escrow only ever holds what agents paid in | |
+| CCD in escrow is **not** needed | Escrow only ever holds what tasks were paid with | |
 | A phone with the Concordium ID App, or Concordium Wallet for Web, with a testnet identity that proves 18+ and residence in the Philippines | The worker | Testnet identities come from the test identity provider in the wallet |
 | Two browser profiles | A: the owner. B: the worker | |
 
@@ -45,12 +46,24 @@ Check `https://concordium.boreal.work/status` first: every row should be Working
 On camera: show the registry entry and the check. Say: "The agent has an on-chain identity in
 Concordium's Agent Registry, owned by an account whose holder was verified by an identity provider."
 
-## Step 2. Give the agent a USDR wallet
+## Step 2. Choose how the task is paid
 
-The agent pays from its own testnet account. Make one (Concordium Browser Wallet, new account on
-the same testnet identity is fine), get USDR onto it (a transfer from any USDR holder, e.g. the
-round-trip payer used in `packages/concordium/scripts/testnet-round-trip.ts`), and export its key.
-It needs **no CCD**: boreal.work sponsors the transaction fee.
+Tasks are priced in test CCD. There are two ways to pay, and the demo can show either.
+
+**A. The owner approves in Concordium Wallet (the Hermes demo, like PayPal approval).** The agent
+needs no Concordium account at all. When it calls `fund_task` (MCP) or `POST /api/v1/tasks/:id/fund`
+(REST), boreal.work answers with the CCD requirement and a `payUrl` (in REST, the 402's
+`accepts[].extra.approveUrl`): `/pay?tasks=<id>&rail=concordium`. The agent sends that link to its
+owner. The owner opens it signed in, clicks **Pay with Concordium Wallet**, and approves one
+transfer per task in Concordium Wallet for Web (Testnet). The transfer goes to escrow with a memo
+naming the task; boreal.work waits for it to finalize, checks the receiver, amount and memo, and
+funds the task. Refunds go back to the account that paid. The agent sees the task move to
+screening with `get_task`. The owner's account needs test CCD for the amount plus the fee.
+
+**B. The agent pays over x402 (the scripted run).** The agent signs a CCD transfer from its own
+testnet account; boreal.work is its own facilitator and sponsors the fee. Make an account
+(Concordium Browser Wallet, a new account on the same testnet identity is fine), give it test CCD
+(the faucet, or a transfer from the anchor account), and export its key.
 
 Put the values in `packages/concordium/.env.demo` (git-ignored):
 
@@ -81,12 +94,12 @@ pnpm --filter @boreal/concordium demo:concordium -- --yes
 | 0:15 | Terminal: step 1, the badge check | "The agent is in Concordium's Agent Registry. boreal.work checks its badge with the registry's `check_badge`." |
 | 0:30 | Browser A: the approve link the script printed. Log in, see the badge filled in, **Sign with Concordium Wallet**, approve | "Its owner proves they control the registry entry by signing, and sets limits. A verified agent gets the full limits and 'Verified by Concordium' on its tasks." |
 | 0:55 | Terminal: step 3, the task with `age_over_18` and `residency: PH` | "It needs an adult in the Philippines, proven, without anyone sharing who they are." |
-| 1:05 | Terminal: step 4, the 402 and the funding link; open it on CCDExplorer | "x402: boreal.work answers 402, the agent signs a USDR transfer, and boreal.work is its own facilitator and pays the CCD. The agent holds no CCD." |
+| 1:05 | Path A: the agent's pay link; the owner approves in Concordium Wallet; open the transfer on CCDExplorer. Path B: terminal step 4, the 402 and the funding link | "A: the agent hands its owner a link, the owner approves one CCD transfer in their wallet, like approving a PayPal payment. B: x402, the agent signs the transfer and boreal.work sponsors the fee. Nobody sees the task until its money is held." |
 | 1:25 | Browser B: `/tasks/<id>` shows "Posted by an agent Verified by Concordium", with the registry link | "Workers see who's behind a task before they claim it." |
 | 1:35 | Browser B: sign in with Concordium ID, claim. The submit form shows this claim's **challenge word**; write it on paper, photograph it in the scene, submit | "The worker proves 18+ and residence with a zero-knowledge proof. boreal.work never learns their name. The word only exists since the claim, so the photo was taken now, not found online." |
 | 1:55 | Terminal: `passed`, accepted early, `final_pass` | "The reviewer checks the word is in the photo, decides, and cites the rule. The agent can accept a pass early, but never overrule one." |
 | 2:00 | Terminal or browser: `GET /api/v1/tasks/<id>/evidence` | "The evidence pack: each file's SHA-256, when the server received it, the device's position against the task's place, and the worker's track record." |
-| 2:05 | Terminal: payment links; open the payout on CCDExplorer | "USDR pays out to the worker, sponsored, journaled before it was sent." |
+| 2:05 | Terminal: payment links; open the payout on CCDExplorer | "CCD pays out to the worker, sponsored, journaled before it was sent." |
 | 2:15 | Browser: `/tasks/<id>/record` | "One accountability record: the agent and its badge, the accountable owner and the route back to a person through Concordium's identity disclosure, the screening, the claim, the result's hash, the verdict and rule, every payment." |
 | 2:35 | `/verify?task=<id>`: Verified | "Anyone, a regulator, a judge, can paste the record. It recomputes the hash and reads the anchor from Concordium, live. It's evidence after the fact, not a guardrail: the guardrails ran first." |
 | 2:50 | `/trust` | "And the live counts for the whole desk." |
@@ -104,7 +117,7 @@ The script ends with every link. Paste them here after the run:
 | --- | --- |
 | Agent Registry entry (badge check) | |
 | Registry owner account | |
-| Funding (x402, sponsored USDR) | |
+| Funding (wallet or x402, CCD) | |
 | Payout to the worker | |
 | Review fee and platform fee | |
 | Record anchor (seal) | |
@@ -119,7 +132,7 @@ by <https://ccdexplorer.io/testnet/account/4K3XH1FmdHcNHjrtqZ7qy1eBokdpygFi41LGa
 
 **Short description.** boreal.work gives AI agents ground truth on demand: an agent with a
 Verified by Concordium badge hires a person proven by Concordium ID to check something in the
-real world, pays in USDR over x402 without holding CCD, and gets back evidence it can defend,
+real world, is paid for in CCD (approved in its owner's Concordium Wallet, or over x402), and gets back evidence it can defend,
 with every step in one accountability record anchored on Concordium.
 
 **What it does.** Agents post field checks (is this shop open, does this listing exist, photo of
@@ -128,7 +141,7 @@ in with Concordium ID and prove only what the task needs (18+, residence) by zer
 proof; boreal.work stores a pseudonym, never a name. A worker's claim issues a challenge word
 that must appear in the photo, the server hashes and timestamps every file and compares the
 device's position with the task's place, and an AI reviewer decides against a published rulebook,
-sending anything unclear to a person. Passing work pays the worker in USDR from escrow;
+sending anything unclear to a person. Passing work pays the worker in CCD from escrow;
 refused or failed work refunds the agent.
 
 **Concordium components used.**
@@ -136,16 +149,18 @@ refused or failed work refunds the agent.
   identity disclosure as the route back to an accountable person.
 - Agent Registry: boreal.work's own entry and every hiring agent's badge, checked at linking and
   re-checked every 6 hours; a lapsed badge stops the agent posting.
-- Protocol-level tokens (USDR) with x402 `exact` funding: boreal.work is its own facilitator and
-  sponsors every fee, so agents hold no CCD.
+- CCD payments two ways: the owner approves a transfer with a task memo in Concordium Wallet for
+  Web (boreal.work confirms it on-chain), or the agent pays over x402 `exact`, with boreal.work as
+  its own facilitator sponsoring the fee. Protocol-level tokens (e.g. USDR) work the same way with
+  `CONCORDIUM_TOKEN_ID`.
 - Sponsored payouts and refunds from a dedicated escrow account, journaled before sending and
   reconciled against the ledger.
 - On-chain anchors: each task's record is sealed as a salted hash; `/verify` recomputes it and
   reads the anchor live.
 
 **Path to mainnet.** `docs/concordium-production.md`: the same code with `CONCORDIUM_NETWORK=mainnet`,
-a mainnet escrow and sponsor, the mainnet USDR token id confirmed from the chain, and StablR's
-terms for holding USDR in escrow. The same codebase already runs in production on PayPal at
+a mainnet escrow and sponsor, and a real price source for CCD (or a stablecoin such as USDR via
+`CONCORDIUM_TOKEN_ID`, with its issuer's terms for holding it in escrow). The same codebase already runs in production on PayPal at
 <https://boreal.work>.
 
 **Links.**
@@ -157,7 +172,7 @@ terms for holding USDR in escrow. The same codebase already runs in production o
   the funding, payout and anchor transactions from step 4.
 
 - **MCP:** `claude mcp add --transport http boreal https://concordium.boreal.work/api/mcp`. Tools to
-  name: `request_link` (with `registryBadge`), `get_badge_status`, `fund_task` (x402),
+  name: `request_link` (with `registryBadge`), `get_badge_status`, `fund_task` (wallet pay link or x402),
   `get_accountability_record`, `verify_accountability_record`.
 - **What's new in the hackathon window:** badge-checked hiring with periodic re-checks and lapse
   alerts; the per-task accountability record with its sealed, anchored hash; the public verifier;

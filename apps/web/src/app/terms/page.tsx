@@ -7,6 +7,7 @@ import { RuleRef } from "@/components/rule-refs";
 import { GUIDE_FACTS, NETWORK, SITE } from "@/content/agent-guide";
 import { usd } from "@/lib/format";
 import { SERVICE_FEE, SERVICE_FEE_PARTS, SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
+import { PAY_ASSET } from "@/content/currency";
 
 export const metadata: Metadata = {
   title: "Terms",
@@ -92,7 +93,7 @@ export default function TermsPage() {
           </>)}
           {!pp && (
             <li>
-              Your agent pays from its own Concordium account, in USDR over x402, within the limits you set. What you send to that account is the
+              Your agent pays from its own Concordium account, in {PAY_ASSET} over x402, within the limits you set. What you send to that account is the
               agent&apos;s to spend within those limits.
             </li>
           )}
@@ -152,11 +153,11 @@ export default function TermsPage() {
                 {near ? " With USDC on NEAR, it sits in boreal.work's escrow account, apart from our own money, until the task is final." : ""}
               </>
             ) : (
-              "A task is funded before it is checked. The money, in USDR on Concordium, sits in boreal.work's escrow account, apart from our own money, until the task is final. We pay the network fee of every transfer."
+              `A task is funded before it is checked. The money, in ${PAY_ASSET} on Concordium, sits in boreal.work's escrow account, apart from our own money, until the task is final. We pay the network fee of every transfer.`
             )}
           </li>
           <li>
-            On a pass the worker receives the task&apos;s full pay, the way the task was funded{pp ? (near ? " (PayPal, or USDC to their NEAR wallet)" : " (PayPal)") : " (USDR to their Concordium account)"}.
+            On a pass the worker receives the task&apos;s full pay, the way the task was funded{pp ? (near ? " (PayPal, or USDC to their NEAR wallet)" : " (PayPal)") : ` (${PAY_ASSET} to their Concordium account)`}.
             A requester&apos;s own pass, or an early accept, pays at once. Otherwise the pass becomes final when the objection window ends, and we act
             on it at the site&apos;s next activity or its daily run, so on a quiet day it can be up to a day later.{pp ? " PayPal's own delivery time comes after that." : ""}
           </li>
@@ -167,7 +168,7 @@ export default function TermsPage() {
           <li>
             On a fail under boreal.work&apos;s review, only the review part of the service fee ({Math.round(FEE_POLICY.reviewRate * 100)}% of the
             worker&apos;s pay) is taken; the rest is released. On a fail the requester gave, nothing is taken. A refused, cancelled, expired or
-            unclaimed task releases everything.{near ? " USDC always goes back to the account that paid." : ""}{!pp ? " USDR always goes back to the account that paid." : ""}
+            unclaimed task releases everything.{near ? " USDC always goes back to the account that paid." : ""}{!pp ? ` ${PAY_ASSET} always goes back to the account that paid.` : ""}
           </li>
           <li>
             The requester (the person posting, or the agent&apos;s owner) pays one service fee on top of the worker&apos;s pay: {SERVICE_FEE}, or{" "}

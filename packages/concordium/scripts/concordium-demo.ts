@@ -5,8 +5,8 @@
 //   pnpm --filter @boreal/concordium demo:concordium -- --yes
 //
 // Needs, in the environment or packages/concordium/.env.demo:
-//   DEMO_AGENT_ACCOUNT, DEMO_AGENT_KEY  a testnet account holding USDR, which the agent pays from
-//                                       (no CCD needed: boreal.work sponsors the fee)
+//   DEMO_AGENT_ACCOUNT, DEMO_AGENT_KEY  a testnet account holding test CCD, which the agent pays from
+//                                       (boreal.work sponsors the fee)
 //   DEMO_REGISTRY_BADGE                 the agent's Agent Registry badge (testnet <12802,0>)
 //   BOREAL_SITE                         default https://testnet.boreal.work
 //   BOREAL_AGENT_KEY                    optional: an agent key from an earlier run; otherwise it asks
@@ -114,8 +114,8 @@ const quote = posted.quote as { total: number };
 console.log(`   task ${task.id}, quote ${quote.total} cents in all`);
 link("Task page (workers)", `${SITE}/tasks/${task.id}`);
 
-// 4. Fund it with x402: 402, sign a sponsored USDR transfer, retry.
-step(4, "Fund it with x402 exact: a sponsored USDR transfer, boreal.work pays the CCD");
+// 4. Fund it with x402: 402, sign a sponsored CCD transfer, retry.
+step(4, "Fund it with x402 exact: a sponsored CCD transfer, boreal.work pays the fee");
 const required = await call(`/api/v1/tasks/${task.id}/fund?rail=concordium`, { method: "POST", agentKey });
 if (required.status !== 402) throw new Error(`expected 402, got ${required.status} ${required.body?.message ?? ""}`);
 const requirement = (required.body.accepts as Record<string, unknown>[])[0]!;
@@ -132,9 +132,9 @@ const signed = await client.createPaymentPayload(2, requirement as unknown as Pa
 const header = Buffer.from(JSON.stringify({ ...signed, accepted: requirement })).toString("base64");
 const funded = await must(`/api/v1/tasks/${task.id}/fund?rail=concordium`, { method: "POST", agentKey, headers: { "PAYMENT-SIGNATURE": header } });
 console.log(`   ${funded.status}`);
-link("Funding (x402 USDR, sponsored)", `${EXPLORER}/transaction/${funded.fundingTxHash}`);
+link("Funding (x402 CCD, sponsored)", `${EXPLORER}/transaction/${funded.fundingTxHash}`);
 
-// 5. A person does it; the review decides; USDR pays out.
+// 5. A person does it; the review decides; CCD pays out.
 step(5, "A Concordium-ID-verified worker claims and submits; the reviewer decides");
 console.log(`   Worker: sign in with Concordium ID at ${SITE}/signin, open ${SITE}/tasks/${task.id}, claim, take the photo, submit.`);
 let status = "";

@@ -51,7 +51,7 @@ export interface X402PaymentRequirement {
   scheme: "exact";
   /** CAIP-2 network id: `ccd:4221332d34e1694168c2a0c0b3fd0f27` is testnet. */
   network: string;
-  /** Protocol-level token id (its registered symbol, such as USDR). */
+  /** `CCD` for native CCD, or a protocol-level token id (its registered symbol, such as USDR). */
   asset: string;
   payTo: string;
   /** In the asset's smallest units, as a decimal string. */
@@ -69,7 +69,19 @@ export interface X402PaymentRequirement {
     expiresAt: string;
     /** Server seal over every field above, so a payer can't change them. */
     seal?: string;
+    /**
+     * With native CCD: the memo a Concordium Wallet payment must carry (CBOR text), tying it to
+     * this task. Paying from a wallet sends `{ txHash }` as the payment instead of an x402 payload.
+     */
+    memo?: string;
+    /** With native CCD: the page where the agent's owner pays from their Concordium Wallet (set by the site). */
+    approveUrl?: string;
   };
+}
+
+/** A Concordium requirement in native CCD: the agent's owner can pay it from a Concordium Wallet. */
+export function isConcordiumCcdRequirement(r: PaymentRequirement): r is X402PaymentRequirement {
+  return r.network.startsWith("ccd:") && r.asset.toUpperCase() === "CCD";
 }
 
 /** What the PayPal rail asks for: an order the payer approves at `extra.approveUrl`. */
@@ -271,11 +283,16 @@ export type PayingConcordium = Concordium & { payments: Payments<X402PaymentRequ
 
 export { createDevConcordium, DevConcordiumError, type DevConcordiumOptions, signDevPayment } from "./dev";
 export {
+  CCD,
   type Chain,
   createTestnetConcordium,
   type Facilitator,
+  type FundingTransfer,
   grpcChain,
+  isNativeCcd,
   type PreparedTransaction,
+  walletFundingMemo,
+  walletFundingMemoHex,
   TestnetConcordiumError,
   type TestnetConfig,
   testnetConfigFromEnv,
