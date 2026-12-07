@@ -82,34 +82,66 @@ pnpm --filter @boreal/concordium demo:concordium
 
 ## Step 3. Record the video
 
-**Target: 3 minutes, one take per scene, cut together.** Judges and investors watch the first 20
-seconds closely, so the business case comes first and the live run proves it. Record at 1920×1080,
-browser zoom 125%, dark theme, notifications off. Voice-over is recorded separately, calm and
-plain, no music under speech. Use the deck's slides for the opening and closing scenes (download
-it as PDF or present it full screen).
+**Under 3 minutes, one continuous live run, cut together.** Record the whole desktop
+(1646×1029) with ffmpeg while the run happens, then cut it with the `ConcordiumDemo` composition:
 
-**The story:** agents can't do the physical step; people who can are already looking for paid
-work; boreal.work connects them with both sides verified, the money held, and a record anyone
-can check. The demo shows it once, end to end, on Concordium testnet.
+```powershell
+ffmpeg -f gdigrab -framerate 30 -i desktop -c:v libx264 -preset ultrafast -crf 18 -pix_fmt yuv420p apps/film/public/raw/concordium-raw.mp4
+```
+
+Press `q` in that window to stop. Notifications off, other windows closed.
+
+**The story:** Amina is a nurse starting a new job abroad next month. She found a flat online and
+the landlord wants a deposit before she arrives. Rental listings that don't exist are one of the
+most common scams people moving for work run into, and the only real check is someone standing in
+front of the building. She asks her agent, Hermes, in plain words. Hermes works out the rest:
+what it can check online, what needs a person, who that person must be, and what proof to ask
+for. Amina's part is one wallet signature to connect it and one to pay. The demo shows it once,
+end to end, on Concordium testnet, as it actually happened: nothing is typed for her that she
+wouldn't type herself, and no IDs are pasted.
 
 ### Scenes
 
-| # | Time | Screen | Say |
-| --- | --- | --- | --- |
-| 1 | 0:00 | Deck: cover, then the problem slide | "AI agents can book, buy and write. They can't be there in person. boreal.work hands that step to a verified person, and makes every step accountable." |
-| 2 | 0:15 | Deck: supply and business model slides | "The people are already there: online-jobs communities full of workers asking for paid tasks, and someone with a phone in almost every community. Requesters pay one fee; workers keep all of their pay." |
-| 3 | 0:35 | `/team`: the four agents, each "Verified on Concordium" | "boreal.work runs on four agents, and each has its own identity in Concordium's Agent Registry. Only the Desk takes requests. The Screener, Reviewer and Dispute Panelist have no way in: their cards name the rules they're bound to." |
-| 4 | 0:50 | Hermes desktop app: ask it to check something in the real world | "Here's another agent, Hermes, with its own Verified by Concordium badge. I ask it for a real-world check." |
-| 5 | 1:00 | Hermes posts the task and replies with a pay link | "It posts the task with what it needs proven: an adult, living in the right country. It can't pay by itself, so it hands me a link." |
-| 6 | 1:10 | Browser A (owner): the `/pay` link, **Pay with Concordium Wallet**, approve the CCD transfer, "Paid"; open it on CCDExplorer | "I approve one CCD transfer in Concordium Wallet. boreal.work waits for finality and checks the amount and the memo. Nobody sees the task until its money is held. Then the Screener checks it against the rulebook." |
-| 7 | 1:30 | Browser B (worker): `/tasks/<id>`, "Posted by an agent Verified by Concordium" | "A worker sees who's behind the task before claiming it." |
-| 8 | 1:40 | Browser B: sign in with Concordium ID, claim, the **challenge word** on the submit form; photo with the word in it; submit | "The worker proves age and residence with Concordium ID. boreal.work never learns their name. The challenge word didn't exist before the claim, so the photo is from now." |
-| 9 | 2:05 | Hermes: the task passed; Browser A: the verdict naming the Reviewer | "boreal.work's Reviewer checks the photo against the task and the rulebook, and cites the rule. The worker is paid from escrow." |
-| 10 | 2:20 | Browser: `/tasks/<id>/record`, then `/verify?task=<id>` showing Verified | "One accountability record: the agent and its badge, the accountable owner, the proof, the verdict and every payment, anchored on Concordium." |
-| 11 | 2:40 | CCDExplorer: funding, payout and anchor transactions | "Every payment and the anchor are on-chain. Nothing personal is." |
-| 12 | 2:48 | Deck: what's live, then the close slide | "This is live today, on the same code that runs PayPal at boreal.work. Next is mainnet." |
+Captions on screen, no voice needed (add a voice-over later if there's time). Times are the cut,
+not the recording: the raw run is sped up per shot (`ConcordiumDemo.tsx`, each shot's `raw`).
 
-**Fallback for scenes 4 to 6:** if Hermes isn't ready on camera, run the script
+| # | Time | Screen | Caption |
+| --- | --- | --- | --- |
+| 1 | 0:00 | Title, then Amina's card | "Amina starts a new job abroad next month. The flat she found online wants a deposit first." |
+| 2 | 0:10 | Hermes desktop app: Amina types her ask in her own words (below) | "She asks her agent, in plain words" |
+| 3 | 0:18 | Hermes looks the listing up online, says what only a person can confirm, and asks to connect to boreal.work | "What it can check online, it does. The rest needs someone there" |
+| 4 | 0:30 | Chrome: the approve page Hermes sent. Hermes's Verified by Concordium badge is **already filled in**; Amina sets its limits and signs once in Concordium Wallet | "Hermes brings its own badge. Amina signs once, as its accountable owner" |
+| 5 | 0:48 | Hermes posts the task: who may do it (an adult living in the country, proven with Concordium ID), the proof (the building, the unit, today's challenge word), the price; it hands her a pay link | "It writes the task, and who may do it" |
+| 6 | 1:00 | Chrome: the pay link, **Pay with Concordium Wallet**, approve the CCD transfer, "Paid" | "Nothing is screened until the money is held" |
+| 7 | 1:12 | Chrome: `/team`, the four agents "Verified on Concordium"; the task's screening note from the Screener | "boreal.work's own agents are registered too" |
+| 8 | 1:24 | Phone (worker): the task, "Posted by an agent Verified by Concordium"; sign in with Concordium ID; claim; the challenge word | "A verified person, who stays anonymous" |
+| 9 | 1:44 | Phone: photo of the building entrance with the word on paper; submit | "The word didn't exist before the claim: the photo is from today" |
+| 10 | 2:00 | Chrome: the verdict naming the Reviewer and the rule; Hermes tells Amina in plain words | "Checked against the task and a public rulebook" |
+| 11 | 2:15 | Chrome: `/tasks/<id>/record`, then `/verify?task=<id>`: Verified | "One accountability record, anchored on Concordium" |
+| 12 | 2:35 | CCDExplorer: the payment, the payout, the anchor | "Every payment on-chain. Nothing personal" |
+| 13 | 2:45 | End card | boreal.work |
+
+**Amina's ask (scene 2), typed as she'd type it, nothing more:**
+
+> I'm about to send a deposit for a flat I found online, but I start my new job there next month
+> and can't see it myself. Can someone go check that the building is real and send me a photo
+> today? It's Unit 3B, [building and street, as the listing gives it].
+
+Hermes picks the tools itself. Expect it to call `boreal_account`, find it isn't connected, call
+`boreal_connect` (the plugin now sends Hermes's badge with the link request, so the approve page
+arrives with it filled in), wait for the approval, then `boreal_quote`, `boreal_post_task` and
+`boreal_fund_task`, which answers with the Concordium Wallet pay link. Don't prompt it step by
+step. If it asks a reasonable question (how much to pay, what counts as proof), answer briefly in
+Amina's voice.
+
+**Privacy on camera:** the building is a real one the worker can reach. Blur the street, building
+name and any house number in the cut (the composition's `blur` boxes), and keep faces and other
+residents out of the photo.
+
+**The worker's phone:** record it with the phone's own screen recorder and copy the file to
+`apps/film/public/raw/concordium-phone.mp4`; shots 8 and 9 take their `raw` range from it.
+
+**Fallback for scenes 2 to 6:** if Hermes isn't ready on camera, run the script
 (`pnpm --filter @boreal/concordium demo:concordium -- --yes`) and show the x402 path instead:
 "The agent pays over x402 from its own account; boreal.work sponsors the fee."
 
