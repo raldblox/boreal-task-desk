@@ -57,13 +57,13 @@ const CONCORDIUM_WALLET =
   process.env.CONCORDIUM_WALLET_URL || "https://chromewebstore.google.com/detail/concordium-wallet/mnnkpffndmickbiakofclnpoiajlegmg";
 
 /** How a worker adds Concordium ID here: the ID App and Wallet for Web, or the development wallet locally. */
-async function AddConcordium() {
+async function AddConcordium({ next = "/me?concordium=added" }: { next?: string } = {}) {
   if (getIdAppVerifier()) {
     const network = gatedEnv().CONCORDIUM_NETWORK === "mainnet" ? "mainnet" : "testnet";
     return (
       <div className="flex flex-wrap items-start gap-2 [&_button]:min-h-10 [&_button]:w-auto [&_button]:text-sm [&>div]:items-start">
-        <ConcordiumSignIn projectId={gatedEnv().NEXT_PUBLIC_REOWN_PROJECT_ID!} network={network} next="/me?concordium=added" link />
-        <ConcordiumWalletSignIn next="/me?concordium=added" link />
+        <ConcordiumSignIn projectId={gatedEnv().NEXT_PUBLIC_REOWN_PROJECT_ID!} network={network} next={next} link />
+        <ConcordiumWalletSignIn next={next} link />
       </div>
     );
   }
@@ -77,6 +77,36 @@ async function AddConcordium() {
       <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
       Concordium ID can&apos;t be added here yet{reason ? `: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}` : "."}
     </p>
+  );
+}
+
+/**
+ * The first thing a worker without proven attributes sees: most tasks ask for a proven age and
+ * country, and stay hidden until the worker shares that proof from Concordium ID.
+ */
+async function ProveIdentity() {
+  const worker = await workerFromSession();
+  if (!worker || worker.role !== "worker") return null;
+  if (!getAddons().on("concordium")) return null;
+  const idReady = getIdAppVerifier() !== null || (getConcordium() !== null && gatedEnv().CONCORDIUM_MODE === "dev");
+  if (!idReady) return null;
+  const profile = await getDesk().getWorker(worker);
+  if (!profile || profile.testMode || profile.hasConcordium) return null;
+  return (
+    <section className="flex flex-col gap-4 rounded-2xl border border-primary/50 bg-primary-soft/30 p-6 md:p-8">
+      <div className="flex items-start gap-3">
+        <ConcordiumLogo className="mt-1 size-6 shrink-0 text-foreground" />
+        <div className="flex flex-col gap-2">
+          <h2 className="text-2xl font-light tracking-[-0.025em]">Prove your age and country to see paid tasks</h2>
+          <p className="max-w-[62ch] text-sm text-muted-foreground">
+            Most tasks are for adults who live in a certain country, so you won&apos;t see them until you prove both. Your Concordium
+            wallet asks you to share a proof from the ID you verified there. boreal.work keeps only that you&apos;re 18 or older and
+            your country, plus a one-way code so each person has one account. It&apos;s free and takes a minute.
+          </p>
+        </div>
+      </div>
+      <AddConcordium next="/me?tab=overview&concordium=added" />
+    </section>
   );
 }
 
@@ -1093,6 +1123,9 @@ function TabPanel({ tab }: { tab: AccountTab }) {
     case "overview":
       return (
         <>
+          <Suspense fallback={null}>
+            <ProveIdentity />
+          </Suspense>
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
             <Suspense fallback={<LoadingPanel className="h-80" />}>
               <Identity />

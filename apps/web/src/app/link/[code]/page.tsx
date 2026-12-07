@@ -118,25 +118,30 @@ async function LinkRequest({ params, searchParams }: Props) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-start gap-3 rounded-2xl border bg-card p-5">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary-soft-foreground">
-          <Bot className="size-5" />
-        </span>
-        <div className="flex min-w-0 flex-col gap-1">
-          <p className="font-semibold">{link.agentName}</p>
-          {link.agentDescription && <p className="text-sm text-muted-foreground">{link.agentDescription}</p>}
-          <p className="font-mono text-xs text-muted-foreground">Code {link.code}</p>
-          {link.nearAccount && paymentRails().includes("near") && (
-            <p className="text-xs text-muted-foreground">
-              Pays on NEAR from <span className="font-mono">{link.nearAccount}</span>: you can fund it after approving.
-            </p>
-          )}
+      <div className="flex flex-col gap-4 rounded-2xl border bg-card p-5">
+        <div className="flex items-start gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary-soft-foreground">
+            <Bot className="size-5" />
+          </span>
+          <div className="flex min-w-0 flex-col gap-1">
+            <p className="font-semibold">{link.agentName}</p>
+            {link.agentDescription && <p className="text-sm text-muted-foreground">{link.agentDescription}</p>}
+            {link.nearAccount && paymentRails().includes("near") && (
+              <p className="text-xs text-muted-foreground">
+                Pays on NEAR from <span className="font-mono">{link.nearAccount}</span>: you can fund it after approving.
+              </p>
+            )}
+          </div>
         </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/50 px-4 py-3">
+          <p className="text-sm text-muted-foreground">Same code as {link.agentName} showed you?</p>
+          <p className="font-mono text-2xl font-semibold tracking-[0.15em]">{link.code}</p>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Approve only if you just asked it to connect and the code matches. You&apos;ll be its accountable owner, and it can spend up to
+          the limits you set below.
+        </p>
       </div>
-      <p className="text-sm text-muted-foreground">
-        Only approve if you just asked this agent to connect and the code matches what it showed you. You&apos;ll be its
-        accountable owner, and it can spend up to the limits below.
-      </p>
       <ApproveLinkForm
         action={approveLink.bind(null, link.code)}
         agentName={link.agentName}
@@ -155,7 +160,7 @@ async function LinkRequest({ params, searchParams }: Props) {
         paypal={getAddons().paypal}
         verifiedBy={[
           verification().paypal && "once your PayPal account is verified by PayPal",
-          getAddons().on("concordium") && "with the Verified by Concordium badge below",
+          getAddons().on("concordium") && "once you sign for its Verified by Concordium badge",
         ]
           .filter(Boolean)
           .join(" or ")}
