@@ -59,6 +59,45 @@ export interface VerifiedBadge {
 
 const BADGE = /^[1-9A-HJ-NP-Za-km-z]{8,64}$/;
 
+/**
+ * The owner approving has just proven they control this badge's registry entry (a signature from
+ * its owner account, or registering it from their wallet), so the badge is theirs here. Any other
+ * agent still holding it (an earlier link under another sign-in, say) keeps its key and history but
+ * loses the badge, and the hand-over is logged on it. Linking never refuses a proven badge.
+ */
+async function releaseBadge(tx: Parameters<Parameters<Database["transaction"]>[0]>[0], badge: VerifiedBadge, keep: string | null, at: Date) {
+  const [held] = await tx
+    .select({ id: agents.id })
+    .from(agents)
+    .where(keep ? and(eq(agents.registryId, badge.registryId), ne(agents.id, keep)) : eq(agents.registryId, badge.registryId));
+  if (!held) return;
+  await tx
+    .update(agents)
+    .set({
+      registryId: `unbadged-${crypto.randomUUID()}`,
+      badgeVerifiedAt: null,
+      badgeNetwork: null,
+      ownerAccount: null,
+      badgeCheckedAt: null,
+      badgeLapsedAt: null,
+      badgeLapseReason: null,
+      updatedAt: at,
+    })
+    .where(eq(agents.id, held.id));
+  await tx.insert(badgeChecks).values({
+    agentId: held.id,
+    badge: badge.registryId,
+    network: badge.network,
+    source: "link",
+    outcome: "lapsed",
+    ownerAccount: badge.ownerAccount,
+    registryStatus: badge.check?.registryStatus ?? "Active",
+    cardSha256: badge.check?.cardSha256 ?? null,
+    detail: "the account that owns this registry entry linked it to another agent here, so this agent no longer carries it",
+    createdAt: at,
+  });
+}
+
 /** The badge an agent says is its own (a base58 token address), checked for shape; null when none. */
 export function agentRegistryBadge(value: string | null | undefined): string | null {
   const badge = value?.trim();
@@ -334,10 +373,7 @@ export function linkCommands(db: Database, now: () => Date) {
             // A person's own requester never gets a key.
             .where(and(eq(agents.id, replaceAgentId), eq(agents.ownerId, owner.id), ne(agents.kind, "personal")));
           if (!mine) throw new DeskError("forbidden", "that agent isn't yours");
-          if (input.badge) {
-            const [taken] = await tx.select({ id: agents.id }).from(agents).where(and(eq(agents.registryId, input.badge.registryId), ne(agents.id, mine.id)));
-            if (taken) throw new DeskError("conflict", "that badge already belongs to another agent here");
-          }
+          if (input.badge) await releaseBadge(tx, input.badge, mine.id, at);
           // A fresh approval by its verified owner makes the agent live, like a new one.
           await tx
             .update(agents)
@@ -345,10 +381,7 @@ export function linkCommands(db: Database, now: () => Date) {
             .where(eq(agents.id, mine.id));
           agentId = mine.id;
         } else {
-          if (input.badge) {
-            const [taken] = await tx.select({ id: agents.id }).from(agents).where(eq(agents.registryId, input.badge.registryId));
-            if (taken) throw new DeskError("conflict", "that badge belongs to another owner's agent here");
-          }
+          if (input.badge) await releaseBadge(tx, input.badge, null, at);
           const [created] = await tx
             .insert(agents)
             .values({

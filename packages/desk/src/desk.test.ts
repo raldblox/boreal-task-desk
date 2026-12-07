@@ -567,8 +567,10 @@ describe("agent linking", () => {
     const a = await desk.requestAgentLink({ agentName: "Hermes" }, "client-a");
     await desk.approveAgentLink(workerIdOf(manilaWorker), a.code, { name: "Hermes", ...limits, badge });
     expect(await desk.pollAgentLink(a.pollToken)).toMatchObject({ agent: { badgeVerified: true } });
-    const b = await desk.requestAgentLink({ agentName: "Copycat" }, "client-b");
-    await expectDeskError(desk.approveAgentLink(workerIdOf(otherWorker), b.code, { name: "Copycat", ...limits, badge }), "conflict");
+    // Whoever proves control of the entry again holds the badge; it is never on two agents.
+    const b = await desk.requestAgentLink({ agentName: "Hermes" }, "client-b");
+    await desk.approveAgentLink(workerIdOf(otherWorker), b.code, { name: "Hermes", ...limits, badge });
+    expect(await db.select().from(agents).where(eq(agents.registryId, badge.registryId))).toHaveLength(1);
   });
 
   it("reconnects the owner's own agent with the same badge: a new key for it, no duplicate", async () => {
@@ -584,6 +586,25 @@ describe("agent linking", () => {
     expect(await verifyAgentKey(db, newKey)).toBe(agentId);
     expect(await verifyAgentKey(db, oldKey)).toBeNull();
     expect(await desk.listOwnerAgents(workerIdOf(manilaWorker))).toHaveLength(1);
+  });
+
+  it("moves a proven badge from another owner's agent instead of refusing the link", async () => {
+    const badge = { registryId: "JyP9V3CJYAncq6bSBPp3h", network: "testnet" as const, ownerAccount: "33Mrsf…" };
+    const first = await desk.requestAgentLink({ agentName: "Hermes" }, "client-a");
+    const { agentId: oldId } = await desk.approveAgentLink(workerIdOf(otherWorker), first.code, { name: "Hermes", ...limits, badge });
+    const oldKey = ((await desk.pollAgentLink(first.pollToken)) as { key: string }).key;
+
+    const again = await desk.requestAgentLink({ agentName: "Hermes" }, "client-a");
+    const { agentId } = await desk.approveAgentLink(workerIdOf(manilaWorker), again.code, { name: "Hermes", ...limits, badge });
+    expect(agentId).not.toBe(oldId);
+    const [mine] = await db.select().from(agents).where(eq(agents.id, agentId));
+    expect(mine!.registryId).toBe(badge.registryId);
+    expect(mine!.badgeVerifiedAt).not.toBeNull();
+    const [old] = await db.select().from(agents).where(eq(agents.id, oldId));
+    expect(old!.registryId.startsWith("unbadged-")).toBe(true);
+    expect(old!.badgeVerifiedAt).toBeNull();
+    // The other owner's agent keeps working, just without the badge.
+    expect(await verifyAgentKey(db, oldKey)).toBe(oldId);
   });
 
   it("refuses testers as owners, and honours denial, expiry and limits", async () => {
