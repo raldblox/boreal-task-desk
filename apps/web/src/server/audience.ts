@@ -5,6 +5,7 @@ import { paymentRails } from "@/server/desk";
 import { paypalLoginEnabled } from "@/server/paypal-accounts";
 import { passportReady } from "@/server/zkpassport";
 import { PAY_ASSET } from "@/content/currency";
+import { selfPay } from "@/server/posting";
 
 // What this site offers each audience right now, so the door pages (/opportunities, /business)
 // never promise a way in or a way to be paid that is switched off here. concordium.boreal.work,
@@ -35,4 +36,15 @@ export function verifyWays(): { name: string; detail: string }[] {
 /** "A, B or C". */
 export function orList(words: string[]): string {
   return words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`;
+}
+
+/**
+ * This site's answer to "can I post this myself, or do I need an agent?", for the first screen
+ * of the home page and the business door. A person can post alone wherever they can pay on the
+ * website (PayPal, or a Concordium Wallet on concordium.boreal.work).
+ */
+export function postingAnswer(): { text: string; href: string; link: string } {
+  return selfPay()
+    ? { text: "No AI agent needed: post a task yourself, or let your agent post it for you.", href: "/post", link: "Post a task yourself" }
+    : { text: "Here, an AI agent posts and pays for each task, within limits you set.", href: "/agents", link: "Set up your agent" };
 }

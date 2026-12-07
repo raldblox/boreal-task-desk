@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Fold } from "@/components/page";
 import { Textarea } from "@/components/ui/textarea";
 import { BRIEF_TEMPLATES } from "@/content/brief-templates";
-import { SERVICE_FEE, SERVICE_FEE_COVERS, SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
+import { SERVICE_FEE, SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
 
 type Action = (prev: ActionState, form: FormData) => Promise<ActionState>;
 
@@ -51,6 +51,9 @@ export function PostForm({
   liftWith,
   attributes,
   addonRails,
+  payHow,
+  payHeld,
+  feeCovers,
 }: {
   action: Action;
   maxTask: number;
@@ -61,6 +64,12 @@ export function PostForm({
   attributes: boolean;
   /** Integration rails switched on here, besides PayPal. */
   addonRails: string[];
+  /** How the person pays next: "with PayPal", "in test CCD from your Concordium Wallet". */
+  payHow: string;
+  /** Where the money waits until the work passes. */
+  payHeld: string;
+  /** What the service fee pays for here. Read on the server: the client can't see the add-on settings. */
+  feeCovers: string;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
   const [budget, setBudget] = useState("5.00");
@@ -327,10 +336,10 @@ export function PostForm({
           <Fold summary="How the payment works">
             <div className="flex flex-col gap-3">
         <p className="text-sm leading-relaxed text-muted-foreground">
-          You pay with PayPal next. PayPal only holds the money: boreal.work then checks the task against its rulebook, and
-          it&apos;s taken only when the work passes. If the task is refused, fails, expires or you cancel before anyone claims
-          it, the hold is released{reviewer === "boreal" ? " (a fail still pays the review part of the fee)" : ""}. The service fee
-          covers {SERVICE_FEE_COVERS}; the worker receives their pay in full.
+          Posting takes you to step 2: you pay {payHow}. {payHeld} Then boreal.work checks the task against its rulebook. If
+          the task is refused, fails, expires or you cancel before anyone claims it, your money is released
+          {reviewer === "boreal" ? " (a fail still pays the review part of the fee)" : ""}. The service fee covers {feeCovers}; the
+          worker receives their pay in full.
         </p>
         {addonRails.length > 0 && (
           <p className="text-sm leading-relaxed text-muted-foreground">
@@ -355,7 +364,7 @@ export function PostForm({
             <ButtonLoader />
             Posting…
           </>
-        ) : quote ? `Post and fund ${usd(quote.total)}` : "Post task"}
+        ) : quote ? `Post, then pay ${usd(quote.total)}` : "Post task"}
       </Button>
     </form>
   );

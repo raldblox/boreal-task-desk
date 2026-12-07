@@ -2,9 +2,10 @@
 
 import { sendWalletTransfer, type WalletSender, type WalletTransfer } from "@boreal/concordium/wallet";
 import { Wallet } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { fundAgentTaskWithConcordium } from "@/app/pay/actions";
+import { fundAgentTaskWithConcordium, fundOwnTaskWithConcordium } from "@/app/pay/actions";
 import { detectWallet, oncePromptCloses, STORE_URL } from "@/components/concordium-wallet-sign-in";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -18,14 +19,19 @@ type Paid = { taskId: string; txHash: string };
  */
 export function PayTasksWithConcordium({
   agentName,
+  own = false,
   total,
   transfers,
 }: {
+  /** Whose tasks these are: the agent's name, shown once they're paid. */
   agentName: string;
+  /** The person's own task, posted on /post, rather than their agent's. */
+  own?: boolean;
   /** "$11.70 (117 test CCD)". */
   total: string;
   transfers: (WalletTransfer & { label: string })[];
 }) {
+  const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
@@ -50,12 +56,13 @@ export function PayTasksWithConcordium({
         setBusy(left.length === 1 ? `Approve ${t.label} in the wallet…` : `Approve payment ${i + 1} of ${left.length} (${t.label}) in the wallet…`);
         const txHash = await oncePromptCloses(() => sendWalletTransfer(wallet as unknown as WalletSender, account, t));
         setBusy("Waiting for Concordium to finalize it (about 10 seconds)…");
-        const done = await fundAgentTaskWithConcordium(t.taskId, txHash);
+        const done = await (own ? fundOwnTaskWithConcordium : fundAgentTaskWithConcordium)(t.taskId, txHash);
         if ("error" in done) throw new Error(done.error);
         if (done.failed.length) setFailed((f) => [...f, ...done.failed]);
         else setPaid((p) => [...p, { taskId: t.taskId, txHash }]);
       }
       setBusy(null);
+      if (own) router.refresh(); // the task page moves on to the next step
     } catch (e) {
       const text = e instanceof Error ? e.message : "";
       setError(/reject|cancel|closed|denied/i.test(text) || !text ? "Nothing more was sent. Try again when you're ready." : text);
@@ -70,7 +77,8 @@ export function PayTasksWithConcordium({
       {paid.length > 0 && (
         <div className="flex flex-col gap-1">
           <p className="font-medium text-primary">
-            Paid. {paid.length === 1 ? "1 task is" : `${paid.length} tasks are`} funded and being checked; {agentName} sees it on its next check.
+            Paid. {paid.length === 1 ? "1 task is" : `${paid.length} tasks are`} funded and being checked
+            {own ? "." : `; ${agentName} sees it on its next check.`}
           </p>
           {paid.map((p) => (
             <a

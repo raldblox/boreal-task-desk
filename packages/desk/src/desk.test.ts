@@ -491,6 +491,7 @@ describe("agent linking", () => {
     const { task: someoneElses } = await desk.postTask(requester, taskInput());
     await expectDeskError(desk.ownerTasksToPay(workerIdOf(manilaWorker), [a.id, someoneElses.id]), "forbidden");
     await expectDeskError(desk.ownerTasksToPay(workerIdOf(manilaWorker), []), "invalid");
+    await expectDeskError(desk.ownerTasksToPay(workerIdOf(manilaWorker), ["not-a-task"]), "invalid");
   });
 
   it("carries the NEAR account an agent pays from to its owner, who alone can see it to fund", async () => {

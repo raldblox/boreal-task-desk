@@ -5,6 +5,7 @@ import { after } from "next/server";
 
 import { getDesk, getRails } from "@/server/desk";
 import { kickMonitor } from "@/server/monitor";
+import { posterFromSession } from "@/server/poster";
 import { workerFromSession } from "@/server/session";
 
 export type PaidResult = { funded: number; failed: { taskId: string; reason: string }[] } | { error: string };
@@ -64,6 +65,27 @@ export async function fundAgentTaskWithConcordium(taskId: string, txHash: string
     await desk.fundTask({ role: "requester", agentId }, taskId, { confirm: () => concordium.confirmPayment(taskId, { txHash }) }, { rail: "concordium" });
   } catch (error) {
     console.error("[pay with concordium] task not funded", taskId, txHash, error);
+    return { funded: 0, failed: [{ taskId, reason: error instanceof Error ? error.message : "it couldn't be confirmed" }] };
+  } finally {
+    after(kickMonitor);
+  }
+  return { funded: 1, failed: [] };
+}
+
+/**
+ * A person paid their own task (posted on /post) from their Concordium Wallet: one CCD transfer
+ * to escrow with the task's memo. Funded as their own requester, through fund_task's own checks,
+ * against that transaction read back from the chain once final.
+ */
+export async function fundOwnTaskWithConcordium(taskId: string, txHash: string): Promise<PaidResult> {
+  const poster = await posterFromSession();
+  if (!poster?.requester) return { error: "Your session has ended. Sign in again." };
+  const concordium = getRails().concordium;
+  if (!concordium) return { error: "Paying in CCD isn't switched on here." };
+  try {
+    await getDesk().fundTask(poster.requester, taskId, { confirm: () => concordium.confirmPayment(taskId, { txHash }) }, { rail: "concordium" });
+  } catch (error) {
+    console.error("[pay own task with concordium] not funded", taskId, txHash, error);
     return { funded: 0, failed: [{ taskId, reason: error instanceof Error ? error.message : "it couldn't be confirmed" }] };
   } finally {
     after(kickMonitor);

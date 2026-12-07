@@ -10,6 +10,7 @@ import { CONTACT } from "@/content/contact";
 import { SERVICE_FEE, SERVICE_FEE_COVERS, SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
 import { USE_CASES, usd } from "@/content/use-cases";
 import { getAddons } from "@/server/addons";
+import { postingAnswer } from "@/server/audience";
 
 export const metadata: Metadata = {
   title: "For business",
@@ -27,6 +28,7 @@ export default function BusinessPage() {
   const addons = getAddons();
   const privateReview = addons.ready("near", "privateReview");
   const concordium = addons.on("concordium");
+  const posting = postingAnswer();
 
   return (
     <main className="flex-1">
@@ -42,6 +44,12 @@ export default function BusinessPage() {
             <Cta href={`${CONTACT.page}?topic=business`} variant="outline">
               Talk to us
             </Cta>
+            <p className="basis-full text-sm text-muted-foreground">
+              {posting.text}{" "}
+              <MoreLink href={posting.href} className="align-middle">
+                {posting.link}
+              </MoreLink>
+            </p>
           </>
         }
       />

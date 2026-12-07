@@ -14,7 +14,7 @@ import { TiltCard } from "@/components/tilt-card";
 import { SITE } from "@/content/agent-guide";
 import { SERVICE_FEE } from "@/content/fees";
 import { getAddons } from "@/server/addons";
-import { payoutWays } from "@/server/audience";
+import { payoutWays, postingAnswer } from "@/server/audience";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
@@ -50,7 +50,7 @@ function doors(): Door[] {
     {
       label: "Hire",
       title: "Verify before you commit capital.",
-      body: "Supplier diligence, retail audits, site progress: evidence judged against your own criteria, before the money moves.",
+      body: `Supplier diligence, retail audits, site progress: evidence judged against your own criteria, before the money moves.${postingAnswer().href === "/post" ? " Post it yourself; no agent needed." : ""}`,
       href: "/business",
       cta: "For business",
     },
@@ -69,6 +69,19 @@ function doors(): Door[] {
       cta: "See opportunities",
     },
   ];
+}
+
+/** "Can I post this myself, or do I need an agent?", answered on the first screen. */
+function PostingAnswer({ className }: { className?: string }) {
+  const answer = postingAnswer();
+  return (
+    <p className={className}>
+      <span className="text-sm">{answer.text}</span>{" "}
+      <MoreLink href={answer.href} className="align-middle">
+        {answer.link}
+      </MoreLink>
+    </p>
+  );
 }
 
 /* ---------------------------------------------------------------- how it settles */
@@ -175,6 +188,7 @@ export default function Home() {
                 Find paid work
               </Cta>
             </div>
+            <PostingAnswer className="rise-in [--i:3] text-foreground/80" />
             <ul className="rise-in [--i:4] flex flex-wrap gap-x-5 gap-y-2 text-sm text-foreground/75">
               {["Held up front, paid on pass", `One fee: ${SERVICE_FEE}`, "Every verdict cites a rule"].map((point) => (
                 <li key={point} className="flex items-center gap-2">

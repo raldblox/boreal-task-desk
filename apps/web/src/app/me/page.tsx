@@ -33,7 +33,7 @@ import { Input } from "@/components/ui/input";
 import { attributeLabel, posterStatus, usd, when, workerHandle } from "@/lib/format";
 import { NETWORK, SITE } from "@/content/agent-guide";
 import { gatedEnv, getAddons } from "@/server/addons";
-import { getConcordium, getDesk, paymentRails } from "@/server/desk";
+import { getConcordium, getDesk, getRails, paymentRails } from "@/server/desk";
 import { agentWallet } from "@/server/agent-wallet";
 import { EXPLORER, txUrl } from "@/server/explorer";
 import { getIdAppVerifier } from "@/server/id-app";
@@ -41,7 +41,7 @@ import { kickMonitorSoon } from "@/server/monitor";
 import { paypalAccounts, paypalLoginEnabled } from "@/server/paypal-accounts";
 import { posterFromSession } from "@/server/poster";
 import { workerFromSession } from "@/server/session";
-import { PAY_ASSET } from "@/content/currency";
+import { PAY_ASSET, PAYS_IN_CCD } from "@/content/currency";
 
 export const metadata: Metadata = { title: "My account", robots: { index: false, follow: false } };
 
@@ -679,10 +679,19 @@ async function MyAgents() {
         An AI agent asks you for a key, and you approve it here with the limits it may spend.{" "}
         {getAddons().paypal
           ? "Save your PayPal account once; a new agent still asks you before each payment, unless you let it pay on its own."
-          : `It pays in ${PAY_ASSET} from its own Concordium account, never more than those limits.`}
+          : PAYS_IN_CCD
+            ? "It pays in CCD from its own Concordium account, or sends you a link to pay from your Concordium Wallet, never more than those limits."
+            : `It pays in ${PAY_ASSET} from its own Concordium account, never more than those limits.`}{" "}
+        No agent? You can{" "}
+        <Link href="/post" className="text-primary underline-offset-4 hover:underline">
+          post a task yourself
+        </Link>
+        .
       </EmptyState>
     );
   }
+  // Where an agent's unpaid tasks can be paid by its owner from a wallet on /pay.
+  const walletPayRail = !getAddons().paypal && PAYS_IN_CCD && getRails().concordium ? "concordium" : getRails().near ? "near" : null;
   // Offer Connect PayPal only when PayPal lets boreal save accounts; otherwise each task sends a checkout link.
   const paypal = paymentRails().includes("paypal") && ((await paypalAccounts()?.canSaveAccounts()) ?? false);
   // Limits, spend and the owner's controls per agent (RS-1, RS-2).
@@ -767,6 +776,26 @@ async function MyAgents() {
                 </div>
               ))}
 
+              {/* Its tasks waiting for payment, where the owner can pay them from a wallet */}
+              {o && o.awaitingFunding.length > 0 && walletPayRail && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/40 bg-primary-soft/40 p-4">
+                  <p className="text-sm">
+                    <span className="font-medium">
+                      {o.awaitingFunding.length === 1 ? "1 task" : `${o.awaitingFunding.length} tasks`} from {agent.name} wait for payment
+                    </span>{" "}
+                    <span className="text-muted-foreground">
+                      ({usd(o.awaitingFunding.reduce((sum, t) => sum + t.total, 0))}). Nothing is checked or shown to workers until it&apos;s paid.
+                    </span>
+                  </p>
+                  <Link
+                    href={`/pay?tasks=${o.awaitingFunding.map((t) => t.id).join(",")}${walletPayRail === "concordium" ? "&rail=concordium" : ""}`}
+                    className={buttonVariants({ size: "sm" })}
+                  >
+                    {walletPayRail === "concordium" ? "Pay with Concordium Wallet" : "Pay from your NEAR wallet"}
+                  </Link>
+                </div>
+              )}
+
               {o && (
                 <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                   {(
@@ -788,7 +817,9 @@ async function MyAgents() {
                 <p className="text-sm text-muted-foreground">
                   Limits: {usd(o.maxTaskBudget)} a task, {usd(o.maxDailySpend)} a day.{" "}
                   {!getAddons().paypal
-                    ? `It pays in ${PAY_ASSET} from its own Concordium account, within these limits.`
+                    ? PAYS_IN_CCD
+                      ? "It pays in CCD from its own Concordium account, or sends you a link to pay from your Concordium Wallet, within these limits."
+                      : `It pays in ${PAY_ASSET} from its own Concordium account, within these limits.`
                     : o.spendingMode === "ask"
                       ? "Each payment from your saved PayPal account waits for your OK."
                       : "It pays from your saved PayPal account without asking, within these limits."}
@@ -940,7 +971,8 @@ async function PostedTasks() {
       />
       {tasks.length === 0 ? (
         <EmptyState title="You haven't posted a task" action={<Cta href="/post">Post a task</Cta>}>
-          Need something done in the physical world? Post it; the worker is paid only if the result passes your checks.
+          Need something done in the physical world? Post it yourself, no agent needed: describe it, pay, and the worker is paid only if the
+          result passes your checks.
         </EmptyState>
       ) : (
         <div className="flex flex-col divide-y rounded-2xl border bg-card">

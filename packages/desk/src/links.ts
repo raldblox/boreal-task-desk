@@ -372,6 +372,10 @@ export function linkCommands(db: Database, now: () => Date) {
     async ownerTasksToPay(workerId: string, taskIds: string[]): Promise<{ agentId: string; agentName: string; tasks: Task[] }> {
       const ids = [...new Set(taskIds)];
       if (ids.length === 0 || ids.length > 10) throw new DeskError("invalid", "pay for 1 to 10 tasks at a time");
+      // A pay link travels through chats and agents: a mangled id is a broken link, not a database error.
+      if (ids.some((id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) {
+        throw new DeskError("invalid", "this pay link is broken or incomplete");
+      }
       const owner = await ownerFor(workerId);
       const rows = await db
         .select({ task: tasks, agent: { id: agents.id, name: agents.name, ownerId: agents.ownerId, kind: agents.kind } })

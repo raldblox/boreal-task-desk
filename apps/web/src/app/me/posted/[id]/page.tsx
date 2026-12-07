@@ -1,4 +1,6 @@
 import { RULES } from "@boreal/brain";
+import { isConcordiumCcdRequirement, walletFundingMemoHex } from "@boreal/concordium";
+import { ccdText } from "@boreal/concordium/wallet";
 import { FEE_POLICY, POLICY } from "@boreal/core";
 import type { Task } from "@boreal/db";
 import { DeskError, taskTotal } from "@boreal/desk";
@@ -10,10 +12,12 @@ import { Suspense } from "react";
 
 import { acceptResult, cancelTask, disputeAsPoster, payTask, reviewResult } from "@/app/post/actions";
 import { PayWithNear } from "@/components/connect-wallet";
+import { PayTasksWithConcordium } from "@/components/pay-with-concordium";
+import { PostingGuide } from "@/components/posting-guide";
 import { PrivateReviewNote } from "@/components/private-review";
 import { TxLink } from "@/components/tx-link";
 import { Eyebrow } from "@/components/brand";
-import { Container, PAGE_TOP } from "@/components/page";
+import { Container, Fold, PAGE_TOP } from "@/components/page";
 import { ReviewForm } from "@/components/poster-forms";
 import { ActionButton, DisputeForm } from "@/components/worker-forms";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -28,6 +32,7 @@ import { getDesk, getRails } from "@/server/desk";
 import { EXPLORER, txUrl } from "@/server/explorer";
 import { kickMonitorSoon } from "@/server/monitor";
 import { posterFromSession } from "@/server/poster";
+import { selfPaysWithConcordiumWallet, selfSteps, stepOf } from "@/server/posting";
 import { SERVICE_FEE_COVERS } from "@/content/fees";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ posted?: string; funded?: string; pair?: string }> };
@@ -87,6 +92,21 @@ async function OnChain({ requester, task }: { requester: { role: "requester"; ag
   );
 }
 
+/** The Concordium Wallet transfer that pays this task, where a person pays in CCD here. */
+async function concordiumWalletPay(task: Task) {
+  const concordium = getRails().concordium;
+  if (!concordium || !selfPaysWithConcordiumWallet()) return null;
+  const requirement = await concordium.createPaymentRequest(task.id, taskTotal(task));
+  if (!isConcordiumCcdRequirement(requirement)) return null; // the stand-in rail pays over x402 only
+  return {
+    taskId: task.id,
+    payTo: requirement.payTo,
+    amount: requirement.amount,
+    memoHex: walletFundingMemoHex(task.id),
+    label: `${usd(taskTotal(task))} (${ccdText(requirement.amount)} test CCD)`,
+  };
+}
+
 async function NextStep({ task, requester }: { task: Task; requester: { role: "requester"; agentId: string } }) {
   const desk = getDesk();
   const windowEnds = task.verdictAt ? new Date(task.verdictAt.getTime() + POLICY.objectionWindowMs) : null;
@@ -125,25 +145,51 @@ async function NextStep({ task, requester }: { task: Task; requester: { role: "r
       const account = await desk.getAgentAccount(requester);
       const paypal = getRails().paypal;
       const near = Boolean(getRails().near);
+      const wallet = await concordiumWalletPay(task);
       const saved = account.savedPaymentMethod && Boolean(paypal?.vault);
+      const overDay = taskTotal(task) > account.leftToday;
+      const ways = [paypal && "with PayPal", near && "in USDC on NEAR", wallet && "in test CCD from your Concordium Wallet"].filter(Boolean).join(", or ");
       return (
         <div className="flex flex-col gap-5">
           <p className="text-sm text-muted-foreground">
-            Pay {usd(taskTotal(task))}{near ? " with PayPal or in USDC on NEAR" : " with PayPal"}. It&apos;s held until the work passes,
-            then boreal.work checks the task against its rulebook and opens it to workers.
+            Your turn: pay {usd(taskTotal(task))}
+            {ways ? ` ${ways}` : ""}. It&apos;s held until the work passes. Once it&apos;s paid, boreal.work checks the task against its
+            rulebook and opens it to workers.
           </p>
-          {paypal ? (
+          {overDay && (
+            <Alert variant="destructive">
+              <AlertDescription>
+                That&apos;s more than you can pay today ({usd(account.leftToday)} left of your daily limit). Get verified on{" "}
+                <Link href="/me" className="underline underline-offset-2">
+                  My account
+                </Link>{" "}
+                to raise it, or pay tomorrow.
+              </AlertDescription>
+            </Alert>
+          )}
+          {paypal && (
             <ActionButton action={payTask.bind(null, task.id)}>
               {saved ? `Pay ${usd(taskTotal(task))} with your saved PayPal` : `Pay ${usd(taskTotal(task))} with PayPal`}
             </ActionButton>
-          ) : (
-            !near && (
-              <Alert>
-                <AlertDescription>Paying on the website needs PayPal, which isn&apos;t switched on here yet.</AlertDescription>
-              </Alert>
-            )
           )}
           {near && <PayWithNear taskId={task.id} total={usd(taskTotal(task))} />}
+          {wallet && !overDay && (
+            <PayTasksWithConcordium agentName="" own total={wallet.label} transfers={[wallet]} />
+          )}
+          {!paypal && !near && !wallet && (
+            <Alert>
+              <AlertDescription>
+                {selfPaysWithConcordiumWallet()
+                  ? "Paying from a Concordium Wallet isn't ready on this site: its Concordium payments run on test stand-ins."
+                  : "There's no way to pay on the website here yet."}{" "}
+                Cancel this task, or have{" "}
+                <Link href="/agents" className="underline underline-offset-2">
+                  an agent
+                </Link>{" "}
+                post and pay for it instead.
+              </AlertDescription>
+            </Alert>
+          )}
           <Cancel task={task} note="Nothing has been paid yet." />
         </div>
       );
@@ -263,6 +309,7 @@ async function PostedTask({ params, searchParams }: Props) {
     task.groupId ? desk.independentChecks(poster.requester, id) : Promise.resolve([]),
   ]);
   const status = posterStatus(task);
+  const step = stepOf(task.status);
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -297,7 +344,7 @@ async function PostedTask({ params, searchParams }: Props) {
         {query.posted && task.status === "awaiting_funding" && (
           <Alert>
             <AlertDescription>
-              Posted. Pay below to send it to screening.
+              Posted. Next is step 2: pay for it, and boreal.work checks it before workers see it.
               {query.pair === "1" && " Your second, independent check is posted too: fund it from the list below."}
               {query.pair === "failed" && " The second, independent check couldn't be posted (you may have too many tasks waiting for payment)."}
             </AlertDescription>
@@ -341,6 +388,12 @@ async function PostedTask({ params, searchParams }: Props) {
             Posted {when(task.createdAt)} · deadline {when(task.deadline)}
           </p>
         </div>
+
+        {step && (
+          <Fold summary={step.done ? "Every step is done" : "Where your task is"} hint={step.done ? undefined : `Step ${selfSteps().findIndex((x) => x.key === step.current) + 1} of ${selfSteps().length}`} open={!step.done} className="rounded-2xl border bg-card px-5">
+            <PostingGuide steps={selfSteps()} current={step.current} done={step.done} here={task.status === "awaiting_funding" || (task.status === "submitted" && task.reviewMode === "requester") ? "Your turn" : "Now"} className="pb-2" />
+          </Fold>
+        )}
 
         <section className="flex flex-col gap-3 rounded-2xl border bg-card p-5">
           <h2 className="font-semibold">What counts as done</h2>

@@ -44,7 +44,13 @@ async function PayRequest({ searchParams }: Props) {
     return (
       <Alert>
         <AlertTitle>USDC on NEAR isn&apos;t on here</AlertTitle>
-        <AlertDescription>Ask your agent to fund these tasks with PayPal instead.</AlertDescription>
+        <AlertDescription>
+          Ask your agent to fund these tasks with PayPal instead, or see them on{" "}
+          <Link href="/me" className="underline underline-offset-2">
+            My account
+          </Link>
+          .
+        </AlertDescription>
       </Alert>
     );
   }
@@ -61,9 +67,9 @@ async function PayRequest({ searchParams }: Props) {
       <Alert variant="destructive">
         <AlertTitle>Can&apos;t pay these tasks</AlertTitle>
         <AlertDescription>
-          {sentence(error.message)} Ask your agent for a fresh link, or{" "}
+          {sentence(error.message)} Ask your agent for a fresh link, or pay its waiting tasks from{" "}
           <Link href="/me" className="underline underline-offset-2">
-            go to your account
+            My account → Agents
           </Link>
           .
         </AlertDescription>
@@ -136,9 +142,9 @@ async function ConcordiumPayRequest({ workerId, taskIds }: { workerId: string; t
       <Alert variant="destructive">
         <AlertTitle>Can&apos;t pay these tasks</AlertTitle>
         <AlertDescription>
-          {sentence(error.message)} Ask your agent for a fresh link, or{" "}
+          {sentence(error.message)} Ask your agent for a fresh link, or pay its waiting tasks from{" "}
           <Link href="/me" className="underline underline-offset-2">
-            go to your account
+            My account → Agents
           </Link>
           .
         </AlertDescription>
@@ -209,7 +215,11 @@ async function ConcordiumPayRequest({ workerId, taskIds }: { workerId: string; t
 export default function PayPage(props: Props) {
   return (
     <main className="flex-1">
-      <PageHero kicker="Pay your agent's tasks" title="Pay for your agent's tasks" />
+      <PageHero
+        kicker="Pay your agent's tasks"
+        title="Pay for your agent's tasks"
+        lede="Your agent posted these and asked you to pay. That's your step: nothing is checked or shown to workers until a task is paid. Then boreal.work checks it, a verified person does it, and the worker is paid only if the result passes."
+      />
       <Container className="flex flex-col gap-8 py-10 md:py-14 [&>*]:max-w-[720px]">
         <Suspense fallback={<LoadingPanel className="h-64" />}>
           <PayRequest {...props} />

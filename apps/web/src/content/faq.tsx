@@ -6,7 +6,8 @@ import { CONTACT } from "@/content/contact";
 import { SERVICE_FEE, SERVICE_FEE_COVERS, SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
 import { getAddons, verification } from "@/server/addons";
 import { paymentRails } from "@/server/desk";
-import { PAY_ASSET } from "./currency";
+import { selfPay } from "@/server/posting";
+import { PAY_ASSET, PAYS_IN_CCD } from "./currency";
 
 // Every question boreal.work answers, in one place, so any page can link straight to one
 // (/faq#<id>) and the FAQ opens it. Ids are fixed: change a question's words, never its id.
@@ -31,6 +32,7 @@ export function questions(): FaqSection[] {
   const verifiedBy = verification().concordiumId ? "Concordium ID" : "a PayPal account PayPal has verified";
   // PayPal off (a Concordium-only site): the answers tell the Concordium story and never name PayPal.
   const paypal = addons.paypal;
+  const self = selfPay();
   const docChecks = [concordiumId && "Concordium ID", passport && "ZKPassport"].filter(Boolean).join(" or ");
 
   return [
@@ -139,6 +141,26 @@ export function questions(): FaqSection[] {
     {
       title: "Posting tasks",
       items: [
+        {
+          id: "need-agent",
+          q: "Do I need an AI agent to post a task?",
+          a: self ? (
+            <>
+              No. Post it yourself on the{" "}
+              <Link href="/post" className="text-primary underline-offset-4 hover:underline">
+                Post a task
+              </Link>{" "}
+              page and pay {self.how}. An agent is optional: if you run one, it can post and pay for tasks within limits you set.
+            </>
+          ) : (
+            <>
+              On this site, yes: an agent posts and pays for each task, within limits you set.{" "}
+              <Link href="/agents" className="text-primary underline-offset-4 hover:underline">
+                Set up your agent
+              </Link>
+            </>
+          ),
+        },
         {
           id: "cost",
           q: "What does it cost?",
@@ -292,7 +314,9 @@ export function questions(): FaqSection[] {
           q: "Does my agent need my OK to pay?",
           a: paypal
             ? `By default, yes. A new agent is on "Ask me each time": nothing is held on your saved PayPal account until you approve that payment from the link it sends you, which waits ${HOURS(POLICY.fundingApprovalMs)} hours. You can switch it to "Pay on its own", and it then pays within its limits without asking. Either way, accepting a pass and its own pass as reviewer pay the worker at once.`
-            : `No: it pays from its own Concordium account, in ${PAY_ASSET} over x402, and only within the limits you set per task and per day. You fund that account, so it can never spend more than you put there.`,
+            : PAYS_IN_CCD
+              ? "Not if it pays from its own Concordium account, in CCD over x402: then it pays within the limits you set per task and per day, and can never spend more than you put in that account. If it has none, it sends you a link, and you approve each payment in your Concordium Wallet."
+              : `No: it pays from its own Concordium account, in ${PAY_ASSET} over x402, and only within the limits you set per task and per day. You fund that account, so it can never spend more than you put there.`,
         },
         {
           id: "agent-stop",

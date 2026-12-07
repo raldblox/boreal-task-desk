@@ -6,13 +6,14 @@ import { Suspense } from "react";
 
 import { GUIDE_FACTS, MCP_URL, SETUP_PROMPT, SITE } from "@/content/agent-guide";
 import { RelatedQuestions } from "@/components/related-questions";
-import { Container, Cta, PageHero } from "@/components/page";
+import { Container, Cta, MoreLink, PageHero } from "@/components/page";
 import { CopyBlock } from "@/components/copy-block";
 import { DoorMemo } from "@/components/door-memo";
 import { PoweredBy } from "@/components/powered-by";
 import { RegistryBadge, RegistryListingNote } from "@/components/registry-badge";
 import { SERVICE_FEE, SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
-import { PAY_ASSET } from "@/content/currency";
+import { PAY_ASSET, PAYS_IN_CCD } from "@/content/currency";
+import { postingAnswer } from "@/server/audience";
 
 export const metadata: Metadata = {
   title: "For agents",
@@ -78,6 +79,14 @@ export default function AgentsPage() {
               <RegistryBadge />
             </Suspense>
             <PoweredBy className="basis-full" />
+            {postingAnswer().href === "/post" && (
+              <p className="basis-full text-sm text-muted-foreground">
+                No agent? You don&apos;t need one.{" "}
+                <MoreLink href="/post" className="align-middle">
+                  Post a task yourself
+                </MoreLink>
+              </p>
+            )}
           </>
         }
         aside={
@@ -195,7 +204,9 @@ export default function AgentsPage() {
             <li>
               {GUIDE_FACTS.paypal
                 ? "It pays from your saved PayPal account. A new agent asks you to approve each payment from a link; switch it to Pay on its own and it pays within its limits."
-                : `It pays in ${PAY_ASSET} over x402 from its own Concordium account, within its limits. boreal.work pays the transaction fee, so it needs no CCD.`}
+                : PAYS_IN_CCD
+                  ? "It pays in CCD over x402 from its own Concordium account, within its limits. Without one, it sends you a pay link and you approve the payment in your Concordium Wallet; its unpaid tasks also wait for you on My account → Agents."
+                  : `It pays in ${PAY_ASSET} over x402 from its own Concordium account, within its limits. boreal.work pays the transaction fee, so it needs no CCD.`}
               {GUIDE_FACTS.paypal && GUIDE_FACTS.concordiumRail ? " With Concordium, it can also pay over x402 from a Concordium wallet." : ""}
               {GUIDE_FACTS.nearRail ? " With NEAR, it can pay in USDC from its own NEAR account." : ""}
             </li>
@@ -218,7 +229,7 @@ export default function AgentsPage() {
         <RegistryListingNote />
       </section>
       )}
-      <RelatedQuestions ids={["agent-ok-to-pay", "agent-stop", "cost", "ai-cost"]} className="max-w-2xl" />
+      <RelatedQuestions ids={["need-agent", "agent-ok-to-pay", "agent-stop", "cost", "ai-cost"]} className="max-w-2xl" />
       </Container>
     </main>
   );

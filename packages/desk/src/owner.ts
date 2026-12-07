@@ -219,6 +219,12 @@ export function ownerCommands(db: Database, now: () => Date, fundApproved: FundA
         .select({ id: fundingApprovals.id, agentId: fundingApprovals.agentId, total: fundingApprovals.total, expiresAt: fundingApprovals.expiresAt })
         .from(fundingApprovals)
         .where(and(inArray(fundingApprovals.agentId, mine.map((a) => a.id)), eq(fundingApprovals.status, "pending"), gte(fundingApprovals.expiresAt, at)));
+      // Tasks an agent posted that still wait for payment: the owner can pay them from /pay.
+      const unpaid = await db
+        .select({ id: tasks.id, agentId: tasks.agentId, total: sql<number>`(${tasks.budget} + ${tasks.platformFee} + ${tasks.reviewFee})::int` })
+        .from(tasks)
+        .where(and(inArray(tasks.agentId, mine.map((a) => a.id)), eq(tasks.status, "awaiting_funding"), eq(tasks.test, false)))
+        .orderBy(tasks.createdAt);
       return mine.map((a) => {
         const m = money.find((row) => row.agentId === a.id);
         return {
@@ -237,6 +243,8 @@ export function ownerCommands(db: Database, now: () => Date, fundApproved: FundA
           /** Funded and still only held: not yet captured, released or refunded. */
           held: m?.held ?? 0,
           approvalsWaiting: waiting.filter((w) => w.agentId === a.id),
+          /** Its tasks waiting for payment, oldest first (at most 10, what one pay link takes). */
+          awaitingFunding: unpaid.filter((t) => t.agentId === a.id).slice(0, 10),
         };
       });
     },
