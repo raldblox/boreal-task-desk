@@ -343,6 +343,8 @@ export {
   type IdAppConfig,
   idAppConfigFromEnv,
   IdAppError,
+  isAdult,
+  revealIdentity,
   type IdAppVerifier,
   personRef,
   readPresentation,

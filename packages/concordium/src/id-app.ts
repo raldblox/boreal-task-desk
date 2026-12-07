@@ -180,7 +180,9 @@ export function readPresentation(presentation: VerifiablePresentationV1.Type, ps
 
 /** Pseudonym, attributes and person code from an identity's revealed attributes, whichever request proved them. */
 function identityFrom(issuer: string, revealed: Record<string, string>, adult: boolean, pseudonymSecret: string): VerifiedWorker {
-  if (!adult) throw new IdAppError("the proof doesn't show you are 18 or older");
+  // The request reveals the birth date (for personRef), so it can't also carry a range proof on
+  // it: the SDK allows one statement per attribute. 18+ is read from the revealed date instead.
+  if (!adult && !isAdult(revealed.dob)) throw new IdAppError("the proof doesn't show you are 18 or older");
   if (!revealed.idDocNo || !revealed.idDocIssuer) throw new IdAppError("the proof is missing the ID document details");
 
   // Stable per document and identity provider, and meaningless without the secret.
@@ -190,6 +192,32 @@ function identityFrom(issuer: string, revealed: Record<string, string>, adult: b
   const attributes: Record<string, string> = { age_over_18: "true" };
   if (revealed.countryOfResidence) attributes.residency = revealed.countryOfResidence;
   return { pseudonym, provenAttributes: attributes, personRef: personRef(revealed, pseudonymSecret) };
+}
+
+/**
+ * What every sign-in request asks the identity to reveal. One statement per attribute (the SDK
+ * refuses two on the same one), so there is no separate 18+ range proof: the birth date is
+ * revealed for personRef anyway, and isAdult reads 18+ from it.
+ */
+export function revealIdentity<B extends { revealAttribute(tag: "countryOfResidence" | "idDocNo" | "idDocIssuer" | "firstName" | "lastName" | "dob"): B }>(b: B): B {
+  return b
+    .revealAttribute("countryOfResidence")
+    .revealAttribute("idDocNo")
+    .revealAttribute("idDocIssuer")
+    .revealAttribute("firstName")
+    .revealAttribute("lastName")
+    .revealAttribute("dob");
+}
+
+/** True when a YYYYMMDD birth date is at least 18 years before `now`. */
+export function isAdult(dob: string | undefined, now: Date = new Date()): boolean {
+  const d = (dob ?? "").replace(/D/g, "");
+  if (d.length !== 8) return false;
+  const year = Number(d.slice(0, 4)), month = Number(d.slice(4, 6)), day = Number(d.slice(6, 8));
+  if (!year || !month || !day) return false;
+  const y = now.getUTCFullYear(), m = now.getUTCMonth() + 1, dd = now.getUTCDate();
+  const age = y - year - (m < month || (m === month && dd < day) ? 1 : 0);
+  return age >= 18;
 }
 
 /** Letters only, lower case, accents dropped: "José  Dela-Cruz" and "jose delacruz" match. */
@@ -229,14 +257,7 @@ export function createIdAppVerifier(config: IdAppConfig, grpc?: ConcordiumGRPCCl
       const claims = VerificationRequestV1.claimsBuilder()
         .addIdentityClaims(await issuers(), (b) =>
           // Name and birth date only become a one-way person code (personRef), never stored.
-          b
-            .addMinimumAge(18)
-            .revealAttribute("countryOfResidence")
-            .revealAttribute("idDocNo")
-            .revealAttribute("idDocIssuer")
-            .revealAttribute("firstName")
-            .revealAttribute("lastName")
-            .revealAttribute("dob"),
+          revealIdentity(b),
         )
         .getClaims();
       const context = VerificationRequestV1.createSimpleContext(randomBytes(32), connectionId, RESOURCE, CONTEXT);
@@ -255,14 +276,7 @@ export function createIdAppVerifier(config: IdAppConfig, grpc?: ConcordiumGRPCCl
       // The same attributes as the ID App's request, so the pseudonym and person code match.
       const statements = new Web3StatementBuilder()
         .addForIdentityCredentials(providers, (b) =>
-          b
-            .addMinimumAge(18)
-            .revealAttribute("countryOfResidence")
-            .revealAttribute("idDocNo")
-            .revealAttribute("idDocIssuer")
-            .revealAttribute("firstName")
-            .revealAttribute("lastName")
-            .revealAttribute("dob"),
+          revealIdentity(b),
         )
         .getStatements();
       const { lastFinalizedBlock } = await client.getConsensusStatus();
