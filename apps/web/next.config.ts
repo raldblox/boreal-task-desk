@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
     // A Turbopack cache restored from Vercel's build cache once shipped stale CSS (the old theme);
     // builds take ~30 s, so always building fresh is worth it.
     turbopackFileSystemCacheForBuild: false,
+    // `next upgrade --agent` upgrades for security advisories only.
+    agentUpgrade: "security",
   },
   partialPrefetching: true,
   turbopack: {
