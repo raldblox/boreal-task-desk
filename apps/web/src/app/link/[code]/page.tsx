@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { approveLink, denyLink } from "@/app/link/actions";
+import { approveLink, confirmRegistration, denyLink, startRegistration } from "@/app/link/actions";
 import { ApproveLinkForm } from "@/app/link/approve-form";
 import { LoadingPanel } from "@/components/loader";
 import { FundAgentWallet } from "@/components/connect-wallet";
@@ -145,6 +145,11 @@ async function LinkRequest({ params, searchParams }: Props) {
         maxDailySpend={POLICY.maxAgentDailySpend}
         badges={getAddons().on("concordium")}
         agentBadge={link.registryBadge}
+        register={
+          getAddons().on("concordium")
+            ? { start: startRegistration.bind(null, link.code), confirm: confirmRegistration.bind(null, link.code) }
+            : undefined
+        }
         paypal={getAddons().paypal}
         verifiedBy={[
           verification().paypal && "once your PayPal account is verified by PayPal",

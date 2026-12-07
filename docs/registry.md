@@ -46,6 +46,12 @@ mainnet waits until the owner account has a little mainnet CCD.
 - **Checked 2026-11-30:** the entry is active, but `hash_matches_on_chain` is false: testnet now
   serves a card hashing to `2f73488f…39ded74`, not the pinned `49ea631c…`. Pin the served hash
   (step 1.5) before recording the demo.
+- **concordium.boreal.work (testnet):** registered on 2026-12-07 as agent #1855, badge
+  `JyP9V5PGQDnUVM4wqocSM`, owned by the demo owner account
+  `33MrsfQM5AqdKk2PT4ZSa5FtpHYJvn72WEy6VE9XxePvf2RuZd`, with `agent_uri`
+  `https://concordium.boreal.work/.well-known/agent-card.json`. Registered and re-pinned with
+  `packages/concordium/scripts/register-site.ts` (testnet only; it signs with
+  `CONCORDIUM_DEMO_OWNER_KEY` from `.env.local`).
 - **Mainnet:** not registered. A mainnet account is a different account from the testnet one
   (separate chains), so it needs its own CCD and its own entry.
 

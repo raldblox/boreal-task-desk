@@ -4,9 +4,12 @@ import { POLICY } from "@boreal/core";
 import { BadgeCheck } from "lucide-react";
 import { useActionState, useState } from "react";
 
-import type { LinkActionState } from "@/app/link/actions";
+import { sendRegisterAgent, type WalletUpdater } from "@boreal/concordium/wallet";
+
+import type { LinkActionState, RegistrationResult, RegistrationStart } from "@/app/link/actions";
 import {
   detectWallet,
+  oncePromptCloses,
   STORE_URL,
 } from "@/components/concordium-wallet-sign-in";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -35,6 +38,11 @@ interface Props {
   agentBadge?: string | null;
   /** PayPal is on here; off, there's no saved account and so no spending mode to choose. */
   paypal?: boolean;
+  /** Registering the agent in the Agent Registry from here: host its card, then read the wallet's transaction. */
+  register?: {
+    start: () => Promise<RegistrationStart>;
+    confirm: (txHash: string) => Promise<RegistrationResult>;
+  };
 }
 
 const dollars = (cents: number) => (cents / 100).toFixed(2);
@@ -50,6 +58,7 @@ export function ApproveLinkForm({
   verifiedBy,
   agentBadge,
   paypal = true,
+  register,
 }: Props) {
   const [state, formAction, pending] = useActionState(action, null);
   const [badge, setBadge] = useState(badges ? (agentBadge ?? "") : "");
@@ -57,10 +66,44 @@ export function ApproveLinkForm({
     badge: string;
     account: string;
     signature: string;
+    /** Set when the owner registered the agent here: the transaction is the proof. */
+    registerTx?: string;
   } | null>(null);
   const [proofError, setProofError] = useState<string | null>(null);
   const [signing, setSigning] = useState(false);
   const signedFor = proof && proof.badge === badge.trim() ? proof : null;
+  const [registering, setRegistering] = useState<string | null>(null);
+
+  async function registerAgent() {
+    if (!register) return;
+    setProofError(null);
+    setRegistering("Waiting for the wallet…");
+    try {
+      const wallet = await detectWallet();
+      if (!wallet) {
+        setProofError("missing");
+        return;
+      }
+      const account = await wallet.connect();
+      if (!account) throw new Error("The wallet didn't share an account.");
+      const start = await register.start();
+      if ("error" in start) throw new Error(start.error);
+      const txHash = await oncePromptCloses(() =>
+        sendRegisterAgent(wallet as unknown as WalletUpdater, account, start),
+      );
+      setRegistering("Registering on Concordium…");
+      const done = await register.confirm(txHash);
+      if ("error" in done) throw new Error(done.error);
+      setBadge(done.badge);
+      setProof({ badge: done.badge, account: done.account, signature: "", registerTx: txHash });
+    } catch (e) {
+      setProofError(
+        e instanceof Error && e.message ? e.message : "The wallet didn't send the registration.",
+      );
+    } finally {
+      setRegistering(null);
+    }
+  }
 
   async function signBadge() {
     setProofError(null);
@@ -203,10 +246,29 @@ export function ApproveLinkForm({
             autoComplete="off"
             spellCheck={false}
           />
+          {!badge.trim() && register && (
+            <div className="flex flex-col gap-2 border-t pt-3">
+              <p className="text-sm text-muted-foreground">
+                Not registered yet? Register it now from your Concordium
+                Wallet: one approval and a small CCD fee. boreal.work hosts
+                its agent card, and the badge is yours.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={registerAgent}
+                disabled={!!registering}
+                className="w-full sm:w-fit"
+              >
+                {registering ?? "Register it in the Agent Registry"}
+              </Button>
+            </div>
+          )}
           {badge.trim() &&
             (signedFor ? (
               <p className="text-sm text-primary">
-                Signed by {signedFor.account.slice(0, 6)}…
+                {signedFor.registerTx ? "Registered by" : "Signed by"}{" "}
+                {signedFor.account.slice(0, 6)}…
                 {signedFor.account.slice(-4)}
               </p>
             ) : (
@@ -249,6 +311,11 @@ export function ApproveLinkForm({
             type="hidden"
             name="badgeSignature"
             value={signedFor?.signature ?? ""}
+          />
+          <input
+            type="hidden"
+            name="registerTx"
+            value={signedFor?.registerTx ?? ""}
           />
         </div>
       )}

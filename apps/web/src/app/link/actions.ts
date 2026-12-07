@@ -1,10 +1,10 @@
 "use server";
 
-import { BadgeError, badgeProofMessage, judgeBadge, verifyAccountSignature } from "@boreal/concordium";
+import { BadgeError, badgeProofMessage, hostedAgentCard, judgeBadge, readRegistration, sha256Hex, verifyAccountSignature } from "@boreal/concordium";
 import { DeskError, type VerifiedBadge } from "@boreal/desk";
 import { redirect } from "next/navigation";
 
-import { NETWORK } from "@/content/agent-guide";
+import { NETWORK, SITE } from "@/content/agent-guide";
 import { getDesk } from "@/server/desk";
 import { workerFromSession } from "@/server/session";
 import { getAddons } from "@/server/addons";
@@ -25,6 +25,18 @@ async function verifyBadge(code: string, form: FormData): Promise<VerifiedBadge 
   if (!getAddons().on("concordium")) {
     throw new BadgeError("the Verified by Concordium badge needs the Concordium integration, which isn't on here; approve without it");
   }
+  const registerTx = String(form.get("registerTx") ?? "").trim();
+  if (registerTx) {
+    // Registered here, from the owner's wallet: the transaction itself proves the entry is theirs.
+    const registered = await registrationProof(code, registerTx);
+    if (registered.badge !== badge) throw new BadgeError("that badge isn't the one you just registered");
+    const check = await judgeBadge(badge, NETWORK);
+    if (check.outcome === "lapsed") throw new BadgeError(check.detail ?? `that badge isn't valid on ${NETWORK}`);
+    // "unknown" (the registry couldn't answer or fetch the card yet) is fine here: the chain already
+    // showed an Active entry with our card's hash, and the 6-hourly re-check follows up.
+    const known = check.outcome === "valid" ? check : { outcome: "valid" as const, ownerAccount: registered.owner, registryStatus: "Active", cardSha256: registered.metadataHashHex, detail: null };
+    return { registryId: badge, network: NETWORK, ownerAccount: registered.owner, check: known, proof: "registered" };
+  }
   const account = String(form.get("badgeAccount") ?? "");
   const signature = String(form.get("badgeSignature") ?? "");
   if (!account || !signature) throw new BadgeError("sign with the Concordium wallet that owns the badge first");
@@ -42,7 +54,64 @@ async function verifyBadge(code: string, form: FormData): Promise<VerifiedBadge 
   }
   const valid = await verifyAccountSignature(NETWORK, account, badgeProofMessage({ code, badge }), parsed);
   if (!valid) throw new BadgeError("that signature doesn't check out; sign again");
-  return { registryId: badge, network: NETWORK, ownerAccount: account, check };
+  return { registryId: badge, network: NETWORK, ownerAccount: account, check, proof: "signature" };
+}
+
+/** Where boreal.work hosts the card for a link's agent. */
+const cardUrl = (linkId: string) => `${SITE}/agents/card/${linkId}`;
+
+/**
+ * Reads the owner's registration transaction and checks it registered this link's agent: the URI
+ * is this link's hosted card (whose id only the approve page shows), the hash is that card's, and
+ * the new entry belongs to the account that sent it.
+ */
+async function registrationProof(code: string, txHash: string) {
+  const link = await getDesk().getAgentLink(code);
+  if (!link.registryCard) throw new BadgeError("start the registration from this page first");
+  const registration = await readRegistration(NETWORK, txHash);
+  if (registration.status === "pending") throw new BadgeError("the registration hasn't finalized yet; wait a few seconds and try again");
+  if (registration.status === "missing") throw new BadgeError(`that transaction isn't on ${NETWORK}; check your wallet is on ${NETWORK}`);
+  if (registration.status === "failed") throw new BadgeError(`the registration failed: ${registration.reason}`);
+  if (registration.agentUri !== cardUrl(link.id) || registration.metadataHashHex !== sha256Hex(link.registryCard)) {
+    throw new BadgeError("that registration isn't for this agent");
+  }
+  if (registration.owner !== registration.sender) throw new BadgeError("that registration belongs to another account");
+  return registration;
+}
+
+export type RegistrationStart = { network: typeof NETWORK; agentUri: string; cardSha256: string } | { error: string };
+
+/** The owner chose to register the agent: host its card and say what the wallet should sign. */
+export async function startRegistration(code: string): Promise<RegistrationStart> {
+  const worker = await workerFromSession();
+  if (!worker || worker.role !== "worker") return { error: "Your session has ended. Sign in again." };
+  if (!getAddons().on("concordium")) return { error: "The Concordium integration isn't on here." };
+  try {
+    const { linkId, card } = await getDesk().hostAgentCard(worker.workerId, code, ({ name, description }) =>
+      hostedAgentCard({ name, description, site: SITE }),
+    );
+    return { network: NETWORK, agentUri: cardUrl(linkId), cardSha256: sha256Hex(card) };
+  } catch (error) {
+    if (error instanceof DeskError) return { error: error.message };
+    console.error("[link] start registration failed", error);
+    return { error: "Something went wrong. Try again." };
+  }
+}
+
+export type RegistrationResult = { badge: string; account: string } | { error: string };
+
+/** The wallet sent the registration: wait for it, and hand back the new badge. */
+export async function confirmRegistration(code: string, txHash: string): Promise<RegistrationResult> {
+  const worker = await workerFromSession();
+  if (!worker || worker.role !== "worker") return { error: "Your session has ended. Sign in again." };
+  try {
+    const registered = await registrationProof(code, txHash);
+    return { badge: registered.badge, account: registered.owner };
+  } catch (error) {
+    if (error instanceof DeskError || error instanceof BadgeError) return { error: error.message };
+    console.error("[link] confirm registration failed", error);
+    return { error: "Couldn't read the registration. Try again." };
+  }
 }
 
 export async function approveLink(code: string, _prev: LinkActionState, form: FormData): Promise<LinkActionState> {

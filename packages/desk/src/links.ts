@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 
 import { POLICY } from "@boreal/core";
 
-import { agentLinks, agents, and, badgeChecks, type Database, eq, gt, inArray, ne, owners, sql, type Task, tasks, workers } from "@boreal/db";
+import { agentLinks, agents, and, badgeChecks, type Database, eq, gt, inArray, isNull, ne, owners, sql, type Task, tasks, workers } from "@boreal/db";
 
 import { DeskError } from "./errors";
 import type { BadgeCheckResult } from "./badges";
@@ -53,6 +53,8 @@ export interface VerifiedBadge {
   ownerAccount: string;
   /** The registry's answer the web layer acted on, logged in `badge_checks`. */
   check?: BadgeCheckResult;
+  /** How the owner proved the entry is theirs: a signed message (the default), or registering it from their wallet while approving. */
+  proof?: "signature" | "registered";
 }
 
 const BADGE = /^[1-9A-HJ-NP-Za-km-z]{8,64}$/;
@@ -170,7 +172,41 @@ export function linkCommands(db: Database, now: () => Date) {
     /** What the owner sees before deciding. */
     async getAgentLink(code: string) {
       const link = await pendingLink(code);
-      return { code: link.code, agentName: link.agentName, agentDescription: link.agentDescription, nearAccount: link.nearAccount, registryBadge: link.registryBadge, expiresAt: link.expiresAt };
+      return {
+        id: link.id,
+        code: link.code,
+        agentName: link.agentName,
+        agentDescription: link.agentDescription,
+        nearAccount: link.nearAccount,
+        registryBadge: link.registryBadge,
+        registryCard: link.registryCard,
+        expiresAt: link.expiresAt,
+      };
+    },
+
+    /**
+     * The owner is about to register this agent in the Agent Registry from the approve page: store
+     * the Agent Card boreal.work will host for it, once. Later calls return the same card, so the
+     * SHA-256 the owner pins on-chain always matches what's served.
+     */
+    async hostAgentCard(workerId: string, code: string, makeCard: (agent: { name: string; description: string | null }) => string) {
+      await ownerFor(workerId);
+      const link = await pendingLink(code);
+      if (!link.registryCard) {
+        await db
+          .update(agentLinks)
+          .set({ registryCard: makeCard({ name: link.agentName, description: link.agentDescription }), updatedAt: now() })
+          .where(and(eq(agentLinks.id, link.id), isNull(agentLinks.registryCard)));
+      }
+      const [row] = await db.select({ id: agentLinks.id, card: agentLinks.registryCard }).from(agentLinks).where(eq(agentLinks.id, link.id));
+      return { linkId: row!.id, card: row!.card! };
+    },
+
+    /** The Agent Card hosted for a link, by its id; null when none was made. */
+    async hostedAgentCard(linkId: string) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(linkId)) return null;
+      const [row] = await db.select({ card: agentLinks.registryCard }).from(agentLinks).where(eq(agentLinks.id, linkId));
+      return row?.card ?? null;
     },
 
     /**
@@ -333,7 +369,10 @@ export function linkCommands(db: Database, now: () => Date) {
             ownerAccount: check?.ownerAccount ?? input.badge.ownerAccount,
             registryStatus: check?.registryStatus ?? "Active",
             cardSha256: check?.cardSha256 ?? null,
-            detail: "the owner signed with the account that owns the entry",
+            detail:
+              input.badge.proof === "registered"
+                ? "the owner registered the entry from their wallet while approving"
+                : "the owner signed with the account that owns the entry",
             createdAt: at,
           });
         }

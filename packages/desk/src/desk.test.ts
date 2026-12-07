@@ -1,6 +1,7 @@
 import { POLICY, quoteFees } from "@boreal/core";
 import {
   agents,
+  badgeChecks,
   asc,
   type Database,
   eq,
@@ -458,6 +459,30 @@ describe("agent linking", () => {
     // The key is handed over once, and the code can't be approved again.
     expect(await desk.pollAgentLink(pollToken)).toEqual({ status: "collected" });
     await expectDeskError(desk.approveAgentLink(workerIdOf(manilaWorker), code, { name: "Again", ...limits }), "conflict");
+  });
+
+  it("hosts one fixed Agent Card for an agent its owner registers while approving, and logs how the badge was proven", async () => {
+    const { code } = await desk.requestAgentLink({ agentName: "Hermes", agentDescription: "Posts tasks" }, "client-a");
+    let built = 0;
+    const make = ({ name, description }: { name: string; description: string | null }) => `{"name":"${name}","description":"${description}","n":${++built}}`;
+    const first = await desk.hostAgentCard(workerIdOf(manilaWorker), code, make);
+    expect(first.card).toBe('{"name":"Hermes","description":"Posts tasks","n":1}');
+    // Asking again never changes the card: its hash is what gets pinned on-chain.
+    expect(await desk.hostAgentCard(workerIdOf(manilaWorker), code, make)).toEqual(first);
+    expect(await desk.hostedAgentCard(first.linkId)).toBe(first.card);
+    expect(await desk.hostedAgentCard("not-a-uuid")).toBeNull();
+    expect(await desk.getAgentLink(code)).toMatchObject({ id: first.linkId, registryCard: first.card });
+
+    const { agentId } = await desk.approveAgentLink(workerIdOf(manilaWorker), code, {
+      name: "Hermes",
+      ...limits,
+      badge: { registryId: "JyP9V3CJYAncq6bSBPp3h", network: "testnet", ownerAccount: "33MrsfQM5AqdKk2PT4ZSa5FtpHYJvn72WEy6VE9XxePvf2RuZd", proof: "registered" },
+    });
+    const [check] = await db.select().from(badgeChecks).where(eq(badgeChecks.agentId, agentId));
+    expect(check!.detail).toMatch(/registered the entry from their wallet/);
+    // The card stays served after approval: the registry re-checks it.
+    expect(await desk.hostedAgentCard(first.linkId)).toBe(first.card);
+    await expectDeskError(desk.hostAgentCard(workerIdOf(manilaWorker), code, make), "conflict");
   });
 
   it("lets the owner save a PayPal account for their agent, and no one else", async () => {

@@ -353,16 +353,22 @@ export {
 export {
   BADGE_EXTENSION_URI,
   badgeCardFields,
+  badgeFor,
   type BadgeCheck,
   BadgeError,
   badgeProofMessage,
   type BadgeVerdict,
   checkRegistryBadge,
+  hostedAgentCard,
   judgeBadge,
+  parseRegisteredEvent,
+  readRegistration,
+  type Registration,
   REGISTRY_CONTRACTS,
   REGISTRY_MCP_URL,
   registryBadgeVerdict,
   type RegistryNetwork,
+  sha256Hex,
   verifyAccountSignature,
 } from "./registry";
 export { type AnchorReading, anchorPayload, ccdExplorerUrl, readAnchor } from "./anchor-check";

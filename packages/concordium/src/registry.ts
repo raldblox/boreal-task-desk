@@ -1,8 +1,14 @@
+import { createHash } from "node:crypto";
+
 import {
   AccountAddress,
   type AccountTransactionSignature,
   type ConcordiumGRPCClient,
+  ContractAddress,
+  ContractEvent,
   tokenAddressFromBase58,
+  tokenAddressToBase58,
+  TransactionHash,
   verifyMessageSignature,
 } from "@concordium/web-sdk";
 import { ConcordiumGRPCNodeClient, credentials } from "@concordium/web-sdk/nodejs";
@@ -210,4 +216,109 @@ export async function verifyAccountSignature(
   } catch {
     return false;
   }
+}
+
+/**
+ * The Agent Card boreal.work hosts for an agent its owner registers from the approve page. Built
+ * once and stored, so its bytes (and the SHA-256 pinned on-chain) never change.
+ */
+export function hostedAgentCard({ name, description, site }: { name: string; description: string | null; site: string }): string {
+  const card = {
+    type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+    name,
+    description: description || `${name}, an AI agent that posts real-world tasks for verified people on boreal.work.`,
+    version: "1.0.0",
+    provider: { organization: "boreal.work", url: site },
+    capabilities: { streaming: false, pushNotifications: false },
+    skills: [
+      {
+        id: "hire-verified-person",
+        name: "Hire a verified person",
+        description: "Posts real-world tasks on boreal.work for verified people, funded by its owner, and reads back the reviewed result.",
+        tags: ["boreal.work", "human-in-the-loop", "concordium"],
+      },
+    ],
+  };
+  return `${JSON.stringify(card, null, 2)}\n`;
+}
+
+export const sha256Hex = (text: string) => createHash("sha256").update(text).digest("hex");
+
+/** A CIS-8004 `register` transaction, read from the chain. */
+export type Registration =
+  | { status: "pending" }
+  | { status: "missing" }
+  | { status: "failed"; reason: string }
+  | { status: "registered"; sender: string; badge: string; tokenId: bigint; owner: string; agentUri: string | null; metadataHashHex: string | null };
+
+/** Reads one `Registered` event (tag 0xF0): token id, owner, Option<uri>, Option<hash>. */
+export function parseRegisteredEvent(hex: string): { tokenId: bigint; owner: string; agentUri: string | null; metadataHashHex: string | null } | null {
+  const b = Buffer.from(hex, "hex");
+  if (b.length < 1 + 1 + 8 + 32 + 2 || b[0] !== 0xf0 || b[1] !== 8) return null;
+  const tokenId = b.readBigUInt64LE(2);
+  const owner = AccountAddress.toBase58(AccountAddress.fromBuffer(Uint8Array.from(b.subarray(10, 42)).buffer));
+  let at = 42;
+  let agentUri: string | null = null;
+  if (b[at] === 1) {
+    const len = b.readUInt32LE(at + 1);
+    agentUri = b.subarray(at + 5, at + 5 + len).toString("utf8");
+    at += 5 + len;
+  } else at += 1;
+  const metadataHashHex = b[at] === 1 ? b.subarray(at + 1, at + 33).toString("hex") : null;
+  return { tokenId, owner, agentUri, metadataHashHex };
+}
+
+/** The badge (base58 CIS-2 token address) of agent `tokenId` in `network`'s registry. */
+export function badgeFor(network: RegistryNetwork, tokenId: bigint): string {
+  const [index, subindex] = REGISTRY_CONTRACTS[network].cis8004;
+  const id = Buffer.alloc(8);
+  id.writeBigUInt64LE(tokenId);
+  return tokenAddressToBase58({ contract: ContractAddress.create(index, subindex), id: id.toString("hex") });
+}
+
+/**
+ * Reads a registration the owner's wallet sent: waits up to `waitMs` for it to finalize, then
+ * requires a successful update of `network`'s CIS-8004 contract that emitted `Registered`.
+ */
+export async function readRegistration(
+  network: RegistryNetwork,
+  txHash: string,
+  { waitMs = 60_000, grpc = grpcFor(network) }: { waitMs?: number; grpc?: ConcordiumGRPCClient } = {},
+): Promise<Registration> {
+  if (!/^[0-9a-f]{64}$/i.test(txHash)) return { status: "missing" };
+  const hash = TransactionHash.fromHexString(txHash.toLowerCase());
+  let item: Awaited<ReturnType<ConcordiumGRPCClient["getBlockItemStatus"]>>;
+  try {
+    item = await grpc.getBlockItemStatus(hash);
+    if (item.status !== "finalized" && waitMs > 0) {
+      await grpc.waitForTransactionFinalization(hash, waitMs).catch(() => {});
+      item = await grpc.getBlockItemStatus(hash);
+    }
+  } catch (error) {
+    if (/not ?found/i.test(error instanceof Error ? error.message : String(error))) return { status: "missing" };
+    throw error;
+  }
+  if (item.status !== "finalized") return { status: "pending" };
+  const summary = item.outcome.summary as unknown as {
+    type?: string;
+    transactionType?: string;
+    sender?: AccountAddress.Type;
+    events?: { tag?: string; address?: ContractAddress.Type; events?: unknown[] }[];
+    rejectReason?: { tag?: string };
+  };
+  if (summary.transactionType === "failed") return { status: "failed", reason: summary.rejectReason?.tag ?? "the contract rejected it" };
+  if (summary.transactionType !== "update" || !summary.sender) return { status: "failed", reason: "that transaction isn't a registration" };
+  const [index, subindex] = REGISTRY_CONTRACTS[network].cis8004;
+  for (const event of summary.events ?? []) {
+    if (event.tag !== "Updated" || !event.address) continue;
+    if (event.address.index !== BigInt(index) || event.address.subindex !== BigInt(subindex)) continue;
+    for (const raw of event.events ?? []) {
+      const hex = typeof raw === "string" ? raw : ContractEvent.toHexString(raw as ContractEvent.Type);
+      const registered = parseRegisteredEvent(hex);
+      if (registered) {
+        return { status: "registered", sender: AccountAddress.toBase58(summary.sender), badge: badgeFor(network, registered.tokenId), ...registered };
+      }
+    }
+  }
+  return { status: "failed", reason: `that transaction didn't register an agent in the ${network} Agent Registry` };
 }

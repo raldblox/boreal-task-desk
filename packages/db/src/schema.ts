@@ -144,6 +144,11 @@ export const agentLinks = pgTable(
     nearAccount: text("near_account"),
     /** The Agent Registry badge the agent says is its own; its owner still proves it by signing. */
     registryBadge: text("registry_badge"),
+    /**
+     * The Agent Card boreal.work hosts for this agent at /agents/card/<link id>, when its owner registers
+     * it in the Agent Registry while approving. Written once: its SHA-256 is pinned on-chain.
+     */
+    registryCard: text("registry_card"),
     status: agentLinkStatus("status").notNull().default("pending"),
     ownerId: uuid("owner_id").references(() => owners.id),
     agentId: uuid("agent_id").references(() => agents.id),
