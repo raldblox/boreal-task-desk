@@ -1,9 +1,10 @@
-// Register or re-pin boreal.work's own agents in the testnet Agent Registry (testnet
+// Register, re-pin or revoke boreal.work's own agents in the testnet Agent Registry (testnet
 // only), signed with a key from .env.local: the anchor account (--as anchor, the default) or the
 // demo owner (--as demo). Run from packages/concordium:
 //   tsx --env-file=../../.env.local scripts/register-site.ts cards <site>
 //   tsx --env-file=../../.env.local scripts/register-site.ts register <card url> [--as demo]
 //   tsx --env-file=../../.env.local scripts/register-site.ts pin <token id> <card url> [--as demo]
+//   tsx --env-file=../../.env.local scripts/register-site.ts revoke <token id> [reason] [--as demo]
 // register and pin fetch the card from its URL and pin the SHA-256 of the bytes actually served.
 import { createHash } from "node:crypto";
 
@@ -13,10 +14,13 @@ import {
   buildBasicAccountSigner,
   CcdAmount,
   ContractAddress,
+  ContractName,
+  EntrypointName,
   Energy,
   Parameter,
   ReceiveName,
   serializeTypeValue,
+  serializeUpdateContractParameters,
   signTransaction,
   TransactionExpiry,
   TransactionHash,
@@ -122,6 +126,19 @@ if (mode === "cards") {
   const { sha256 } = await served(uri!);
   await finalized(await send("CIS-8004.setAgentURI", setUriParameter(BigInt(id!), uri!, sha256)));
   console.log(`pinned ${uri} at ${sha256}`);
+} else if (mode === "revoke") {
+  // revoke: { token_id, reason: Option<String> }, serialized with the contract's own schema.
+  const [id, reason] = args;
+  const info = await client.getInstanceInfo(REGISTRY);
+  const schema = await client.getEmbeddedSchema(info.sourceModule);
+  const message = serializeUpdateContractParameters(
+    ContractName.fromString("CIS-8004"),
+    EntrypointName.fromString("revoke"),
+    { token_id: tokenId(BigInt(id!)).subarray(1).toString("hex"), reason: reason ? { Some: [reason] } : { None: [] } },
+    schema!.buffer as ArrayBuffer,
+  );
+  await finalized(await send("CIS-8004.revoke", message));
+  console.log(`revoked agent ${id}`);
 } else {
-  throw new Error("mode must be cards, register or pin");
+  throw new Error("mode must be cards, register, pin or revoke");
 }

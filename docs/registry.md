@@ -51,7 +51,7 @@ mainnet waits until the owner account has a little mainnet CCD.
   `33MrsfQM5AqdKk2PT4ZSa5FtpHYJvn72WEy6VE9XxePvf2RuZd`, with `agent_uri`
   `https://concordium.boreal.work/.well-known/agent-card.json`. Registered and re-pinned with
   `packages/concordium/scripts/register-site.ts` with `--as demo`. Superseded by the team entries
-  below; still active until revoked from the demo account.
+  below; revoked on 2026-12-07 (reason: superseded by boreal.work Desk #1912).
 - **concordium.boreal.work team (testnet), registered 2026-12-07** by the anchor account
   `4K3XH1FmdHcNHjrtqZ7qy1eBokdpygFi41LGar3TFDDMnmwy9A`, all four passing `check_badge`:
   Desk #1912 `JyP9W9miVhDNnTcTnD7CQ`, Screener #1913 `JyP9WAsCRiiJcarKFvtUy`, Reviewer #1914
@@ -97,8 +97,8 @@ dry-runs each call first, and pins the SHA-256 of the bytes the site actually se
    redeploy (the cards don't change). `/team` then shows "Verified on Concordium" on each agent
    whose entry is active, owned by the anchor account, and pins the card served.
 
-#1855 (the demo account's entry) is left as it was. Revoke it from the demo account once the new
-Desk checks out, so only one Desk entry is active.
+#1855 (the demo account’s entry) was revoked once the new Desk checked out (`revoke 1855 <reason> --as demo`),
+so only one Desk entry is active.
 
 Any change to a card (its role text, its skill, or the rules it applies) changes its hash: bump the
 version and re-pin with `pin`.
