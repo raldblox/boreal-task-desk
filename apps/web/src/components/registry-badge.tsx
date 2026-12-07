@@ -17,7 +17,7 @@ export async function RegistryBadge() {
       className="inline-flex w-fit items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-xs font-medium hover:bg-muted"
       title={`boreal.work's own entry in Concordium's Agent Registry (badge ${badge}, ${NETWORK}), checked live. Click to see the registry's check.`}
     >
-      <BadgeCheck className="size-3.5 text-primary" aria-hidden /> Verified agent
+      <BadgeCheck className="size-3.5 text-primary" aria-hidden /> Verified on Concordium
     </a>
   );
 }

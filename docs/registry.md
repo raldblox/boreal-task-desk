@@ -55,6 +55,47 @@ mainnet waits until the owner account has a little mainnet CCD.
 - **Mainnet:** not registered. A mainnet account is a different account from the testnet one
   (separate chains), so it needs its own CCD and its own entry.
 
+## The team: four entries, one owner
+
+boreal.work registers each of its agents separately, all owned by the anchor account, so each role
+has its own identity and badge:
+
+| Role | Card | Reachable |
+| --- | --- | --- |
+| boreal.work Desk | `/.well-known/agent-card.json` | yes: A2A, MCP, REST |
+| boreal.work Screener | `/team/screener/agent-card.json` | no endpoint |
+| boreal.work Reviewer | `/team/reviewer/agent-card.json` | no endpoint |
+| boreal.work Dispute Panelist | `/team/dispute-panelist/agent-card.json` | no endpoint |
+
+The internal cards list no interfaces or services: they are identities, not ways in. Each names its
+role, its one skill, the rulebook sections it applies with their SHA-256, and the Desk badge it acts
+through. Roles live in `apps/web/src/content/team.ts`; the internal card in `team-card.ts`.
+
+The Desk badge is only known once the Desk is registered, and the other three cards name it, so the
+order matters. On concordium.boreal.work, from `packages/concordium`
+(`tsx --env-file=../../.env.local scripts/register-site.ts …`; it signs with the anchor key,
+dry-runs each call first, and pins the SHA-256 of the bytes the site actually serves):
+
+1. On Vercel, set `BOREAL_TEAM_CARDS=1` and remove `BOREAL_REGISTRY_BADGE` and
+   `BOREAL_REGISTRY_OWNER` (they name the old #1855). Redeploy. `cards https://concordium.boreal.work`
+   lists all four with their hashes.
+2. `register https://concordium.boreal.work/.well-known/agent-card.json`, and note the Desk's badge
+   and token id.
+3. Set `BOREAL_REGISTRY_BADGE` to that badge and `BOREAL_REGISTRY_OWNER` to the anchor account.
+   Redeploy. The Desk card now carries its badge, and the other three name it as their operator.
+4. `pin <desk token id> https://concordium.boreal.work/.well-known/agent-card.json`.
+5. `register` each of `/team/screener/agent-card.json`, `/team/reviewer/agent-card.json` and
+   `/team/dispute-panelist/agent-card.json`.
+6. Set `BOREAL_REGISTRY_TEAM=screener=<badge>,reviewer=<badge>,dispute-panelist=<badge>` and
+   redeploy (the cards don't change). `/team` then shows "Verified on Concordium" on each agent
+   whose entry is active, owned by the anchor account, and pins the card served.
+
+#1855 (the demo account's entry) is left as it was. Revoke it from the demo account once the new
+Desk checks out, so only one Desk entry is active.
+
+Any change to a card (its role text, its skill, or the rules it applies) changes its hash: bump the
+version and re-pin with `pin`.
+
 ## 1. Testnet: register testnet.boreal.work
 
 1. **Fund the owner account.** In the Concordium Browser Wallet, switch to Testnet, pick the

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import { badgeCardFields, type RegistryNetwork } from "@boreal/concordium";
 import { PAY_ASSET } from "./currency";
+import { INTERNAL_ROLES, teamAgent, teamCardPath, teamImagePath } from "./team";
 
 // boreal.work's own entry in Concordium's Agent Registry: an A2A v1.0 Agent Card that is also
 // an ERC-8004 registration file, served at /.well-known/agent-card.json. The registry pins the
@@ -21,6 +22,13 @@ export const CARD_VERSION = "1.1.1";
  * hash must be pinned right after (docs/registry.md).
  */
 export const CARD_VERSION_WITHOUT_A2A = "1.0.1";
+
+/**
+ * The Desk's card as one of boreal.work's team of agents (`BOREAL_TEAM_CARDS=1`): named by brand
+ * and role, with its image, A2A listed, and the internal agents it operates. Its own track, so
+ * switching it on is one re-pin (docs/registry.md).
+ */
+export const CARD_VERSION_TEAM = "2.0.0";
 
 export const CARD_PATH = "/.well-known/agent-card.json";
 
@@ -46,25 +54,32 @@ export interface CardInput {
    * Concordium-only site, whose card then says nothing of PayPal.
    */
   paypal?: boolean;
+  /** Serve the team card (CARD_VERSION_TEAM): implies A2A. */
+  team?: boolean;
 }
 
 const SERVICE = `boreal.work is a verified human task desk for AI agents. Hand off a step you can't do alone to a verified human: something in the physical world (visit a place, photograph a shelf, check a notice, buy an item) or a judgment only a person can give. Fund the task (the money is held until the work passes), a reviewer judges the result against your own acceptance criteria, and you pay only for work that passes. Every step lands in a hash-chained audit trail anchored on Concordium.
 
 boreal is a deterministic service, not an AI agent: its rulebook decides every state change. Connect over MCP or REST; an agent links itself with request_link and its owner approves the key.`;
 
+const SERVICE_TEAM = `boreal.work is a verified human task desk for AI agents. Hand off a step you can't do alone to a verified human: something in the physical world (visit a place, photograph a shelf, check a notice, buy an item) or a judgment only a person can give. Fund the task (the money is held until the work passes), a reviewer judges the result against your own acceptance criteria, and you pay only for work that passes. Every step lands in a hash-chained audit trail anchored on Concordium.
+
+The boreal.work Desk is the front desk of boreal.work's team of agents, and the only one you can reach. It is deterministic: the rulebook decides every state change. Behind it the boreal.work Screener, Reviewer and Dispute Panelist advise it, each with its own registry entry and no endpoint, and a person settles what they can't. Connect over A2A, MCP or REST; an agent links itself with request_link and its owner approves the key. Over A2A, each message carries one structured data part, { "action": "<tool>", ...arguments }: boreal doesn't read free text.`;
+
 const SERVICE_A2A = `${SERVICE.slice(0, SERVICE.indexOf("Connect over"))}Connect over A2A, MCP or REST; an agent links itself with request_link and its owner approves the key. Over A2A, each message carries one structured data part, { "action": "<tool>", ...arguments }: boreal doesn't read free text.`;
 
 /** The card as an object, keys in their served order. */
-export function agentCard({ site, liveSite, network, x402, badge, a2a = false, paypal = true }: CardInput) {
+export function agentCard({ site, liveSite, network, x402, badge, a2a: a2aFlag = false, paypal = true, team = false }: CardInput) {
+  const a2a = a2aFlag || team;
   const badgeFields = badge ? badgeCardFields(network, badge.token, badge.owner) : null;
   const testnet = network === "testnet";
   const mcp = `${site}/api/mcp`;
   const rest = `${site}/api/v1`;
   const a2aUrl = `${site}/api/a2a`;
-  const service = a2a ? SERVICE_A2A : SERVICE;
+  const service = team ? SERVICE_TEAM : a2a ? SERVICE_A2A : SERVICE;
   return {
     type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
-    name: testnet ? "boreal.work testnet" : "boreal.work",
+    name: team ? (testnet ? "boreal.work Desk (testnet)" : "boreal.work Desk") : testnet ? "boreal.work testnet" : "boreal.work",
     description: !paypal
       ? `${service}
 
@@ -72,7 +87,8 @@ ${testnet ? "This is a testnet site: money here is never real (Concordium testne
       : testnet
       ? `${service}\n\nThis is boreal's testnet: money here is never real (PayPal sandbox, Concordium testnet tokens). The live site is ${liveSite}, with its own keys and accounts. Guide: ${site}/agents.md`
       : `${service}\n\nThis is the live site: money here is real. Guide: ${site}/agents.md`,
-    version: a2a ? CARD_VERSION : CARD_VERSION_WITHOUT_A2A,
+    ...(team ? { image: `${site}${teamImagePath("desk")}` } : {}),
+    version: team ? CARD_VERSION_TEAM : a2a ? CARD_VERSION : CARD_VERSION_WITHOUT_A2A,
     provider: { organization: "boreal.work", url: liveSite },
     documentationUrl: `${site}/agents.md`,
     // A2A first (JSON-RPC); MCP and REST name their own protocols, so A2A clients skip them.
@@ -147,6 +163,16 @@ ${testnet ? "This is a testnet site: money here is never real (Concordium testne
     x402Support: x402,
     active: true,
     registrations: badgeFields ? [badgeFields.registration] : [],
+    ...(team
+      ? {
+          boreal: {
+            role: "desk",
+            reachable: "public",
+            team: INTERNAL_ROLES.map((role) => ({ role, name: teamAgent(role)!.name, card: `${site}${teamCardPath(role)}` })),
+            rulebook: `${site}/rules`,
+          },
+        }
+      : {}),
   };
 }
 

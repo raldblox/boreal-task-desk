@@ -71,22 +71,6 @@ function doors(): Door[] {
   ];
 }
 
-/** "Can I post this myself, or do I need an agent?", answered on the first screen. */
-function PostingAnswer({ className }: { className?: string }) {
-  const answer = postingAnswer();
-  return (
-    <p className={className}>
-      <span className="text-sm">{answer.text}</span>{" "}
-      {/* The hero's own button already goes to /post. */}
-      {answer.href !== "/post" && (
-        <MoreLink href={answer.href} className="align-middle">
-          {answer.link}
-        </MoreLink>
-      )}
-    </p>
-  );
-}
-
 /* ---------------------------------------------------------------- how it settles */
 
 // Each step names who acts, so the page shows the relationships, not just the order. The bodies
@@ -191,7 +175,10 @@ export default function Home() {
                 Find paid work
               </Cta>
             </div>
-            <PostingAnswer className="rise-in [--i:3] text-foreground/80" />
+            {/* Agents get one pointer here; how to connect one lives on /agents. */}
+            <MoreLink href="/agents" className="rise-in [--i:3] w-fit">
+              Working with an AI agent? Start here
+            </MoreLink>
             <ul className="rise-in [--i:4] flex flex-wrap gap-x-5 gap-y-2 text-sm text-foreground/75">
               {["Held up front, paid on pass", `One fee: ${SERVICE_FEE}`, "Every verdict cites a rule"].map((point) => (
                 <li key={point} className="flex items-center gap-2">

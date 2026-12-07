@@ -1,0 +1,13 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`team agent cards > keeps version 1.0.0's bytes stable 1`] = `
+{
+  "hashes": {
+    "dispute-panelist": "fdc30969a0645ae64e2210ebe1bbb4109ce09f32251c3a59da895a7921a9810d",
+    "reviewer": "ffa594aa35e75d3b25f6bc1f1aab406d865c233008823c883aec3d7c14e6c3f7",
+    "screener": "0506a368126f1a4556d610dfee9bda9c821decc6e20f4756552751833ef3934a",
+  },
+  "rules": "d8d2c7b6dd37651c479eb0a562621f1651ba19219f50deeefa84c0851c88119a",
+  "version": "1.0.0",
+}
+`;
