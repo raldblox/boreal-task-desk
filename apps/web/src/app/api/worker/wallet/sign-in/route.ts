@@ -34,6 +34,13 @@ export async function POST(request: Request) {
     // Linking to an account keeps the identity proof that follows, which adds the badge.
     const worker = body.link === true ? null : await getDesk().signInWithWallet(ref, { create: true });
     if (worker) {
+      // Like PayPal's log-in, the account that signs you in is where you're paid, until you pick
+      // another: a token task then claims in one step, with no second wallet connection.
+      if (!worker.payoutAddress) {
+        await getDesk()
+          .setPayoutAddress({ role: "worker", workerId: worker.id }, body.account, "concordium")
+          .catch((error) => console.warn("[wallet] payout account not set at sign-in", error instanceof Error ? error.message : error));
+      }
       await startWorkerSession(worker.id);
       return Response.json({ signedIn: true });
     }

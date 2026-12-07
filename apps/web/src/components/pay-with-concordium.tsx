@@ -33,6 +33,8 @@ export function PayTasksWithConcordium({
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
+  /** Set while a later payment waits in the wallet: its window opens on its own and is easy to miss. */
+  const [waitingFor, setWaitingFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
   const [paid, setPaid] = useState<Paid[]>([]);
@@ -54,7 +56,9 @@ export function PayTasksWithConcordium({
       if (!account) throw new Error("No account was connected.");
       for (const [i, t] of left.entries()) {
         setBusy(left.length === 1 ? `Approve ${t.label} in the wallet…` : `Approve payment ${i + 1} of ${left.length} (${t.label}) in the wallet…`);
+        setWaitingFor(i > 0 ? `Payment ${i + 1} of ${left.length} (${t.label}) is waiting for you in the Concordium Wallet.` : null);
         const txHash = await oncePromptCloses(() => sendWalletTransfer(wallet as unknown as WalletSender, account, t));
+        setWaitingFor(null);
         setBusy("Waiting for Concordium to finalize it (about 10 seconds)…");
         const done = await (own ? fundOwnTaskWithConcordium : fundAgentTaskWithConcordium)(t.taskId, txHash);
         if ("error" in done) throw new Error(done.error);
@@ -62,11 +66,13 @@ export function PayTasksWithConcordium({
         else setPaid((p) => [...p, { taskId: t.taskId, txHash }]);
       }
       setBusy(null);
+      setWaitingFor(null);
       if (own) router.refresh(); // the task page moves on to the next step
     } catch (e) {
       const text = e instanceof Error ? e.message : "";
       setError(/reject|cancel|closed|denied/i.test(text) || !text ? "Nothing more was sent. Try again when you're ready." : text);
       setBusy(null);
+      setWaitingFor(null);
     }
   }
 
@@ -101,10 +107,21 @@ export function PayTasksWithConcordium({
           </AlertDescription>
         </Alert>
       )}
+      {waitingFor && (
+        <Alert className="border-primary/60 bg-primary-soft/30">
+          <AlertDescription>
+            <span className="font-medium text-foreground">{waitingFor}</span> If its window isn&apos;t showing, click the Concordium
+            Wallet icon in your browser&apos;s toolbar to open it.
+          </AlertDescription>
+        </Alert>
+      )}
       {!done && (
         <Button onClick={pay} disabled={busy !== null} className="h-auto min-h-10 w-fit gap-2 whitespace-normal">
           <Wallet className="size-4" aria-hidden />
-          {busy ?? `Pay ${total} with Concordium Wallet`}
+          {busy ??
+            (paid.length > 0 || failed.length > 0
+              ? `Pay the other ${left.length === 1 ? `task (${left[0]!.label})` : `${left.length} tasks`} with Concordium Wallet`
+              : `Pay ${total} with Concordium Wallet`)}
         </Button>
       )}
       {missing && (

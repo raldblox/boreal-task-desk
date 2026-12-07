@@ -231,7 +231,13 @@ async function NextStep({ task, requester }: { task: Task; requester: { role: "r
           </div>
         );
       }
-      return <p className="text-sm text-muted-foreground">The result is in. boreal.work&apos;s reviewer is checking it against your checks.</p>;
+      return (
+        <p className="text-sm text-muted-foreground">
+          {task.needsHuman
+            ? "The result is in. The Reviewer couldn't pass it on its own, so a person at boreal.work decides. Nobody is paid until then."
+            : "The result is in. boreal.work's Reviewer is checking it against your checks."}
+        </p>
+      );
     case "passed":
       return (
         <div className="flex flex-col gap-5">

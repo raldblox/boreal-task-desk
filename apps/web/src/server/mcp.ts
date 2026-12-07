@@ -51,10 +51,53 @@ function moneyUsd(m: Awaited<ReturnType<ReturnType<typeof getDesk>["taskMoneyFor
 }
 
 /** What an agent needs to know about a task; internal fields stay out. */
+/**
+ * Where a task stands, in one plain sentence an agent can pass on as is. `status` alone reads
+ * "submitted" both while the Reviewer works and while a person decides; this says which.
+ */
+export function taskStage(task: Pick<Task, "status" | "needsHuman" | "reviewMode" | "claimedBy">): string {
+  switch (task.status) {
+    case "awaiting_funding":
+      return "Waiting for payment: nothing is checked or shown to workers until it's paid.";
+    case "posted":
+      return task.needsHuman
+        ? "Paid. The Screener couldn't decide, so a person at boreal.work is checking it against the rulebook."
+        : "Paid. boreal.work's Screener is checking it against the rulebook before workers see it.";
+    case "open":
+      return "Open: waiting for a verified worker to claim it.";
+    case "claimed":
+      return "A verified worker claimed it and is doing it now.";
+    case "submitted":
+      if (task.needsHuman) return "The worker submitted a result. The Reviewer flagged it, so a person at boreal.work decides pass or fail. Nobody is paid until then.";
+      return task.reviewMode === "requester"
+        ? "The worker submitted a result. It's waiting for your review."
+        : "The worker submitted a result. boreal.work's Reviewer is checking it against the criteria.";
+    case "passed":
+      return "Passed. The worker's pay is held until the dispute window ends, or until you accept it early.";
+    case "failed":
+      return "Failed review. The worker can dispute once; otherwise you're refunded when the verdict is final.";
+    case "disputed":
+      return "The worker disputed the verdict. A human panel decides.";
+    case "final_pass":
+      return "Final: passed and paid.";
+    case "final_fail":
+      return "Final: failed, and refunded to you less the review fee.";
+    case "refused":
+      return "Refused at screening under the rulebook, and refunded in full.";
+    case "cancelled":
+      return "Cancelled.";
+    case "expired":
+      return "Expired before anyone did it, and refunded.";
+    default:
+      return task.status;
+  }
+}
+
 function summary(task: Task) {
   return {
     id: task.id,
     status: task.status,
+    stage: taskStage(task),
     description: task.description,
     acceptanceCriteria: task.acceptanceCriteria,
     resultFormat: task.resultFormat,

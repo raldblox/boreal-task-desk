@@ -184,8 +184,10 @@ function NextStep({
       }
       return (
         <p className="text-muted-foreground">
-          Submitted. boreal.work&apos;s reviewer is checking it against the checks above. The verdict shows here and on My
-          account; nothing is sent to you, so check back.
+          {task.needsHuman
+            ? "Submitted. The Reviewer couldn't pass it on its own, so a person at boreal.work is deciding. "
+            : "Submitted. boreal.work's Reviewer is checking it against the checks above. "}
+          The verdict shows here and on My account; nothing is sent to you, so check back.
         </p>
       );
     case "passed":

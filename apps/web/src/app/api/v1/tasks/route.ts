@@ -2,6 +2,7 @@ import { TASK_STATUSES, type TaskStatus } from "@boreal/core";
 import { DeskError } from "@boreal/desk";
 
 import { asRequester, getDesk, readJson } from "@/server/desk";
+import { taskStage } from "@/server/mcp";
 
 // list_tasks: the agent's own tasks, newest first, optionally by status.
 export async function GET(request: Request) {
@@ -12,7 +13,8 @@ export async function GET(request: Request) {
       throw new DeskError("invalid", `status must be one of: ${TASK_STATUSES.join(", ")}`);
     }
     const limit = params.get("limit") ? Number(params.get("limit")) : undefined;
-    return Response.json(await getDesk().listTasks(caller, { status: (status as TaskStatus) ?? undefined, limit }));
+    const list = await getDesk().listTasks(caller, { status: (status as TaskStatus) ?? undefined, limit });
+    return Response.json(list.map((task) => ({ ...task, stage: taskStage(task) })));
   });
 }
 
