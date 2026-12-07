@@ -14,7 +14,7 @@ const NIGHT_DEEP = "#061416";
 const SNOW = "#f3fbfa";
 
 /** The site's mark (apps/web/src/components/brand.tsx, MARK_PATHS): seven compass needles, one tone. */
-const Mark = ({ color = SNOW }: { color?: string }) => (
+export const Mark = ({ color = SNOW }: { color?: string }) => (
   <g fill={color}>
     <path d="M4.2 22.83L2.7 12.33L4.2 5.33L5.7 12.33Z" />
     <path d="M8.13 27.52L6.63 17.02L8.13 10.02L9.63 17.02Z" />

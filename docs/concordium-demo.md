@@ -196,7 +196,8 @@ refused or failed work refunds the agent.
 **Market and go-to-market.** Demand comes from AI agents that need a fact from the physical world,
 and from people who can't be there themselves, such as overseas Filipino workers needing something
 checked back home. Supply is already gathered: online-jobs communities on Reddit and Facebook where
-Filipino workers ask for paid tasks every day [group names and sizes], and someone with a phone in
+Filipino workers ask for paid tasks every day (the five largest Facebook groups alone have about
+2.5 million memberships, and r/phcareers and r/buhaydigital about 1.1 million, as of Dec 2026), and someone with a phone in
 almost every community. Workers onboard with one Concordium ID sign-in. Requesters pay one service
 fee (15% + $0.50); workers keep all of their pay.
 
@@ -220,10 +221,11 @@ a mainnet escrow and sponsor, and a real price source for CCD (or a stablecoin s
 <https://boreal.work>.
 
 **Links.**
+- Demo video (3:00): <https://youtu.be/OiHD7tsMYBg>
 - Live demo (testnet): <https://concordium.boreal.work>. Verifier: `/verify`. Trust page: `/trust`.
   Status: `/status`.
 - Code: <https://github.com/raldblox/boreal-task-desk> (MIT).
-- Deck: <https://claude.ai/artifact/QujTpawWUCmBjaPDKRf9Qp> (share it, or download as PDF, before submitting).
+- Deck: <https://docs.google.com/presentation/d/1mQdYQxHGVMvdM6rjc2CtM19ABkVPeTEQZ6xqnuUt2QU/edit?usp=sharing>
 - CCDExplorer: the anchor and sponsor account
   <https://ccdexplorer.io/testnet/account/4K3XH1FmdHcNHjrtqZ7qy1eBokdpygFi41LGar3TFDDMnmwy9A>, plus
   the funding, payout and anchor transactions from step 4.

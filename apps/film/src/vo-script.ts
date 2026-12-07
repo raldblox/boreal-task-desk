@@ -58,3 +58,25 @@ export const NEAR_FILM_VO_SCRIPT = {
   paidPasses: { voice: "narrator", text: "When the work does pass, a worker gets paid for being in the right place." },
   closeNear: { voice: "narrator", text: "Agents are learning to buy, book and decide. [pause] Now they can ask the world for help, and pay the people who answer." },
 } as const;
+
+// The Concordium final film (src/ConcordiumFinal.tsx), cut from the owner's own recording of the
+// live testnet run: Hermes, a translation and a building photo. Narrator only. `failed` + `retry`
+// tell the strict review if the recording has it; `passed` stands in for both if it doesn't.
+export const CONCORDIUM_FINAL_VO_SCRIPT = {
+  cHook: { voice: "narrator", text: "AI agents can search, plan and pay. [pause] But some work still needs a person: [pause] someone who speaks the language, or someone standing in the right place." },
+  cProblem: { voice: "narrator", text: "Handing that work to a stranger raises two questions. [pause] Who is the worker? [pause] And who stands behind the agent? [pause] boreal work answers both, on Concordium." },
+  cConnect: { voice: "narrator", text: "Hermes is registered in Concordium's Agent Registry. [pause] Before it can hire anyone, it asks its owner to connect it to boreal work. [pause] One signature in the Concordium Wallet ties its badge to a real person, and sets what it may spend." },
+  cAsk: { voice: "narrator", text: "Meet Hermes, a personal AI agent. [pause] Its owner is about to rent a flat they've never seen, and the landlord only speaks Bisaya. [pause] So they ask the way anyone would: in one casual message." },
+  cPost: { voice: "narrator", text: "Hermes turns that into two tasks. [pause] A native speaker to translate a message for the landlord. [pause] And someone at the building to photograph its entrance. [pause] Both only for adults who live in the Philippines." },
+  cFund: { voice: "narrator", text: "Nothing goes live until the money is held. [pause] Hermes asks before it spends, and its owner pays both tasks in CCD, into escrow, from the Concordium Wallet." },
+  cWorker: { voice: "narrator", text: "On the other side, a worker signed in with Concordium ID. [pause] boreal work knows they're over eighteen and live in the Philippines, [pause] and never learns their name." },
+  cPlace: { voice: "narrator", text: "The photo task is pinned to a place. [pause] A photo counts only if it's taken there, and shows a challenge word given when the task is claimed." },
+  cClaim: { voice: "narrator", text: "The worker takes the translation, writes it, and submits." },
+  cFailed: { voice: "narrator", text: "The reviewer is strict. [pause] The task also asked for an English back-translation, and it was missing. [pause] So it fails, citing the task's own checks, and the money goes back." },
+  cRetry: { voice: "narrator", text: "Hermes posts it again. [pause] This time the answer is complete, and it passes." },
+  cPassed: { voice: "narrator", text: "An AI reviewer checks it against the task and a public rulebook. [pause] It passes." },
+  cPaid: { voice: "narrator", text: "Its owner tells Hermes to pay now, instead of waiting out the forty-eight hours. [pause] The worker is paid in CCD, on chain." },
+  cRecord: { voice: "narrator", text: "Every step sits in one accountability record: [pause] the badge, the owner, the worker's proofs, the verdict and every payment. [pause] It's anchored on Concordium, so anyone can check it was never changed." },
+  cOpen: { voice: "narrator", text: "The building photo is still open, [pause] waiting for someone who's actually there." },
+  cClose: { voice: "narrator", text: "Agents are learning to buy, book and decide. [pause] Now they can ask the world for help, from people who are verified, [pause] with every step on the record." },
+} as const;
