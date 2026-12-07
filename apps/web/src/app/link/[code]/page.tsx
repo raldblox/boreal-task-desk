@@ -10,6 +10,7 @@ import { Suspense } from "react";
 
 import { approveLink, confirmRegistration, denyLink, startRegistration } from "@/app/link/actions";
 import { ApproveLinkForm } from "@/app/link/approve-form";
+import { NETWORK } from "@/content/agent-guide";
 import { LoadingPanel } from "@/components/loader";
 import { FundAgentWallet } from "@/components/connect-wallet";
 import { Container, PageHero } from "@/components/page";
@@ -145,6 +146,7 @@ async function LinkRequest({ params, searchParams }: Props) {
         maxDailySpend={POLICY.maxAgentDailySpend}
         badges={getAddons().on("concordium")}
         agentBadge={link.registryBadge}
+        network={NETWORK}
         register={
           getAddons().on("concordium")
             ? { start: startRegistration.bind(null, link.code), confirm: confirmRegistration.bind(null, link.code) }

@@ -36,6 +36,8 @@ interface Props {
   verifiedBy: string;
   /** The Agent Registry badge the agent said is its own, filled in for the owner to prove. */
   agentBadge?: string | null;
+  /** The Concordium network this site checks badges on. */
+  network: "mainnet" | "testnet";
   /** PayPal is on here; off, there's no saved account and so no spending mode to choose. */
   paypal?: boolean;
   /** Registering the agent in the Agent Registry from here: host its card, then read the wallet's transaction. */
@@ -57,6 +59,7 @@ export function ApproveLinkForm({
   badges,
   verifiedBy,
   agentBadge,
+  network,
   paypal = true,
   register,
 }: Props) {
@@ -229,10 +232,11 @@ export function ApproveLinkForm({
             </p>
           </div>
           <p className="text-sm text-muted-foreground">
-            If your agent is in Concordium&apos;s Agent Registry, enter its
-            badge and sign with the Concordium Wallet for Web account that owns
-            it (on mainnet). Workers then see its tasks as posted by a verified
-            agent, and it can use your full limits.
+            {agentBadge
+              ? `${agentName} says this is its badge in Concordium’s Agent Registry (${network}). Sign with the Concordium Wallet for Web account that owns it. `
+              : `If your agent is in Concordium’s Agent Registry (${network}), enter its badge and sign with the Concordium Wallet for Web account that owns it. `}
+            Workers then see its tasks as posted by a verified agent, and it can
+            use your full limits.
           </p>
           <Label htmlFor="badge" className="sr-only">
             Agent Registry badge
