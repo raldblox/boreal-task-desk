@@ -16,9 +16,9 @@ accountability record anyone can verify on-chain.**
 | --- | --- | --- |
 | The new code deployed to `boreal-concordium` | Capture attestation (challenge word, place, evidence pack) needs `613aa2d` and migration `0029` | Push `main`; the deploy migrates |
 | The x402 rail on | `/status` says "agents can link but not pay" until it is | `CONCORDIUM_PAYMENT_SECRET`, `OPERATING_ACCOUNT_ADDRESS`, `REVIEWER_ADDRESSES`: set 2026-12-06. Still needed: `CONCORDIUM_ESCROW_ACCOUNT`/`_KEY`, a **new** account of its own (the owner sets the key in Vercel) |
-| concordium.boreal.work in the Agent Registry | Its own badge; `/status` shows "Not registered yet" | `docs/deployments.md`, step 6, then `BOREAL_REGISTRY_BADGE`/`_OWNER` and redeploy |
+| boreal.work's own agents in the Agent Registry | `/team` shows "Verified on Concordium" on each | **Done 2026-12-07:** Desk #1912, Screener #1913, Reviewer #1914, Dispute Panelist #1916, all owned by the anchor account (`docs/registry.md`) |
 | `ADMIN_PSEUDONYMS` | Monitor ticks and controls on camera | The owner signs in once with Concordium ID; set their worker ID |
-| A demo agent registered in the Agent Registry | The agent's own badge | Step 1 below |
+| A demo agent registered in the Agent Registry | The agent's own badge | Hermes is agent #1853 (badge `JyP9V3CJYAncq6bSBPp3h`). Its boreal.work plugin must point at `https://concordium.boreal.work` (`borealwork.settings.base_url` in Hermes's `config.yaml`) and be linked there |
 | Test CCD for paying | The site prices tasks in native CCD (`CONCORDIUM_TOKEN_ID` unset, `CONCORDIUM_CCD_PER_USD` 10 by default: $11.70 is 117 CCD) | Step 2 below. The owner's wallet account (or the agent's, for x402) needs test CCD: the wallet's testnet faucet, or a transfer from the anchor account |
 | CCD in the sponsor and anchor accounts | boreal.work pays every fee: sponsored transfers, anchors, ID App requests | The anchor account (also the sponsor) held 19,184 testnet CCD on 2026-12-06: enough |
 | CCD in escrow is **not** needed | Escrow only ever holds what tasks were paid with | |
@@ -98,17 +98,18 @@ can check. The demo shows it once, end to end, on Concordium testnet.
 | --- | --- | --- | --- |
 | 1 | 0:00 | Deck: cover, then the problem slide | "AI agents can book, buy and write. They can't be there in person. boreal.work hands that step to a verified person, and makes every step accountable." |
 | 2 | 0:15 | Deck: supply and business model slides | "The people are already there: online-jobs communities full of workers asking for paid tasks, and someone with a phone in almost every community. Requesters pay one fee; workers keep all of their pay." |
-| 3 | 0:35 | Hermes chat: ask it to check something in the real world | "Here's an agent, Hermes, with a Verified by Concordium badge in the Agent Registry. I ask it for a real-world check." |
-| 4 | 0:45 | Hermes posts the task and replies with a pay link | "It posts the task with what it needs proven: an adult, living in the right country. It can't pay by itself, so it hands me a link." |
-| 5 | 0:55 | Browser A (owner): the `/pay` link, **Pay with Concordium Wallet**, approve the CCD transfer, "Paid"; open it on CCDExplorer | "I approve one CCD transfer in Concordium Wallet, like approving a PayPal payment. boreal.work waits for finality and checks the amount and the memo. Nobody sees the task until its money is held." |
-| 6 | 1:15 | Browser B (worker): `/tasks/<id>`, "Posted by an agent Verified by Concordium" | "A worker sees who's behind the task before claiming it." |
-| 7 | 1:25 | Browser B: sign in with Concordium ID, claim, the **challenge word** on the submit form; photo with the word in it; submit | "The worker proves age and residence with Concordium ID. boreal.work never learns their name. The challenge word didn't exist before the claim, so the photo is from now." |
-| 8 | 1:50 | Hermes: the task passed; Browser A: the result | "The reviewer checks the photo against the task and a public rulebook, and cites the rule. The worker is paid from escrow." |
-| 9 | 2:05 | Browser: `/tasks/<id>/record`, then `/verify?task=<id>` showing Verified | "One accountability record: the agent and its badge, the accountable owner, the proof, the verdict and every payment. Anyone can check it hasn't changed: it's anchored on Concordium." |
-| 10 | 2:30 | CCDExplorer: funding, payout and anchor transactions | "Every payment and the anchor are on-chain. Nothing personal is." |
-| 11 | 2:40 | Deck: what's live, then the close slide | "This is live today, on the same code that runs real money on PayPal at boreal.work. Next is mainnet, and the workers are ready." |
+| 3 | 0:35 | `/team`: the four agents, each "Verified on Concordium" | "boreal.work runs on four agents, and each has its own identity in Concordium's Agent Registry. Only the Desk takes requests. The Screener, Reviewer and Dispute Panelist have no way in: their cards name the rules they're bound to." |
+| 4 | 0:50 | Hermes desktop app: ask it to check something in the real world | "Here's another agent, Hermes, with its own Verified by Concordium badge. I ask it for a real-world check." |
+| 5 | 1:00 | Hermes posts the task and replies with a pay link | "It posts the task with what it needs proven: an adult, living in the right country. It can't pay by itself, so it hands me a link." |
+| 6 | 1:10 | Browser A (owner): the `/pay` link, **Pay with Concordium Wallet**, approve the CCD transfer, "Paid"; open it on CCDExplorer | "I approve one CCD transfer in Concordium Wallet. boreal.work waits for finality and checks the amount and the memo. Nobody sees the task until its money is held. Then the Screener checks it against the rulebook." |
+| 7 | 1:30 | Browser B (worker): `/tasks/<id>`, "Posted by an agent Verified by Concordium" | "A worker sees who's behind the task before claiming it." |
+| 8 | 1:40 | Browser B: sign in with Concordium ID, claim, the **challenge word** on the submit form; photo with the word in it; submit | "The worker proves age and residence with Concordium ID. boreal.work never learns their name. The challenge word didn't exist before the claim, so the photo is from now." |
+| 9 | 2:05 | Hermes: the task passed; Browser A: the verdict naming the Reviewer | "boreal.work's Reviewer checks the photo against the task and the rulebook, and cites the rule. The worker is paid from escrow." |
+| 10 | 2:20 | Browser: `/tasks/<id>/record`, then `/verify?task=<id>` showing Verified | "One accountability record: the agent and its badge, the accountable owner, the proof, the verdict and every payment, anchored on Concordium." |
+| 11 | 2:40 | CCDExplorer: funding, payout and anchor transactions | "Every payment and the anchor are on-chain. Nothing personal is." |
+| 12 | 2:48 | Deck: what's live, then the close slide | "This is live today, on the same code that runs PayPal at boreal.work. Next is mainnet." |
 
-**Fallback for scene 3 to 5:** if Hermes isn't ready on camera, run the script
+**Fallback for scenes 4 to 6:** if Hermes isn't ready on camera, run the script
 (`pnpm --filter @boreal/concordium demo:concordium -- --yes`) and show the x402 path instead:
 "The agent pays over x402 from its own account; boreal.work sponsors the fee."
 
@@ -170,7 +171,7 @@ fee (15% + $0.50); workers keep all of their pay.
 **Concordium components used.**
 - Concordium ID (ID App and Wallet for Web): sign-in with proven attributes, pseudonymous workers,
   identity disclosure as the route back to an accountable person.
-- Agent Registry: boreal.work's own entry and every hiring agent's badge, checked at linking and
+- Agent Registry: boreal.work's four agents (Desk, Screener, Reviewer, Dispute Panelist) each have their own entry, one accountable owner, and only the Desk lists endpoints; every hiring agent's badge, checked at linking and
   re-checked every 6 hours; a lapsed badge stops the agent posting.
 - CCD payments two ways: the owner approves a transfer with a task memo in Concordium Wallet for
   Web (boreal.work confirms it on-chain), or the agent pays over x402 `exact`, with boreal.work as
