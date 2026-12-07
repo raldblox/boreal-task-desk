@@ -50,8 +50,15 @@ mainnet waits until the owner account has a little mainnet CCD.
   `JyP9V5PGQDnUVM4wqocSM`, owned by the demo owner account
   `33MrsfQM5AqdKk2PT4ZSa5FtpHYJvn72WEy6VE9XxePvf2RuZd`, with `agent_uri`
   `https://concordium.boreal.work/.well-known/agent-card.json`. Registered and re-pinned with
-  `packages/concordium/scripts/register-site.ts` (testnet only; it signs with
-  `CONCORDIUM_DEMO_OWNER_KEY` from `.env.local`).
+  `packages/concordium/scripts/register-site.ts` with `--as demo`. Superseded by the team entries
+  below; still active until revoked from the demo account.
+- **concordium.boreal.work team (testnet), registered 2026-12-07** by the anchor account
+  `4K3XH1FmdHcNHjrtqZ7qy1eBokdpygFi41LGar3TFDDMnmwy9A`, all four passing `check_badge`:
+  Desk #1912 `JyP9W9miVhDNnTcTnD7CQ`, Screener #1913 `JyP9WAsCRiiJcarKFvtUy`, Reviewer #1914
+  `JyP9WBxgMkDESi65Lx8d8`, Dispute Panelist #1916 `JyP9WE9eDoD66xZamyR2J`. The site has
+  `BOREAL_TEAM_CARDS=1`, `BOREAL_REGISTRY_BADGE`/`_OWNER` for the Desk and `BOREAL_REGISTRY_TEAM`
+  for the other three. The registry's check wants each card to carry its own badge, so each
+  internal entry was registered, then re-pinned once its badge was in the card.
 - **Mainnet:** not registered. A mainnet account is a different account from the testnet one
   (separate chains), so it needs its own CCD and its own entry.
 
