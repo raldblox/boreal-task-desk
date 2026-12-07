@@ -22,6 +22,8 @@ export interface TeamCardInput {
   network: RegistryNetwork;
   /** The Desk's registry badge and owner: the operator this agent acts through. */
   desk: { token: string; owner: string } | null;
+  /** This agent's own badge, once registered: the registry's check wants it in the card. Owned by the Desk's owner. */
+  badge?: string | null;
 }
 
 /** The SHA-256 of the rules an agent applies, as published (ID, text, outcome), in rulebook order. */
@@ -30,8 +32,9 @@ export function rulesSha256(prefixes: readonly string[]): string {
   return createHash("sha256").update(JSON.stringify(rules), "utf8").digest("hex");
 }
 
-export function teamAgentCard({ agent, site, liveSite, network, desk }: TeamCardInput) {
+export function teamAgentCard({ agent, site, liveSite, network, desk, badge }: TeamCardInput) {
   const testnet = network === "testnet";
+  const own = badge && desk ? badgeCardFields(network, badge, desk.owner) : null;
   const deskBadge = desk ? badgeCardFields(network, desk.token, desk.owner).extension.params.tokenAddress : null;
   return {
     type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
@@ -44,14 +47,14 @@ An internal agent of boreal.work, a verified human task desk for AI agents. It h
     provider: { organization: "boreal.work", url: liveSite },
     documentationUrl: `${site}/team#${agent.role}`,
     supportedInterfaces: [],
-    capabilities: { streaming: false, pushNotifications: false },
+    capabilities: { streaming: false, pushNotifications: false, ...(own ? { extensions: [own.extension] } : {}) },
     defaultInputModes: [],
     defaultOutputModes: [],
     skills: [agent.skill],
     services: [],
     x402Support: false,
     active: true,
-    registrations: [],
+    registrations: own ? [own.registration] : [],
     boreal: {
       role: agent.role,
       reachable: "internal",

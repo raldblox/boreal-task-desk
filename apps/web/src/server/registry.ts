@@ -94,7 +94,7 @@ export function servedTeamCard(role: string): { body: string; sha256: string } |
   if (!agent || agent.reachable !== "internal") return null;
   let card = servedTeam.get(agent.role);
   if (!card) {
-    card = teamAgentCardBytes({ agent, site: SITE, liveSite: LIVE_SITE, network: NETWORK, desk: ownBadge() });
+    card = teamAgentCardBytes({ agent, site: SITE, liveSite: LIVE_SITE, network: NETWORK, desk: ownBadge(), badge: teamBadges()[agent.role] });
     servedTeam.set(agent.role, card);
   }
   return card;
