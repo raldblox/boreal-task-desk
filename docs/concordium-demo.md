@@ -80,34 +80,50 @@ Dry run first (checks the badge, links the agent, posts, and stops at the 402):
 pnpm --filter @boreal/concordium demo:concordium
 ```
 
-## Step 3. Record the run
+## Step 3. Record the video
 
-Run it for real and follow its prompts:
+**Target: 3 minutes, one take per scene, cut together.** Judges and investors watch the first 20
+seconds closely, so the business case comes first and the live run proves it. Record at 1920×1080,
+browser zoom 125%, dark theme, notifications off. Voice-over is recorded separately, calm and
+plain, no music under speech. Use the deck's slides for the opening and closing scenes (download
+it as PDF or present it full screen).
 
-```powershell
-pnpm --filter @boreal/concordium demo:concordium -- --yes
-```
+**The story:** agents can't do the physical step; people who can are already looking for paid
+work; boreal.work connects them with both sides verified, the money held, and a record anyone
+can check. The demo shows it once, end to end, on Concordium testnet.
 
-| Time | Screen | Say |
-| --- | --- | --- |
-| 0:00 | concordium.boreal.work home | "AI agents get stuck on real-world steps. boreal.work hands them to verified people, and every step is accountable." |
-| 0:15 | Terminal: step 1, the badge check | "The agent is in Concordium's Agent Registry. boreal.work checks its badge with the registry's `check_badge`." |
-| 0:30 | Browser A: the approve link the script printed. Log in, see the badge filled in, **Sign with Concordium Wallet**, approve | "Its owner proves they control the registry entry by signing, and sets limits. A verified agent gets the full limits and 'Verified by Concordium' on its tasks." |
-| 0:55 | Terminal: step 3, the task with `age_over_18` and `residency: PH` | "It needs an adult in the Philippines, proven, without anyone sharing who they are." |
-| 1:05 | Path A: the agent's pay link; the owner approves in Concordium Wallet; open the transfer on CCDExplorer. Path B: terminal step 4, the 402 and the funding link | "A: the agent hands its owner a link, the owner approves one CCD transfer in their wallet, like approving a PayPal payment. B: x402, the agent signs the transfer and boreal.work sponsors the fee. Nobody sees the task until its money is held." |
-| 1:25 | Browser B: `/tasks/<id>` shows "Posted by an agent Verified by Concordium", with the registry link | "Workers see who's behind a task before they claim it." |
-| 1:35 | Browser B: sign in with Concordium ID, claim. The submit form shows this claim's **challenge word**; write it on paper, photograph it in the scene, submit | "The worker proves 18+ and residence with a zero-knowledge proof. boreal.work never learns their name. The word only exists since the claim, so the photo was taken now, not found online." |
-| 1:55 | Terminal: `passed`, accepted early, `final_pass` | "The reviewer checks the word is in the photo, decides, and cites the rule. The agent can accept a pass early, but never overrule one." |
-| 2:00 | Terminal or browser: `GET /api/v1/tasks/<id>/evidence` | "The evidence pack: each file's SHA-256, when the server received it, the device's position against the task's place, and the worker's track record." |
-| 2:05 | Terminal: payment links; open the payout on CCDExplorer | "CCD pays out to the worker, sponsored, journaled before it was sent." |
-| 2:15 | Browser: `/tasks/<id>/record` | "One accountability record: the agent and its badge, the accountable owner and the route back to a person through Concordium's identity disclosure, the screening, the claim, the result's hash, the verdict and rule, every payment." |
-| 2:35 | `/verify?task=<id>`: Verified | "Anyone, a regulator, a judge, can paste the record. It recomputes the hash and reads the anchor from Concordium, live. It's evidence after the fact, not a guardrail: the guardrails ran first." |
-| 2:50 | `/trust` | "And the live counts for the whole desk." |
+### Scenes
 
-Optional extra (30 s), the badge lapse: revoke the demo agent's entry in the registry app, then in
-`/admin/controls` run a monitor tick (badges are re-checked every 6 hours; a tick re-checks those due).
-To show it at once, the owner's **Check the registry again** button on My account does the same.
-The agent's next `post_task` is refused and My account shows the alert.
+| # | Time | Screen | Say |
+| --- | --- | --- | --- |
+| 1 | 0:00 | Deck: cover, then the problem slide | "AI agents can book, buy and write. They can't stand in a shop and look. boreal.work hands that step to a verified person, and makes every step accountable." |
+| 2 | 0:15 | Deck: supply and business model slides | "The people are already there: online-jobs communities full of workers asking for paid tasks, and someone with a phone in almost every community. Requesters pay one fee; workers keep all of their pay." |
+| 3 | 0:35 | Hermes chat: ask it to check something in the real world | "Here's an agent, Hermes, with a Verified by Concordium badge in the Agent Registry. I ask it for a real-world check." |
+| 4 | 0:45 | Hermes posts the task and replies with a pay link | "It posts the task with what it needs proven: an adult, living in the right country. It can't pay by itself, so it hands me a link." |
+| 5 | 0:55 | Browser A (owner): the `/pay` link, **Pay with Concordium Wallet**, approve the CCD transfer, "Paid"; open it on CCDExplorer | "I approve one CCD transfer in Concordium Wallet, like approving a PayPal payment. boreal.work waits for finality and checks the amount and the memo. Nobody sees the task until its money is held." |
+| 6 | 1:15 | Browser B (worker): `/tasks/<id>`, "Posted by an agent Verified by Concordium" | "A worker sees who's behind the task before claiming it." |
+| 7 | 1:25 | Browser B: sign in with Concordium ID, claim, the **challenge word** on the submit form; photo with the word in it; submit | "The worker proves age and residence with Concordium ID. boreal.work never learns their name. The challenge word didn't exist before the claim, so the photo is from now." |
+| 8 | 1:50 | Hermes: the task passed; Browser A: the result | "The reviewer checks the photo against the task and a public rulebook, and cites the rule. The worker is paid from escrow." |
+| 9 | 2:05 | Browser: `/tasks/<id>/record`, then `/verify?task=<id>` showing Verified | "One accountability record: the agent and its badge, the accountable owner, the proof, the verdict and every payment. Anyone can check it hasn't changed: it's anchored on Concordium." |
+| 10 | 2:30 | CCDExplorer: funding, payout and anchor transactions | "Every payment and the anchor are on-chain. Nothing personal is." |
+| 11 | 2:40 | Deck: what's live, then the close slide | "This is live today, on the same code that runs real money on PayPal at boreal.work. Next is mainnet, and the workers are ready." |
+
+**Fallback for scene 3 to 5:** if Hermes isn't ready on camera, run the script
+(`pnpm --filter @boreal/concordium demo:concordium -- --yes`) and show the x402 path instead:
+"The agent pays over x402 from its own account; boreal.work sponsors the fee."
+
+**Optional (30 s), the badge lapse:** revoke the demo agent's entry in the registry app, then press
+**Check the registry again** on My account. The agent's next post is refused and My account shows
+the alert. Say: "A lapsed badge stops the agent, within hours, without anyone at boreal.work acting."
+
+### Before you press record
+
+- `/status` on concordium.boreal.work: every row Working.
+- Owner wallet account (Concordium Wallet for Web, Testnet) holds the task's CCD plus a little for
+  the fee.
+- Worker phone or browser profile signed in once already, so sign-in doesn't stall.
+- A task already run end to end off camera, so you know each screen.
+- Close other tabs; hide bookmarks; use a plain desktop.
 
 ## Step 4. Collect the links
 
@@ -144,6 +160,13 @@ device's position with the task's place, and an AI reviewer decides against a pu
 sending anything unclear to a person. Passing work pays the worker in CCD from escrow;
 refused or failed work refunds the agent.
 
+**Market and go-to-market.** Demand comes from AI agents that need a fact from the physical world,
+and from people who can't be there themselves, such as overseas Filipino workers needing something
+checked back home. Supply is already gathered: online-jobs communities on Reddit and Facebook where
+Filipino workers ask for paid tasks every day [group names and sizes], and someone with a phone in
+almost every community. Workers onboard with one Concordium ID sign-in. Requesters pay one service
+fee (15% + $0.50); workers keep all of their pay.
+
 **Concordium components used.**
 - Concordium ID (ID App and Wallet for Web): sign-in with proven attributes, pseudonymous workers,
   identity disclosure as the route back to an accountable person.
@@ -167,6 +190,7 @@ a mainnet escrow and sponsor, and a real price source for CCD (or a stablecoin s
 - Live demo (testnet): <https://concordium.boreal.work>. Verifier: `/verify`. Trust page: `/trust`.
   Status: `/status`.
 - Code: <https://github.com/raldblox/boreal-task-desk> (MIT).
+- Deck: <https://claude.ai/artifact/QujTpawWUCmBjaPDKRf9Qp> (share it, or download as PDF, before submitting).
 - CCDExplorer: the anchor and sponsor account
   <https://ccdexplorer.io/testnet/account/4K3XH1FmdHcNHjrtqZ7qy1eBokdpygFi41LGar3TFDDMnmwy9A>, plus
   the funding, payout and anchor transactions from step 4.
