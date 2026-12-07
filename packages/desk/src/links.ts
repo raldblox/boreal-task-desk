@@ -317,12 +317,22 @@ export function linkCommands(db: Database, now: () => Date) {
 
       return db.transaction(async (tx) => {
         let agentId: string;
-        if (input.replaceAgentId) {
+        // Reconnecting an agent this owner already has (same badge) replaces that agent's key,
+        // rather than refusing the badge as taken: the owner shouldn't have to pick it by hand.
+        let replaceAgentId = input.replaceAgentId;
+        if (!replaceAgentId && input.badge) {
+          const [own] = await tx
+            .select({ id: agents.id })
+            .from(agents)
+            .where(and(eq(agents.registryId, input.badge.registryId), eq(agents.ownerId, owner.id), ne(agents.kind, "personal")));
+          replaceAgentId = own?.id;
+        }
+        if (replaceAgentId) {
           const [mine] = await tx
             .select({ id: agents.id })
             .from(agents)
             // A person's own requester never gets a key.
-            .where(and(eq(agents.id, input.replaceAgentId), eq(agents.ownerId, owner.id), ne(agents.kind, "personal")));
+            .where(and(eq(agents.id, replaceAgentId), eq(agents.ownerId, owner.id), ne(agents.kind, "personal")));
           if (!mine) throw new DeskError("forbidden", "that agent isn't yours");
           if (input.badge) {
             const [taken] = await tx.select({ id: agents.id }).from(agents).where(and(eq(agents.registryId, input.badge.registryId), ne(agents.id, mine.id)));
@@ -337,7 +347,7 @@ export function linkCommands(db: Database, now: () => Date) {
         } else {
           if (input.badge) {
             const [taken] = await tx.select({ id: agents.id }).from(agents).where(eq(agents.registryId, input.badge.registryId));
-            if (taken) throw new DeskError("conflict", "that badge already belongs to an agent here; replace its key instead");
+            if (taken) throw new DeskError("conflict", "that badge belongs to another owner's agent here");
           }
           const [created] = await tx
             .insert(agents)

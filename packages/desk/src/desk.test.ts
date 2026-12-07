@@ -571,6 +571,21 @@ describe("agent linking", () => {
     await expectDeskError(desk.approveAgentLink(workerIdOf(otherWorker), b.code, { name: "Copycat", ...limits, badge }), "conflict");
   });
 
+  it("reconnects the owner's own agent with the same badge: a new key for it, no duplicate", async () => {
+    const badge = { registryId: "JyP9V3CJYAncq6bSBPp3h", network: "testnet" as const, ownerAccount: "33Mrsf…" };
+    const first = await desk.requestAgentLink({ agentName: "Hermes" }, "client-a");
+    const { agentId } = await desk.approveAgentLink(workerIdOf(manilaWorker), first.code, { name: "Hermes", ...limits, badge });
+    const oldKey = ((await desk.pollAgentLink(first.pollToken)) as { key: string }).key;
+
+    const again = await desk.requestAgentLink({ agentName: "Hermes" }, "client-a");
+    const second = await desk.approveAgentLink(workerIdOf(manilaWorker), again.code, { name: "Hermes", ...limits, badge });
+    expect(second.agentId).toBe(agentId);
+    const newKey = ((await desk.pollAgentLink(again.pollToken)) as { key: string }).key;
+    expect(await verifyAgentKey(db, newKey)).toBe(agentId);
+    expect(await verifyAgentKey(db, oldKey)).toBeNull();
+    expect(await desk.listOwnerAgents(workerIdOf(manilaWorker))).toHaveLength(1);
+  });
+
   it("refuses testers as owners, and honours denial, expiry and limits", async () => {
     const [tester] = await db.insert(workers).values({ pseudonym: "tester-1", provenAttributes: {}, testMode: true }).returning();
     const link = await desk.requestAgentLink({ agentName: "Hermes" }, "client-a");
