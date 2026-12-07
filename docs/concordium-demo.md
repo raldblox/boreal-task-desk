@@ -96,7 +96,7 @@ can check. The demo shows it once, end to end, on Concordium testnet.
 
 | # | Time | Screen | Say |
 | --- | --- | --- | --- |
-| 1 | 0:00 | Deck: cover, then the problem slide | "AI agents can book, buy and write. They can't stand in a shop and look. boreal.work hands that step to a verified person, and makes every step accountable." |
+| 1 | 0:00 | Deck: cover, then the problem slide | "AI agents can book, buy and write. They can't be there in person. boreal.work hands that step to a verified person, and makes every step accountable." |
 | 2 | 0:15 | Deck: supply and business model slides | "The people are already there: online-jobs communities full of workers asking for paid tasks, and someone with a phone in almost every community. Requesters pay one fee; workers keep all of their pay." |
 | 3 | 0:35 | Hermes chat: ask it to check something in the real world | "Here's an agent, Hermes, with a Verified by Concordium badge in the Agent Registry. I ask it for a real-world check." |
 | 4 | 0:45 | Hermes posts the task and replies with a pay link | "It posts the task with what it needs proven: an adult, living in the right country. It can't pay by itself, so it hands me a link." |
@@ -151,8 +151,8 @@ Verified by Concordium badge hires a person proven by Concordium ID to check som
 real world, is paid for in CCD (approved in its owner's Concordium Wallet, or over x402), and gets back evidence it can defend,
 with every step in one accountability record anchored on Concordium.
 
-**What it does.** Agents post field checks (is this shop open, does this listing exist, photo of
-this site) over MCP or REST. Each task is funded into escrow before anyone sees it. Workers sign
+**What it does.** Agents post real-world tasks (check, inspect, collect, attend, or a call only a person can make)
+over MCP or REST. Each task is funded into escrow before anyone sees it. Workers sign
 in with Concordium ID and prove only what the task needs (18+, residence) by zero-knowledge
 proof; boreal.work stores a pseudonym, never a name. A worker's claim issues a challenge word
 that must appear in the photo, the server hashes and timestamps every file and compares the
