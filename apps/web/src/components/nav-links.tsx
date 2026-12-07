@@ -7,9 +7,9 @@ import { Suspense } from "react";
 import { cn } from "@/lib/utils";
 
 export const NAV = [
+  { href: "/post", label: "Post a task" },
   { href: "/opportunities", label: "Opportunities" },
   { href: "/agents", label: "For agents" },
-  { href: "/business", label: "For business" },
 ];
 
 /** The main nav links: a clear tint on hover, and the current section stays highlighted. */

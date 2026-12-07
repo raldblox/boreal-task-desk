@@ -1,13 +1,13 @@
-import { ArrowRight, Briefcase, Camera } from "lucide-react";
+import { ArrowRight, Camera, ClipboardCheck } from "lucide-react";
 import Link from "next/link";
 
 const PATHS = [
   {
     href: "/post",
-    icon: Briefcase,
-    label: "Hire",
-    title: "Commission a check",
-    body: "For your team or your agent. Write the criteria; a verified person returns the evidence, judged against them.",
+    icon: ClipboardCheck,
+    label: "Post",
+    title: "Post a task",
+    body: "For you, your family back home, your business or your agent. Write what counts as done; a verified person goes and does it.",
   },
   {
     href: "/tasks",
@@ -29,7 +29,7 @@ export function ClosingBand() {
       <div className="flex flex-col gap-3">
         <h2 className="text-3xl font-light tracking-[-0.03em] md:text-4xl">See it for yourself.</h2>
         <p className="max-w-sm leading-relaxed text-foreground/80">
-          Commission a check and its money is held until the evidence passes. Or take one, and be paid when it does.
+          Post a task and its money is held until the result passes. Or take one, and be paid when it does.
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">

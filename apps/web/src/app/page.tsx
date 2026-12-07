@@ -18,8 +18,8 @@ import { payoutWays, postingAnswer } from "@/server/audience";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
-// The home page is a router, kept short: the pitch, then one door per audience (/business for
-// companies, /agents for agent builders, /opportunities for workers), how a task settles and the
+// The home page is a router, kept short: the pitch, then one door per audience (/post for
+// anyone with something to get done, /agents for agent builders, /opportunities for workers), how a task settles and the
 // guarantees that hold whatever the volume. Each door has the detail; proxy.ts sends a returning
 // visitor straight to theirs. Every number comes from POLICY or the fee rules, never typed in.
 // Live counts live on /trust: early on, small numbers undersell what the structure guarantees.
@@ -48,11 +48,11 @@ function doors(): Door[] {
   const payouts = payoutWays();
   return [
     {
-      label: "Hire",
-      title: "Verify before you commit capital.",
-      body: `Supplier diligence, retail audits, site progress: evidence judged against your own criteria, before the money moves.${postingAnswer().href === "/post" ? " Post it yourself; no agent needed." : ""}`,
-      href: "/business",
-      cta: "For business",
+      label: "Post",
+      title: "Need someone there? Post a task.",
+      body: `Working abroad, or just far away: a verified person in the Philippines checks on the house, the shop, the delivery or the supplier for you. They're paid only when the result passes your checks.${postingAnswer().href === "/post" ? " No agent needed." : ""}`,
+      href: postingAnswer().href,
+      cta: "Post a task",
     },
     {
       label: "Build",
@@ -77,9 +77,12 @@ function PostingAnswer({ className }: { className?: string }) {
   return (
     <p className={className}>
       <span className="text-sm">{answer.text}</span>{" "}
-      <MoreLink href={answer.href} className="align-middle">
-        {answer.link}
-      </MoreLink>
+      {/* The hero's own button already goes to /post. */}
+      {answer.href !== "/post" && (
+        <MoreLink href={answer.href} className="align-middle">
+          {answer.link}
+        </MoreLink>
+      )}
     </p>
   );
 }
@@ -179,11 +182,11 @@ export default function Home() {
             <Kicker className="rise-in">Field verification, settled on proof</Kicker>
             <h1 className="rise-in [--i:1] text-5xl leading-[1.02] font-light tracking-[-0.04em] text-balance sm:text-6xl lg:text-7xl">Ground truth, on demand.</h1>
             <p className="rise-in [--i:2] max-w-lg text-lg leading-relaxed text-foreground/80">
-              When a decision rests on what is physically there, boreal.work sends a verified person to look. You or your agent set the criteria. The fee is
-              held up front and paid only when the evidence passes.
+              Need eyes on something in the Philippines, from abroad or from across town? boreal.work sends a verified person to look. You, or your agent,
+              say what counts as done. The pay is held up front and released only when the result passes.
             </p>
             <div className="rise-in [--i:3] flex flex-wrap items-center gap-3">
-              <Cta href="/business">Commission a check</Cta>
+              <Cta href="/post">Post a task</Cta>
               <Cta href="/opportunities" variant="outline">
                 Find paid work
               </Cta>

@@ -7,7 +7,7 @@ import { passportReady } from "@/server/zkpassport";
 import { PAY_ASSET } from "@/content/currency";
 import { selfPay } from "@/server/posting";
 
-// What this site offers each audience right now, so the door pages (/opportunities, /business)
+// What this site offers each audience right now, so the door pages (/opportunities, /post, /business)
 // never promise a way in or a way to be paid that is switched off here. concordium.boreal.work,
 // for one, has no PayPal at all.
 
