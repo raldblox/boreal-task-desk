@@ -159,6 +159,7 @@ export function accountCommands(db: Database, now: () => Date) {
             paypalRef: null,
             paypalEmail: null,
             paypalVerified: false,
+            paypalProfile: null,
             concordiumRef: null,
             concordiumWalletRef: null,
             personRef: null,

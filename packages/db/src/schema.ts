@@ -161,6 +161,19 @@ export const agentLinks = pgTable(
   (t) => [index("agent_links_client_idx").on(t.clientHash, t.createdAt)],
 );
 
+/** What Log in with PayPal shares about an account, beyond its email and verified status. */
+export interface PayPalProfile {
+  name?: string;
+  givenName?: string;
+  familyName?: string;
+  phone?: string;
+  address?: { street?: string; city?: string; region?: string; postalCode?: string; country?: string };
+  /** PayPal's age bracket, like "18-24". */
+  ageRange?: string;
+  /** PERSONAL, PREMIER or BUSINESS. */
+  accountType?: string;
+}
+
 /**
  * Workers are known only by a pseudonym and the attributes they proved. A worker signs in with
  * PayPal, Concordium ID and/or ZKPassport; each identity is a keyed hash, and each belongs to one worker.
@@ -177,6 +190,12 @@ export const workers = pgTable("workers", {
   paypalRef: text("paypal_ref").unique(),
   /** PayPal's `verified_account` claim, from the worker's latest Log in with PayPal. */
   paypalVerified: boolean("paypal_verified").notNull().default(false),
+  /**
+   * What PayPal shares about the account at Log in with PayPal, when the site asks for it
+   * (`PAYPAL_LOGIN_PROFILE=on`): name, address, phone, age range, account type. Never the date of
+   * birth. Not proven attributes: tasks never gate on it. Never on-chain; deleted when the account closes.
+   */
+  paypalProfile: jsonb("paypal_profile").$type<PayPalProfile>(),
   /**
    * `cw:` plus a keyed hash of the Concordium wallet account that answered the worker's
    * latest identity proof. Signing a message with that account signs them in again without a

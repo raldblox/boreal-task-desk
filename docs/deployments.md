@@ -51,7 +51,7 @@ back, so keep their source (a local env file) or generate new ones.
   same key where the monitor runs.
 - **Testnet only (Concordium add-on):** `CONCORDIUM_MODE=testnet`, `CONCORDIUM_ANCHOR_ACCOUNT`/`_KEY` (a testnet
   account), `PAYMENT_RAILS=paypal`, `PAYPAL_ENV=sandbox` and the sandbox app's `PAYPAL_CLIENT_ID`,
-  `PAYPAL_CLIENT_SECRET`, `PAYPAL_WEBHOOK_ID`, `PAYPAL_LOGIN=on` (optional `PAYPAL_REVIEWER_EMAILS`: unset, boreal.work's review fee stays in its own PayPal account), plus
+  `PAYPAL_CLIENT_SECRET`, `PAYPAL_WEBHOOK_ID`, `PAYPAL_LOGIN=on` (optional `PAYPAL_LOGIN_PROFILE=on` once the sandbox app shares name, address and phone; optional `PAYPAL_REVIEWER_EMAILS`: unset, boreal.work's review fee stays in its own PayPal account), plus
   `BOREAL_REGISTRY_BADGE`/`_OWNER` (docs/registry.md).
   - Without `CONCORDIUM_ESCROW_ACCOUNT`/`_KEY` and `CONCORDIUM_PAYMENT_SECRET`, testnet mode runs
     anchor-only: anchors and the registry work, and Concordium isn't a payment rail. Adding the
@@ -68,6 +68,9 @@ back, so keep their source (a local env file) or generate new ones.
     `https://boreal.work/api/paypal/webhook`. Then set the PayPal variables above (live values,
     no `PAYPAL_ENV` needed), `PAYMENT_RAILS=paypal` and `PAYPAL_LOGIN=on`. That is all boreal.work
     needs: workers sign in and are paid with PayPal, with no add-on.
+  - Log in with PayPal on boreal.work: the live app's options (all ticked) went to PayPal review on
+    2026-12-08. Until PayPal approves them, sign-in fails with `invalid_request: Unable to fetch
+    details`. Once approved, set `PAYPAL_LOGIN_PROFILE=on` to keep the name, address and phone.
   - `ADMIN_PSEUDONYMS`: your mainnet worker ID, after your first sign-in there.
   - Concordium escrow on mainnet needs mainnet adapters, which aren't built yet.
 

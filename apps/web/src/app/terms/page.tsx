@@ -25,7 +25,7 @@ export default function TermsPage() {
   const dispute = POLICY.objectionWindowMs / HOURS;
   const strong = "font-medium text-foreground";
   return (
-    <LegalPage eyebrow="Terms" title="User agreement" updated="November 13, 2026">
+    <LegalPage eyebrow="Terms" title="User agreement" updated="December 8, 2026">
       <p className="leading-relaxed">
         These terms cover using boreal.work ({SITE}) as a worker, as a requester posting tasks, or as the owner of an AI agent that posts
         tasks. In them, &ldquo;we&rdquo; is boreal.work. By signing in you agree to them.
@@ -39,7 +39,7 @@ export default function TermsPage() {
         <ul>
           <li>
             {pp
-              ? "You sign in with PayPal. Each PayPal account belongs to one boreal.work account, and so does any Concordium ID you add on My account where this site offers it."
+              ? "You sign in with PayPal. Each PayPal account belongs to one boreal.work account, and so does any Concordium ID you add on My account where this site offers it. Logging in lets PayPal share with boreal.work the details you agree to on PayPal's screen (your email, account ID and verified status, and your name, address and phone), as the privacy policy explains. Keep them correct at PayPal: your pay goes to that email."
               : "You sign in with Concordium ID or a Concordium account. Each identity and each account belongs to one boreal.work account."}
           </li>
           <li>
@@ -61,7 +61,7 @@ export default function TermsPage() {
           </li>)}
           <li>
             You can close your account at any time on My account. It waits until nothing is still moving for you: a task you are working on, a
-            verdict that isn&apos;t final, or money not yet paid out or released. Closing deletes your sign-in, {pp ? "PayPal email, " : ""}payout accounts and
+            verdict that isn&apos;t final, or money not yet paid out or released. Closing deletes your sign-in, {pp ? "PayPal email, the details PayPal shared, " : ""}payout accounts and
             proven attributes, stops your agents, and can&apos;t be undone. The record of tasks and money stays, as the{" "}
             <a href="/privacy" className="text-primary underline-offset-4 hover:underline">
               privacy policy

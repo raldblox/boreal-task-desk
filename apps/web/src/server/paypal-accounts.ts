@@ -20,7 +20,7 @@ export function paypalLoginEnabled(): boolean {
 export function paypalIdentity(login: PayPalLogin): PayPalIdentity {
   const secret = pseudonymSecret();
   if (!secret) throw new Error("BOREAL_PSEUDONYM_SECRET (32+ characters) is required for Log in with PayPal");
-  return { ref: paypalPseudonym(login.payerId, secret), email: login.email, verified: login.verified };
+  return { ref: paypalPseudonym(login.payerId, secret), email: login.email, verified: login.verified, ...(login.profile ? { profile: login.profile } : {}) };
 }
 
 /** The site's own origin, for PayPal's return URLs. */

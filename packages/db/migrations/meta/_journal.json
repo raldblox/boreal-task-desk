@@ -225,6 +225,13 @@
       "when": 1796703879159,
       "tag": "0031_ledger_rail_and_funding_rate",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796704889204,
+      "tag": "0032_paypal_profile",
+      "breakpoints": true
     }
   ]
 }

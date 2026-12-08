@@ -21,6 +21,7 @@ import {
   and,
   asc,
   type Database,
+  type PayPalProfile,
   desc,
   eq,
   gt,
@@ -120,6 +121,8 @@ export interface PayPalIdentity {
   ref: string;
   email: string;
   verified: boolean;
+  /** What else PayPal shared, when the site asks for it. Absent leaves a stored profile as it is. */
+  profile?: PayPalProfile;
 }
 
 /** A Concordium ID identity read from a verified proof. */
@@ -418,7 +421,7 @@ export function createDesk({
     kind === "paypal" ? w.paypalRef : kind === "concordium" ? w.concordiumRef : w.passportRef;
   /** The columns that travel with each identity when an empty account is folded into another. */
   function identityFields(w: typeof workers.$inferSelect, kind: IdentityKind): Partial<typeof workers.$inferInsert> {
-    if (kind === "paypal") return { paypalRef: w.paypalRef, paypalEmail: w.paypalEmail, paypalVerified: w.paypalVerified };
+    if (kind === "paypal") return { paypalRef: w.paypalRef, paypalEmail: w.paypalEmail, paypalVerified: w.paypalVerified, paypalProfile: w.paypalProfile };
     if (kind === "concordium") return { concordiumRef: w.concordiumRef, provenAttributes: w.provenAttributes };
     return { passportRef: w.passportRef };
   }
@@ -1493,13 +1496,14 @@ export function createDesk({
           paypalRef: identity.ref,
           paypalEmail: identity.email,
           paypalVerified: identity.verified,
+          paypalProfile: identity.profile ?? null,
           provenAttributes: {},
           createdAt: at,
           updatedAt: at,
         })
         .onConflictDoUpdate({
           target: workers.paypalRef,
-          set: { paypalEmail: identity.email, paypalVerified: identity.verified, updatedAt: at },
+          set: { paypalEmail: identity.email, paypalVerified: identity.verified, ...(identity.profile ? { paypalProfile: identity.profile } : {}), updatedAt: at },
         })
         .returning();
       return worker!;
@@ -1513,6 +1517,7 @@ export function createDesk({
         paypalRef: identity.ref,
         paypalEmail: identity.email,
         paypalVerified: identity.verified,
+        ...(identity.profile ? { paypalProfile: identity.profile } : {}),
       });
     },
 
@@ -1696,7 +1701,7 @@ export function createDesk({
       return (await withAgentBadge([task]))[0]!;
     },
 
-    /** The signed-in worker's own profile: pseudonym and proven attributes, nothing else is kept. */
+    /** The signed-in worker's own profile: pseudonym, proven attributes, payout accounts and what PayPal shared. */
     async getWorker(caller: Caller) {
       requireRole(caller, "worker");
       const [worker] = await db
@@ -1706,6 +1711,7 @@ export function createDesk({
           testMode: workers.testMode,
           payoutAddress: workers.payoutAddress,
           paypalEmail: workers.paypalEmail,
+          paypalProfile: workers.paypalProfile,
           nearAccount: workers.nearAccount,
           evmAddress: workers.evmAddress,
           // Which identities sign this worker in; the hashes themselves stay in the database.

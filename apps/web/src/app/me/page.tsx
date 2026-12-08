@@ -435,6 +435,17 @@ async function Payouts() {
               <p className="truncate text-sm text-muted-foreground">
                 {profile.paypalEmail ?? (paypalLogin ? "Connect to get paid for PayPal tasks" : "PayPal payouts open soon on this site")}
               </p>
+              {profile.paypalProfile && (
+                <p className="truncate text-sm text-muted-foreground">
+                  {[
+                    profile.paypalProfile.name,
+                    [profile.paypalProfile.address?.city, profile.paypalProfile.address?.country].filter(Boolean).join(", "),
+                    profile.paypalProfile.phone,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              )}
             </div>
             {profile.paypalEmail && (
               <Badge variant="outline" className="hidden gap-1 sm:inline-flex">

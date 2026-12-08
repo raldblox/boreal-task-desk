@@ -73,6 +73,8 @@ export function loadPayPalAccounts(env: Record<string, string | undefined>): Pay
     webUrl: target.webUrl,
     // Set once Log in with PayPal is on for the app, with /paypal/login/done as its return URL.
     loginEnabled: env.PAYPAL_LOGIN === "on",
+    // Set once PayPal approved the app's name, address and phone options.
+    loginProfile: env.PAYPAL_LOGIN_PROFILE === "on",
   });
 }
 

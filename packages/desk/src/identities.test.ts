@@ -80,6 +80,23 @@ describe("signing in", () => {
     expect(await desk.getWorker(asWorker(first))).toMatchObject({ hasPayPal: true, paypalVerified: true, hasConcordium: false });
   });
 
+  it("keeps what PayPal shared, never as proven attributes, and keeps it when a later login shares nothing", async () => {
+    const profile = { name: "Maria Santos", phone: "+351 912 345 678", address: { city: "Lisbon", country: "PT" }, ageRange: "25-34" };
+    const first = await desk.signInWithPayPal({ ...paypal(1), profile });
+    expect(first).toMatchObject({ paypalProfile: profile, provenAttributes: {} });
+    expect(await desk.getWorker(asWorker(first))).toMatchObject({ paypalProfile: profile });
+
+    expect((await desk.signInWithPayPal(paypal(1))).paypalProfile).toEqual(profile);
+    const moved = { ...profile, address: { city: "Porto", country: "PT" } };
+    expect((await desk.signInWithPayPal({ ...paypal(1), profile: moved })).paypalProfile).toEqual(moved);
+  });
+
+  it("adds what PayPal shared when a signed-in worker connects PayPal", async () => {
+    const worker = await desk.signInVerifiedWorker(concordium(1));
+    const kept = await desk.linkPayPal(asWorker(worker), { ...paypal(1), profile: { name: "Maria Santos" } });
+    expect(kept.paypalProfile).toEqual({ name: "Maria Santos" });
+  });
+
   it("refuses a PayPal identity that isn't a keyed hash", async () => {
     await expectDeskError(desk.signInWithPayPal({ ref: "PAYERID123", email: "w@example.com", verified: true }), "invalid");
   });

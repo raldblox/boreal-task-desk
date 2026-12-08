@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createPayPalAccounts, missingScopes, paypalPseudonym } from "./accounts";
+import { createPayPalAccounts, LOGIN_SCOPES, missingScopes, paypalPseudonym, profileFrom } from "./accounts";
 import type { PayPalClient } from "./client";
 
 const calls: { method: string; path: string; body?: unknown }[] = [];
@@ -92,6 +92,49 @@ describe("connecting PayPal accounts", () => {
     const refusing: typeof fetch = async () => Response.json({ error: "invalid_grant", error_description: "Authorization code expired" }, { status: 400 });
     const login = createPayPalAccounts({ client, clientId: "c", clientSecret: "s", baseUrl: "https://api.paypal.test", webUrl: "https://www.paypal.test", fetch: refusing });
     await expect(login.loggedIn({ code: "old" })).rejects.toThrow(/didn't accept the login: PayPal invalid_grant: Authorization code expired/);
+  });
+
+  it("asks for and reads name, address and phone only when the site turns the profile on, never the birth date", async () => {
+    const answer = {
+      payer_id: "PAYER1",
+      verified_account: true,
+      emails: [{ value: "maria@example.com", primary: true }],
+      name: "  Maria\n Santos ",
+      given_name: "Maria",
+      family_name: "Santos",
+      birthdate: "1990-01-01",
+      phone_number: "+351 912 345 678",
+      address: { street_address: "Rua 1", locality: "Lisbon", region: "", postal_code: "1000-001", country: "pt" },
+      age_range: "25-34",
+      account_type: "PERSONAL",
+    };
+    const sharing: typeof fetch = async (input) =>
+      String(input).endsWith("/v1/oauth2/token") ? Response.json({ access_token: "user-token" }) : Response.json(answer);
+    const options = { client, clientId: "c", clientSecret: "s", baseUrl: "https://api.paypal.test", webUrl: "https://www.paypal.test", fetch: sharing };
+
+    const plain = createPayPalAccounts(options);
+    expect(new URL(plain.loginUrl({ redirectUri: "https://boreal.test/d", state: "s" })).searchParams.get("scope")).toBe(LOGIN_SCOPES);
+    expect((await plain.loggedIn({ code: "c" })).profile).toBeUndefined();
+
+    const withProfile = createPayPalAccounts({ ...options, loginProfile: true });
+    expect(new URL(withProfile.loginUrl({ redirectUri: "https://boreal.test/d", state: "s" })).searchParams.get("scope")).toBe(
+      `${LOGIN_SCOPES} profile address phone`,
+    );
+    const login = await withProfile.loggedIn({ code: "c" });
+    expect(login.profile).toEqual({
+      name: "Maria Santos",
+      givenName: "Maria",
+      familyName: "Santos",
+      phone: "+351 912 345 678",
+      address: { street: "Rua 1", city: "Lisbon", postalCode: "1000-001", country: "PT" },
+      ageRange: "25-34",
+      accountType: "PERSONAL",
+    });
+    expect(JSON.stringify(login)).not.toContain("1990");
+  });
+
+  it("keeps no profile when PayPal shares none of it", () => {
+    expect(profileFrom({ payer_id: "P", address: { country: "Portugal" } })).toBeUndefined();
   });
 
   it("lists only the login scopes PayPal left off", () => {

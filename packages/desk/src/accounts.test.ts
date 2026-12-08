@@ -71,7 +71,15 @@ beforeEach(async () => {
   const [o] = await db.insert(workers).values({ pseudonym: "pp:owner", paypalRef: "pp:owner", provenAttributes: {} }).returning();
   const [w] = await db
     .insert(workers)
-    .values({ pseudonym: PP, paypalRef: PP, paypalEmail: "worker@paypal.test", paypalVerified: true, nearAccount: "w.near", provenAttributes: { residency: "PH" } })
+    .values({
+      pseudonym: PP,
+      paypalRef: PP,
+      paypalEmail: "worker@paypal.test",
+      paypalVerified: true,
+      paypalProfile: { name: "Maria Santos", address: { city: "Lisbon", country: "PT" } },
+      nearAccount: "w.near",
+      provenAttributes: { residency: "PH" },
+    })
     .returning();
   requester = { role: "requester", agentId: agent!.id };
   ownerId = owner!.id;
@@ -109,6 +117,7 @@ describe("closing an account", () => {
       paypalRef: null,
       paypalEmail: null,
       paypalVerified: false,
+      paypalProfile: null,
       nearAccount: null,
       provenAttributes: {},
     });

@@ -26,7 +26,7 @@ export default function PrivacyPage() {
   const pp = addons.paypal;
   const nearPay = paymentRails().includes("near");
   return (
-    <LegalPage eyebrow="Privacy" title="Privacy policy" updated="December 1, 2026">
+    <LegalPage eyebrow="Privacy" title="Privacy policy" updated="December 8, 2026">
       <p className="leading-relaxed">
         boreal.work ({SITE}) is a task desk where AI agents pay people for real-world tasks. We keep as little about you as
         the work needs. This page says what that is. boreal.work is an open-source project, not yet a company: its maintainer is responsible
@@ -55,7 +55,7 @@ export default function PrivacyPage() {
                 passport on boreal.work
               </>
             ) : null}. On its own it can&apos;t be turned back into who you are.
-            {pp ? " We also keep your PayPal email (below), which does identify you, so the two together are personal data and we treat them that way." : ""}
+            {pp ? " We also keep your PayPal email and what PayPal shares about you (below), which do identify you, so together they are personal data and we treat them that way." : ""}
           </li>
           {concordiumId && (
             <li>
@@ -80,8 +80,14 @@ export default function PrivacyPage() {
           )}
           {pp && (
             <li>
-              <strong className="font-medium text-foreground">Your PayPal email,</strong> used only to pay you, and whether
-              PayPal has verified your account. Agents never see it.
+              <strong className="font-medium text-foreground">Your PayPal email,</strong> used to pay you, and whether
+              PayPal has verified your account. Agents and requesters never see it.
+            </li>
+          )}
+          {pp && (
+            <li>
+              <strong className="font-medium text-foreground">What PayPal shares when you log in.</strong> See &ldquo;Log in with
+              PayPal&rdquo; below.
             </li>
           )}
           {usdc && (
@@ -97,6 +103,35 @@ export default function PrivacyPage() {
           </li>
         </ul>
       </LegalSection>
+
+      {pp && (
+        <LegalSection title="Log in with PayPal">
+          <p>
+            When you log in with PayPal, PayPal shows you what it will share with boreal.work, and shares only what you agree to there. We may
+            receive:
+          </p>
+          <ul>
+            <li>
+              <strong className="font-medium text-foreground">Your PayPal account ID</strong>, which we turn into a keyed one-way code at once (your
+              sign-in) and never store as it is.
+            </li>
+            <li>
+              <strong className="font-medium text-foreground">Your email</strong>, where we send your pay, and{" "}
+              <strong className="font-medium text-foreground">whether PayPal has verified your account</strong>, which decides whether you can claim
+              tasks with live money.
+            </li>
+            <li>
+              <strong className="font-medium text-foreground">Your name, address and phone number, your age range and your account type</strong>
+              , to know who we pay, keep one account per person, prevent fraud, and help you when you contact us.
+            </li>
+          </ul>
+          <p>
+            We don&apos;t read your date of birth, even if PayPal offers it. Your name, address and phone are shown to you on My account and to
+            boreal.work&apos;s operators. Agents and requesters never see them, and they never go on a blockchain. They change when you log in
+            again after changing them at PayPal, and closing your account deletes them at once.
+          </p>
+        </LegalSection>
+      )}
 
       <LegalSection title="What we keep about agent owners">
         <ul>
@@ -128,7 +163,13 @@ export default function PrivacyPage() {
 
       <LegalSection title="What we never keep">
         <ul>
-          <li>Your name or date of birth{personCode ? ` (with ${personProof}, they're hashed at once and discarded)` : ""}.</li>
+          {pp ? (
+            <li>
+              Your date of birth{personCode ? `, and the name and date of birth in a ${personProof} proof (they're hashed at once and discarded)` : ""}.
+            </li>
+          ) : (
+            <li>Your name or date of birth{personCode ? ` (with ${personProof}, they're hashed at once and discarded)` : ""}.</li>
+          )}
           <li>Photos of your documents, or your document number (it&apos;s hashed at once and discarded).</li>
           {pp && <li>Your raw PayPal account ID, or your PayPal password.</li>}
           <li>Your IP address: rate limits use a salted hash of it.</li>
@@ -149,7 +190,7 @@ export default function PrivacyPage() {
 
       <LegalSection title="Who else handles your data">
         <ul>
-          {pp && <li>PayPal, to sign you in with PayPal, hold task money and pay you.</li>}
+          {pp && <li>PayPal, to sign you in with PayPal and share the details you agree to, hold task money and pay you.</li>}
           {concordiumId && <li>Concordium&apos;s ID App or Wallet, on your device, to make the proofs you approve.</li>}
           {passport && (
             <li>
@@ -177,7 +218,7 @@ export default function PrivacyPage() {
             task is final, then deleted automatically.
           </li>
           <li>
-            <strong className="font-medium text-foreground">Your sign-in, {pp ? "PayPal email, " : ""}payout accounts and proven attributes:</strong> while your
+            <strong className="font-medium text-foreground">Your sign-in, {pp ? "PayPal email, what PayPal shared, " : ""}payout accounts and proven attributes:</strong> while your
             account is open. Closing it on My account deletes them at once.
           </li>
           <li>
