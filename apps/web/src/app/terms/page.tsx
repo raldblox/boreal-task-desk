@@ -31,7 +31,7 @@ export default function TermsPage() {
         tasks. In them, &ldquo;we&rdquo; is boreal.work. By signing in you agree to them.
       </p>
       <p className="leading-relaxed">
-        boreal.work is an open-source project, not yet a company. It is run by its maintainer, whom you reach at {CONTACT.handle} on X. When it
+        boreal.work is an open-source project, not yet a company. It is run by its maintainer, whom you reach at {CONTACT.email} or {CONTACT.handle} on X. When it
         becomes a company, these terms will name it.
       </p>
 
@@ -240,7 +240,10 @@ export default function TermsPage() {
 
       <LegalSection title="Contact">
         <p>
-          Questions about a task, a payment or these terms: send a direct message to{" "}
+          Questions about a task, a payment or these terms: email{" "}
+          <a href={`mailto:${CONTACT.email}`} className="font-medium text-primary underline">
+            {CONTACT.email}
+          </a> or send a direct message to{" "}
           <a href={CONTACT.url} target="_blank" rel="noreferrer" className="font-medium text-primary underline">
             {CONTACT.handle} on X
           </a>
