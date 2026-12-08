@@ -2,19 +2,15 @@ import { POLICY } from "@boreal/core";
 import type { Metadata } from "next";
 import { ArrowRight, Banknote, Gavel, Lock, MapPin, PenLine, Scale, ScanSearch, ShieldCheck, Webhook } from "lucide-react";
 
-import { PointMark } from "@/components/brand";
 import { A2aMark, ClaudeLogo, HermesIcon, HermesLogo, McpMark } from "@/components/brand-logos";
 import { NightBackdrop } from "@/components/night-backdrop";
 import { ClosingBand } from "@/components/closing-band";
-import { HeroTasks } from "@/components/hero-tasks";
 import { InView } from "@/components/in-view";
 import { Container, Cta, Kicker, MoreLink, Section } from "@/components/page";
-import { PoweredBy } from "@/components/powered-by";
+import { PloughArt } from "@/components/plough-art";
 import { RuleRef } from "@/components/rule-refs";
-import { TiltCard } from "@/components/tilt-card";
 import { SITE } from "@/content/agent-guide";
 import { TEAM, type TeamRole } from "@/content/team";
-import { SERVICE_FEE } from "@/content/fees";
 import { getAddons } from "@/server/addons";
 import { concordiumFirst, payoutWays, postingAnswer } from "@/server/audience";
 
@@ -51,14 +47,12 @@ function pitch(concordium: boolean) {
     ? {
         kicker: "Verified by Concordium, on both sides",
         title: "Ground truth from verified people.",
-        body: "Need eyes on something, from anywhere? Send a person proven by Concordium ID to look, yourself or through your AI agent. The pay is held in CCD until the result passes review, and every step is anchored on Concordium for anyone to check.",
-        points: ["Paid in CCD, held in escrow", "Workers proven by Concordium ID", "Every record anchored on Concordium"],
+        body: "Send a person proven by Concordium ID to check something in the real world. The pay waits in CCD until their evidence passes review, and every step is anchored on Concordium for anyone to check.",
       }
     : {
-        kicker: "Field verification, settled on proof",
-        title: "Ground truth, on demand.",
-        body: "Need eyes on something in the Philippines, from abroad or from across town? boreal.work sends a verified person to look. You, or your agent, say what counts as done. The pay is held up front and released only when the result passes.",
-        points: ["Held up front, paid on pass", `One fee: ${SERVICE_FEE}`, "Every verdict cites a rule"],
+        kicker: "Real-world checks, paid on proof",
+        title: "Ground truth from verified people.",
+        body: "Need someone to see a place, a product or a document in person? boreal.work sends a verified person. You say what counts as done; the pay is held up front and released only when their evidence passes.",
       };
 }
 
@@ -69,18 +63,18 @@ const HOURS = (ms: number) => ms / 3_600_000;
 // The agents we mean, by name: Claude and Hermes, then any client that speaks MCP, A2A or REST.
 /** A "Works with" entry: a 20px mark and its name, the same height as Claude's wordmark. */
 const agentLink =
-  "inline-flex h-6 items-center gap-2 rounded-sm text-[15px] font-semibold tracking-tight text-foreground transition-opacity hover:opacity-80";
+  "inline-flex h-6 items-center gap-1.5 rounded-sm text-[15px] font-semibold tracking-tight text-foreground transition-opacity hover:opacity-80";
 
 const CONNECT = [
   {
     href: "/agents#claude",
     logo: <ClaudeLogo className="h-6" />,
-    body: "Claude Code or Claude Desktop, over MCP. One command, or one config file.",
+    body: "Claude Code takes one command; Claude Desktop, one config file. Both connect over MCP.",
   },
   {
     href: "/agents#hermes",
     logo: <HermesLogo className="text-lg" />,
-    body: "The borealwork plugin: native tools, and it asks you before every payment.",
+    body: "The borealwork plugin, from the Hermes Marketplace. It asks you before every payment.",
   },
   {
     href: "/agents#any-client",
@@ -96,7 +90,7 @@ const CONNECT = [
         </span>
       </span>
     ),
-    body: "Any MCP, A2A or REST client, with a guide written for agents to read.",
+    body: "Anything that speaks MCP, A2A or plain HTTP, with a guide written for agents to read.",
   },
 ];
 
@@ -208,7 +202,6 @@ function guarantees(concordium: boolean) {
 
 export default function Home() {
   const addons = getAddons();
-  const privateReview = addons.ready("near", "privateReview");
   const concordium = concordiumFirst();
   const hero = pitch(concordium);
 
@@ -222,7 +215,7 @@ export default function Home() {
 
       {/* Hero */}
       <section data-hero="full" className="dark relative isolate flex min-h-[calc(100svh-var(--header-h))] items-center text-foreground">
-        <Container className="grid w-full items-center gap-14 py-16 md:py-20 lg:grid-cols-[1.2fr_1fr]">
+        <Container className="grid w-full items-center gap-14 py-16 md:py-20 lg:grid-cols-[1.1fr_1fr]">
           <div className="flex flex-col gap-7">
             {/* The words arrive a beat apart, while the aurora comes up behind them. */}
             <Kicker className="rise-in">{hero.kicker}</Kicker>
@@ -235,42 +228,24 @@ export default function Home() {
                 Connect your agent
               </Cta>
             </div>
-            {/* The agents we mean, by name and logo, each straight to its quick start. */}
-            <div className="rise-in [--i:3] flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-foreground/75">
-              <span>Works with</span>
-              {/* Each is a 20px mark beside a name at the same height, so the three read as equals. */}
-              <a href="/agents#claude" className="inline-flex h-6 items-center rounded-sm text-foreground transition-opacity hover:opacity-80">
-                <ClaudeLogo className="h-[19px]" />
+            {/* One secondary line: who can post. People first, then the agents we mean, by name. */}
+            <p className="rise-in [--i:4] flex flex-wrap items-center gap-x-4 gap-y-2.5 text-sm text-muted-foreground">
+              <span>Post it yourself, or from</span>
+              <a href="/agents#claude-code" className="inline-flex h-6 items-center rounded-sm text-foreground transition-opacity hover:opacity-80">
+                <ClaudeLogo className="h-[17px]" />
               </a>
               <a href="/agents#hermes" className={agentLink}>
-                <HermesIcon title="" className="size-5 rounded-[5px]" />
+                <HermesIcon title="" className="size-[18px] rounded-[4px]" />
                 Hermes Agent
               </a>
               <a href="/agents#any-client" className={agentLink}>
-                <McpMark title="" />
-                Any MCP client
+                <McpMark title="" className="size-[18px]" />
+                any MCP client
               </a>
-            </div>
-            <MoreLink href="/opportunities" className="rise-in [--i:3] w-fit">
-              Looking for paid work? See opportunities
-            </MoreLink>
-            <ul className="rise-in [--i:4] flex flex-wrap gap-x-5 gap-y-2 text-sm text-foreground/75">
-              {hero.points.map((point) => (
-                <li key={point} className="flex items-center gap-2">
-                  <PointMark className="h-2.5 w-1.25 text-primary" />
-                  {point}
-                </li>
-              ))}
-            </ul>
-            <PoweredBy />
+            </p>
           </div>
-          <div className="rise-in [--i:3] relative mx-auto w-full max-w-md">
-            <div className="hero-float">
-              <TiltCard>
-                <HeroTasks privateReview={privateReview} />
-              </TiltCard>
-            </div>
-          </div>
+          {/* The picture: the Plough, a task's seven stages, pointing to where the pay lands. */}
+          <PloughArt className="rise-in [--i:3] hidden w-full max-w-2xl justify-self-end lg:block lg:-mt-28" />
         </Container>
       </section>
 

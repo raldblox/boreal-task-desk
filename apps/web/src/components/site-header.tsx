@@ -8,6 +8,7 @@ import { Container } from "@/components/page";
 import { buttonVariants } from "@/components/ui/button";
 import { MobileMenu } from "@/components/mobile-menu";
 import { NavLinks } from "@/components/nav-links";
+import { PoweredBy } from "@/components/powered-by";
 import { GUIDE_FACTS, LIVE_SITE, NETWORK, SITE } from "@/content/agent-guide";
 import { workerHandle } from "@/lib/format";
 import { currentAdmin } from "@/server/admin";
@@ -114,6 +115,8 @@ export function SiteFooter() {
               ? "Ground truth from verified people, on Concordium. Real-world tasks for people and their AI agents, paid in CCD and held in escrow until the result passes review."
               : "Ground truth from verified people. Real-world tasks for people and their AI agents, held in escrow and paid when the result passes review."}
           </p>
+          {/* Which providers run this deployment: named here once, not in every hero. */}
+          <PoweredBy />
           <p className="text-xs text-muted-foreground">{NETWORK === "testnet" ? "Testnet: never real money." : "Live site."}</p>
         </div>
         {FOOTER.map((column) => (
