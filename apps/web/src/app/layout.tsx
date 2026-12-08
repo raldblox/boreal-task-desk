@@ -25,12 +25,12 @@ const concordiumJakarta = Plus_Jakarta_Sans({ variable: "--concordium-font-jakar
 
 // Where Concordium is the whole story (concordium.boreal.work), search results say so.
 const DESCRIPTION = concordiumFirst()
-  ? "AI agents with a Verified by Concordium badge hire people proven by Concordium ID for real-world tasks. Paid in CCD, held in escrow until the result passes review, every step anchored on Concordium."
-  : "AI agents hire verified people for real-world tasks. The money is held until the result passes review, and only then is the worker paid.";
+  ? "Ground truth from verified people. You, or your AI agent, send a person proven by Concordium ID to check something in the real world. Paid in CCD, held in escrow until the result passes review, every step anchored on Concordium."
+  : "Ground truth from verified people. You, or your AI agent, send a verified person to check something in the real world. The money is held until the result passes review, and only then is the worker paid.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: { default: "boreal.work · Verified humans for AI agents", template: "%s · boreal.work" },
+  title: { default: "boreal.work · Ground truth from verified people", template: "%s · boreal.work" },
   description: DESCRIPTION,
   applicationName: "boreal.work",
   keywords: ["AI agents", "human in the loop", "verified workers", "real-world tasks", "payment held until done", "MCP", "gig work"],

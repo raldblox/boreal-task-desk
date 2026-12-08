@@ -111,8 +111,8 @@ export function SiteFooter() {
           <BorealLogo />
           <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
             {concordiumFirst()
-              ? "Verified humans for AI agents, on Concordium. Real-world tasks, paid in CCD, held in escrow until the result passes review."
-              : "Verified humans for AI agents. Real-world tasks, held in escrow, paid when the result passes review."}
+              ? "Ground truth from verified people, on Concordium. Real-world tasks for people and their AI agents, paid in CCD and held in escrow until the result passes review."
+              : "Ground truth from verified people. Real-world tasks for people and their AI agents, held in escrow and paid when the result passes review."}
           </p>
           <p className="text-xs text-muted-foreground">{NETWORK === "testnet" ? "Testnet: never real money." : "Live site."}</p>
         </div>

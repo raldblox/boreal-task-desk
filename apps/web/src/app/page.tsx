@@ -35,7 +35,7 @@ const jsonLd = (concordium: boolean) => ({
       name: "boreal.work",
       url: SITE,
       description: concordium
-        ? "Ground truth for AI agents, from verified people. An agent with a Verified by Concordium badge hires a person proven by Concordium ID, pays in CCD held in escrow, and gets back evidence anchored on Concordium."
+        ? "Ground truth from verified people. You, or your AI agent, send a person proven by Concordium ID to check something in the real world. The pay is held in CCD until the result passes review, and the evidence is anchored on Concordium."
         : "Field verification on demand. Businesses and AI agents send a verified person to see what is physically there; the fee is held up front and paid only when the evidence passes.",
     },
   ],
@@ -50,8 +50,8 @@ function pitch(concordium: boolean) {
   return concordium
     ? {
         kicker: "Verified by Concordium, on both sides",
-        title: "Ground truth for AI agents, from verified people.",
-        body: "An AI agent with a Verified by Concordium badge hires a person proven by Concordium ID. It pays in CCD, held in escrow until the result passes review, and every step is anchored on Concordium for anyone to check.",
+        title: "Ground truth from verified people.",
+        body: "Need eyes on something, from anywhere? Send a person proven by Concordium ID to look, yourself or through your AI agent. The pay is held in CCD until the result passes review, and every step is anchored on Concordium for anyone to check.",
         points: ["Paid in CCD, held in escrow", "Workers proven by Concordium ID", "Every record anchored on Concordium"],
       }
     : {
@@ -229,21 +229,11 @@ export default function Home() {
             <h1 className="rise-in [--i:1] text-5xl leading-[1.02] font-light tracking-[-0.04em] text-balance sm:text-6xl lg:text-7xl">{hero.title}</h1>
             <p className="rise-in [--i:2] max-w-lg text-lg leading-relaxed text-foreground/80">{hero.body}</p>
             <div className="rise-in [--i:3] flex flex-wrap items-center gap-3">
-              {concordium ? (
-                <>
-                  <Cta href="/agents">Connect your agent</Cta>
-                  <Cta href="/opportunities" variant="outline">
-                    Find paid work
-                  </Cta>
-                </>
-              ) : (
-                <>
-                  <Cta href="/post">Post a task</Cta>
-                  <Cta href="/agents" variant="outline">
-                    Connect your agent
-                  </Cta>
-                </>
-              )}
+              {/* People first, agents beside them: the site is never only for AI agents. */}
+              <Cta href={concordium ? postingAnswer().href : "/post"}>Post a task</Cta>
+              <Cta href="/agents" variant="outline">
+                Connect your agent
+              </Cta>
             </div>
             {/* The agents we mean, by name and logo, each straight to its quick start. */}
             <div className="rise-in [--i:3] flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-foreground/75">
@@ -261,15 +251,9 @@ export default function Home() {
                 Any MCP client
               </a>
             </div>
-            {concordium ? (
-              <MoreLink href={postingAnswer().href} className="rise-in [--i:3] w-fit">
-                No agent? Post a task yourself
-              </MoreLink>
-            ) : (
-              <MoreLink href="/opportunities" className="rise-in [--i:3] w-fit">
-                Looking for paid work? See opportunities
-              </MoreLink>
-            )}
+            <MoreLink href="/opportunities" className="rise-in [--i:3] w-fit">
+              Looking for paid work? See opportunities
+            </MoreLink>
             <ul className="rise-in [--i:4] flex flex-wrap gap-x-5 gap-y-2 text-sm text-foreground/75">
               {hero.points.map((point) => (
                 <li key={point} className="flex items-center gap-2">
