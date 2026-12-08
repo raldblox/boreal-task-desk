@@ -1,13 +1,16 @@
 import { FEE_POLICY, readAddons } from "@boreal/core";
 
+import { ccd, SHOWS_CCD, usd } from "../lib/format";
+
 // The service fee in words, the same on every page and in the agent guide. It is one fee on top
 // of the worker's pay, which the worker receives in full; it is not all boreal.work's to keep.
 // What it covers follows the rails: PayPal's processing only where PayPal is on.
 
 const pct = (rate: number) => `${Math.round(rate * 100)}%`;
-const fixed = `$${(FEE_POLICY.platformFixed / 100).toFixed(2)}`;
+// The fixed part in the currency this site shows: "$0.50", or "5 CCD" where it moves CCD.
+const fixed = SHOWS_CCD ? ccd(FEE_POLICY.platformFixed) : usd(FEE_POLICY.platformFixed);
 
-/** "15% + $0.50" */
+/** "15% + $0.50" ("15% + 5 CCD" where the site moves CCD) */
 export const SERVICE_FEE = `${pct(FEE_POLICY.platformRate + FEE_POLICY.reviewRate)} + ${fixed}`;
 
 /** "10% + $0.50": when the requester reviews the result itself. */

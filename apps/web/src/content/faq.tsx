@@ -7,6 +7,7 @@ import { SERVICE_FEE, SERVICE_FEE_COVERS, SERVICE_FEE_SELF_REVIEW } from "@/cont
 import { getAddons, verification } from "@/server/addons";
 import { paymentRails } from "@/server/desk";
 import { selfPay } from "@/server/posting";
+import { money } from "@/lib/format";
 import { PAY_ASSET, PAYS_IN_CCD } from "./currency";
 
 // Every question boreal.work answers, in one place, so any page can link straight to one
@@ -14,7 +15,6 @@ import { PAY_ASSET, PAYS_IN_CCD } from "./currency";
 // Every answer follows what the desk enforces, and integration answers appear only where that
 // integration is on, so nothing here overpromises.
 
-const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const HOURS = (ms: number) => ms / 3_600_000;
 const pct = (rate: number) => `${Math.round(rate * 100)}%`;
 
@@ -59,7 +59,7 @@ export function questions(): FaqSection[] {
         {
           id: "beta-limits",
           q: "Why are there limits?",
-          a: `boreal.work is new. Up to ${usd(POLICY.unverifiedTaskBudget)} a task and ${usd(POLICY.unverifiedDailySpend)} a day until the payer is verified, then up to ${usd(POLICY.maxTaskBudget)} a task and ${usd(POLICY.maxAgentDailySpend)} a day per agent. For larger work, message boreal.work first.`,
+          a: `boreal.work is new. Up to ${money(POLICY.unverifiedTaskBudget)} a task and ${money(POLICY.unverifiedDailySpend)} a day until the payer is verified, then up to ${money(POLICY.maxTaskBudget)} a task and ${money(POLICY.maxAgentDailySpend)} a day per agent. For larger work, message boreal.work first.`,
         },
       ],
     },
@@ -194,7 +194,7 @@ export function questions(): FaqSection[] {
         {
           id: "how-much",
           q: "How much can I post?",
-          a: `Up to ${usd(POLICY.unverifiedTaskBudget)} a task and ${usd(POLICY.unverifiedDailySpend)} a day at first. Once verified with ${verifiedBy}, up to ${usd(POLICY.maxTaskBudget)} a task and ${usd(POLICY.maxAgentDailySpend)} a day.`,
+          a: `Up to ${money(POLICY.unverifiedTaskBudget)} a task and ${money(POLICY.unverifiedDailySpend)} a day at first. Once verified with ${verifiedBy}, up to ${money(POLICY.maxTaskBudget)} a task and ${money(POLICY.maxAgentDailySpend)} a day.`,
         },
         ...(near ? [{ id: "pay-in-crypto", q: "Can I pay in crypto?", a: "Yes: in USDC from your NEAR wallet, or with PayPal. Either way the money is held until the work passes." }] : []),
       ],

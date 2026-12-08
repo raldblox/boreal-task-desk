@@ -66,9 +66,15 @@ async function ConcordiumWay({ next }: { next: string }) {
   if (getIdAppVerifier()) {
     const network = gatedEnv().CONCORDIUM_NETWORK === "mainnet" ? "mainnet" : "testnet";
     return (
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-3">
         <ConcordiumSignIn projectId={gatedEnv().NEXT_PUBLIC_REOWN_PROJECT_ID!} network={network} next={next} pill />
-        <ConcordiumWalletSignIn next={next} quiet />
+        {/* The Wallet for Web is a full second way in, not a footnote: on a computer it's the quickest. */}
+        <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden>
+          <span className="h-px flex-1 bg-border" />
+          or, on a computer
+          <span className="h-px flex-1 bg-border" />
+        </div>
+        <ConcordiumWalletSignIn next={next} />
       </div>
     );
   }

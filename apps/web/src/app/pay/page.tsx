@@ -11,7 +11,7 @@ import { PayTasksWithConcordium } from "@/components/pay-with-concordium";
 import { Container, PageHero } from "@/components/page";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { LoadingPanel } from "@/components/loader";
-import { usd } from "@/lib/format";
+import { money, moneyParts, SHOWS_CCD, usd } from "@/lib/format";
 import { getDesk, getRails } from "@/server/desk";
 import { workerFromSession } from "@/server/session";
 
@@ -92,12 +92,12 @@ async function PayRequest({ searchParams }: Props) {
           {toPay.tasks.map((t) => (
             <li key={t.id} className="flex items-start justify-between gap-4 p-4">
               <p className="line-clamp-2 text-sm">{t.description}</p>
-              <p className="shrink-0 tabular-nums">{usd(taskTotal(t))}</p>
+              <p className="shrink-0 tabular-nums">{moneyParts(taskTotal(t)).main}</p>
             </li>
           ))}
           <li className="flex items-center justify-between gap-4 p-4 font-medium">
             <span>Total, in USDC</span>
-            <span className="text-lg tabular-nums">{usd(totalCents)}</span>
+            <span className="text-lg tabular-nums">{money(totalCents)}</span>
           </li>
         </ul>
       </div>
@@ -162,7 +162,7 @@ async function ConcordiumPayRequest({ workerId, taskIds }: { workerId: string; t
   }
   const totalCents = toPay.tasks.reduce((sum, t) => sum + taskTotal(t), 0);
   const totalMicro = requirements.reduce((sum, r) => sum + BigInt(r.amount), BigInt(0)).toString();
-  const priced = (cents: number, micro: string) => `${usd(cents)} (${ccdText(micro)} test CCD)`;
+  const priced = (cents: number, micro: string) => (SHOWS_CCD ? `${ccdText(micro)} CCD (≈ ${usd(cents)})` : `${usd(cents)} (${ccdText(micro)} test CCD)`);
   // Checked before anything is signed: CCD sent for a task its limits refuse would sit in escrow.
   const overDay = totalCents > account.leftToday;
 

@@ -15,7 +15,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { LoadingPanel } from "@/components/loader";
 import { SITE } from "@/content/agent-guide";
 import { gatedEnv } from "@/server/addons";
-import { usd } from "@/lib/format";
+import { money, usd } from "@/lib/format";
 import { canBePaidOn } from "@/lib/rails";
 import { getDesk } from "@/server/desk";
 import { workerFromSession } from "@/server/session";
@@ -105,7 +105,7 @@ async function Setup({ params }: { params: Promise<{ id: string }> }) {
         <p className="text-muted-foreground">
           {near
             ? `This task pays ${usd(task.budget)} in USDC on NEAR. Connect your NEAR wallet once and you're paid there once it passes.`
-            : `This task pays ${usd(task.budget)} in tokens on Concordium. Connect your Concordium wallet once and you're paid there once it passes.`}
+            : `This task pays ${money(task.budget)} on Concordium. Connect your Concordium wallet once and you're paid there once it passes.`}
         </p>
       </div>
       <ol className="flex flex-col gap-5">

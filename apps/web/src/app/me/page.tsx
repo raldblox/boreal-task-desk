@@ -30,7 +30,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { attributeLabel, posterStatus, usd, when, workerHandle } from "@/lib/format";
+import { attributeLabel, money, moneyParts, posterStatus, usd, when, workerHandle } from "@/lib/format";
 import { NETWORK, SITE } from "@/content/agent-guide";
 import { gatedEnv, getAddons } from "@/server/addons";
 import { getConcordium, getDesk, getRails, paymentRails } from "@/server/desk";
@@ -326,7 +326,8 @@ async function Earnings() {
       {rows.map(({ label, money, note }) => (
         <div key={label} className="flex flex-col gap-5 rounded-2xl border bg-card p-6 md:p-8">
           <p className="text-sm text-muted-foreground">{label}</p>
-          <p className="text-5xl font-light tracking-[-0.04em] tabular-nums">{usd(money.paid)}</p>
+          <p className="text-5xl font-light tracking-[-0.04em] tabular-nums">{moneyParts(money.paid).main}</p>
+          {moneyParts(money.paid).aside && <p className="-mt-1 text-sm text-muted-foreground tabular-nums">{moneyParts(money.paid).aside}</p>}
           {label === "Paid to you" && perRail.length > 1 && (
             <ul className="flex flex-wrap gap-2">
               {perRail.map(([rail, m]) => (
@@ -341,11 +342,11 @@ async function Earnings() {
           <dl className="grid grid-cols-2 gap-4 border-t pt-4 text-sm">
             <div className="flex flex-col gap-1">
               <dt className="text-muted-foreground">On its way</dt>
-              <dd className="text-lg tabular-nums">{usd(money.settling)}</dd>
+              <dd className="text-lg tabular-nums">{moneyParts(money.settling).main}</dd>
             </div>
             <div className="flex flex-col gap-1">
               <dt className="text-muted-foreground">Held for you</dt>
-              <dd className="text-lg tabular-nums">{usd(money.upcoming)}</dd>
+              <dd className="text-lg tabular-nums">{moneyParts(money.upcoming).main}</dd>
             </div>
           </dl>
           {label === "Paid to you" && onChain.length > 0 && (
@@ -353,7 +354,7 @@ async function Earnings() {
               {onChain.map((p) => (
                 <li key={`${p.taskId}-${p.at.toISOString()}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
                   <span>
-                    <span className="tabular-nums">{usd(p.amount)}</span>{" "}
+                    <span className="tabular-nums">{moneyParts(p.amount).main}</span>{" "}
                     <span className="text-muted-foreground">
                       · {RAIL_LABEL[p.rail]} · {when(p.at)}
                     </span>
@@ -581,7 +582,7 @@ async function Integrations() {
           gives={[
             "Prove your age or country without sharing a document",
             "The Verified by Concordium badge",
-            `Post up to ${usd(POLICY.maxTaskBudget)} a task and ${usd(POLICY.maxAgentDailySpend)} a day`,
+            `Post up to ${money(POLICY.maxTaskBudget)} a task and ${money(POLICY.maxAgentDailySpend)} a day`,
             "Take tasks that need a proven age or country",
             ...(tokenPayouts ? ["Get paid in tokens to your own account"] : []),
           ]}
@@ -796,7 +797,7 @@ async function MyAgents() {
                 <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/40 bg-primary-soft/40 p-4">
                   <p className="text-sm">
                     <span className="font-medium">
-                      {agent.name} asks to pay {usd(a.total)}.
+                      {agent.name} asks to pay {money(a.total)}.
                     </span>{" "}
                     <span className="text-muted-foreground">Waits until {when(a.expiresAt)}.</span>
                   </p>
@@ -814,7 +815,7 @@ async function MyAgents() {
                       {o.awaitingFunding.length === 1 ? "1 task" : `${o.awaitingFunding.length} tasks`} from {agent.name} wait for payment
                     </span>{" "}
                     <span className="text-muted-foreground">
-                      ({usd(o.awaitingFunding.reduce((sum, t) => sum + t.total, 0))}). Nothing is checked or shown to workers until it&apos;s paid.
+                      ({money(o.awaitingFunding.reduce((sum, t) => sum + t.total, 0))}). Nothing is checked or shown to workers until it&apos;s paid.
                     </span>
                   </p>
                   <Link
@@ -838,7 +839,7 @@ async function MyAgents() {
                   ).map(([label, cents]) => (
                     <div key={label} className="flex flex-col gap-0.5">
                       <dt className="text-xs text-muted-foreground">{label}</dt>
-                      <dd className="text-2xl font-light tracking-tight tabular-nums">{usd(cents)}</dd>
+                      <dd className="text-2xl font-light tracking-tight tabular-nums">{moneyParts(cents).main}</dd>
                     </div>
                   ))}
                 </dl>
@@ -890,7 +891,7 @@ async function MyAgents() {
                               {p.test ? " · test money" : ""}
                             </span>
                             <span className="shrink-0 tabular-nums">
-                              {usd(p.amount)} <span className="text-muted-foreground">{paymentState(p.taskStatus)}</span>
+                              {moneyParts(p.amount).main} <span className="text-muted-foreground">{paymentState(p.taskStatus)}</span>
                             </span>
                           </li>
                         ))}
@@ -1017,7 +1018,7 @@ async function PostedTasks() {
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <p className="truncate text-base font-medium">{task.description}</p>
                   <p className="text-xs text-muted-foreground">
-                    {usd(taskTotal(task))} · posted {when(task.createdAt)}
+                    {moneyParts(taskTotal(task)).main} · posted {when(task.createdAt)}
                   </p>
                 </div>
                 <Badge variant={status.tone} className="shrink-0">

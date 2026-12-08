@@ -26,7 +26,7 @@ import { RuleRefs } from "@/components/rule-refs";
 import { CaptureSummary } from "@/components/capture-summary";
 import { TrackRecordLine } from "@/components/track-record";
 import { LoadingPanel } from "@/components/loader";
-import { attributeLabel, posterStatus, usd, when } from "@/lib/format";
+import { attributeLabel, money, moneyParts, posterStatus, SHOWS_CCD, usd, when } from "@/lib/format";
 import { gatedEnv } from "@/server/addons";
 import { getDesk, getRails } from "@/server/desk";
 import { EXPLORER, txUrl } from "@/server/explorer";
@@ -82,7 +82,7 @@ async function OnChain({ requester, task }: { requester: { role: "requester"; ag
         {rows.map((r) => (
           <li key={r.url} className="flex items-center justify-between gap-3">
             <span>
-              {r.what} <span className="tabular-nums text-muted-foreground">{usd(r.amount)}</span>
+              {r.what} <span className="tabular-nums text-muted-foreground">{moneyParts(r.amount).main}</span>
             </span>
             <TxLink href={r.url}>{EXPLORER[rail]}</TxLink>
           </li>
@@ -103,7 +103,7 @@ async function concordiumWalletPay(task: Task) {
     payTo: requirement.payTo,
     amount: requirement.amount,
     memoHex: walletFundingMemoHex(task.id),
-    label: `${usd(taskTotal(task))} (${ccdText(requirement.amount)} test CCD)`,
+    label: SHOWS_CCD ? `${ccdText(requirement.amount)} CCD (≈ ${usd(taskTotal(task))})` : `${usd(taskTotal(task))} (${ccdText(requirement.amount)} test CCD)`,
   };
 }
 
@@ -152,14 +152,14 @@ async function NextStep({ task, requester }: { task: Task; requester: { role: "r
       return (
         <div className="flex flex-col gap-5">
           <p className="text-sm text-muted-foreground">
-            Your turn: pay {usd(taskTotal(task))}
+            Your turn: pay {moneyParts(taskTotal(task)).main}
             {ways ? ` ${ways}` : ""}. It&apos;s held until the work passes. Once it&apos;s paid, boreal.work checks the task against its
             rulebook and opens it to workers.
           </p>
           {overDay && (
             <Alert variant="destructive">
               <AlertDescription>
-                That&apos;s more than you can pay today ({usd(account.leftToday)} left of your daily limit). Get verified on{" "}
+                That&apos;s more than you can pay today ({money(account.leftToday)} left of your daily limit). Get verified on{" "}
                 <Link href="/me" className="underline underline-offset-2">
                   My account
                 </Link>{" "}
@@ -277,7 +277,7 @@ async function NextStep({ task, requester }: { task: Task; requester: { role: "r
     case "disputed":
       return <p className="text-sm text-muted-foreground">With the dispute panel. Its decision is final, and the money stays held until then. The decision shows here; nothing is sent to you.</p>;
     case "final_pass":
-      return <p className="text-sm">Done. The worker was paid {usd(task.budget)}.</p>;
+      return <p className="text-sm">Done. The worker was paid {money(task.budget)}.</p>;
     case "final_fail":
       return (
         <p className="text-sm">
@@ -321,19 +321,20 @@ async function PostedTask({ params, searchParams }: Props) {
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
       <aside className="flex flex-col gap-5 rounded-2xl border bg-card p-5 lg:sticky lg:top-20 lg:order-2">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="text-5xl font-light tracking-[-0.04em] tabular-nums">{usd(taskTotal(task))}</p>
+          <p className="text-5xl font-light tracking-[-0.04em] tabular-nums">{moneyParts(taskTotal(task)).main}</p>
+          {moneyParts(taskTotal(task)).aside && <p className="-mt-1 text-sm text-muted-foreground tabular-nums">{moneyParts(taskTotal(task)).aside}</p>}
           <Badge variant={status.tone}>{status.label}</Badge>
         </div>
         <dl className="grid gap-1 text-sm">
           <div className="flex justify-between">
             <dt className="text-muted-foreground">Worker&apos;s pay</dt>
-            <dd className="tabular-nums">{usd(task.budget)}</dd>
+            <dd className="tabular-nums">{moneyParts(task.budget).main}</dd>
           </div>
           <div className="flex justify-between">
             <dt className="text-muted-foreground" title={`Covers ${SERVICE_FEE_COVERS}.`}>
               Service fee
             </dt>
-            <dd className="tabular-nums">{usd(task.platformFee + task.reviewFee)}</dd>
+            <dd className="tabular-nums">{moneyParts(task.platformFee + task.reviewFee).main}</dd>
           </div>
         </dl>
         {!task.test && (task.paymentRail === "near" || task.paymentRail === "concordium") && (
@@ -375,7 +376,7 @@ async function PostedTask({ params, searchParams }: Props) {
         {query.funded && (task.status === "posted" || task.status === "open") && (
           <Alert>
             <AlertDescription>
-              Paid. {task.paymentRail === "paypal" ? "PayPal holds" : "boreal.work's escrow holds"} {usd(taskTotal(task))} until the work passes.{" "}
+              Paid. {task.paymentRail === "paypal" ? "PayPal holds" : "boreal.work's escrow holds"} {money(taskTotal(task))} until the work passes.{" "}
               {task.status === "open" ? "Your task is open to workers." : screeningNote()}
             </AlertDescription>
           </Alert>

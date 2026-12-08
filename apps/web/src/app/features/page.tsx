@@ -7,7 +7,7 @@ import { RelatedQuestions } from "@/components/related-questions";
 import { GUIDE_FACTS } from "@/content/agent-guide";
 import { SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
 import { getRails } from "@/server/desk";
-import { PAY_ASSET } from "@/content/currency";
+import { PAY_ASSET, PAYS_IN_CCD } from "@/content/currency";
 
 export const metadata: Metadata = {
   title: "Features",
@@ -89,9 +89,17 @@ function inventory(f: {
         { name: "Status page", body: "Live checks on the desk and the services it depends on, in public.", href: "/status" },
         ...add(f.anchors, { name: "Anchored on-chain", body: "Salted hashes of the trail are anchored on Concordium. Nothing personal goes on-chain.", tag: "Concordium" }),
         ...add(f.privateReview, { name: "Private review", body: "Screening and review run inside a TEE, with a signed proof for every verdict.", tag: "NEAR AI" }),
+        // Named for what is actually held: CCD on a site that moves native CCD, stablecoins otherwise.
         ...add(f.nearRail || f.concordiumRail, {
-          name: "Stablecoin rails",
-          body: [f.nearRail && "USDC on NEAR", f.concordiumRail && "x402 tokens on Concordium"].filter(Boolean).join(" and ") + ", held in an escrow account apart from boreal.work's own money.",
+          name: !f.nearRail && PAYS_IN_CCD ? "CCD escrow" : "Stablecoin rails",
+          body:
+            [
+              f.nearRail && "USDC on NEAR",
+              f.concordiumRail &&
+                (PAYS_IN_CCD ? "CCD on Concordium, approved in the owner's Concordium Wallet or paid by the agent over x402" : `${PAY_ASSET} over x402 on Concordium`),
+            ]
+              .filter(Boolean)
+              .join(" and ") + ", held in an escrow account apart from boreal.work's own money.",
           tag: [f.nearRail && "NEAR", f.concordiumRail && "Concordium"].filter(Boolean).join(" · "),
         }),
       ],

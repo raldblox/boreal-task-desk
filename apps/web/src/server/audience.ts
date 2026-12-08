@@ -18,6 +18,16 @@ const PAYOUT: Record<string, string> = {
   evm: "in USDC, to your wallet",
 };
 
+/**
+ * Concordium is the whole story here: its add-on is on and PayPal is off (concordium.boreal.work).
+ * Pages then lead with Concordium (the badge, Concordium ID, CCD, anchors) instead of the neutral
+ * pitch the PayPal site uses.
+ */
+export function concordiumFirst(): boolean {
+  const addons = getAddons();
+  return addons.on("concordium") && !addons.paypal;
+}
+
 /** How a worker can be paid here, in the order the site prefers. */
 export function payoutWays(): string[] {
   return paymentRails().map((rail) => PAYOUT[rail]).filter((x): x is string => Boolean(x));

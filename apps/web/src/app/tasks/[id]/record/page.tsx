@@ -9,7 +9,7 @@ import { Container, PageHero, Panel } from "@/components/page";
 import { LoadingPanel } from "@/components/loader";
 import { TxLink } from "@/components/tx-link";
 import { buttonVariants } from "@/components/ui/button";
-import { usd, when } from "@/lib/format";
+import { money, when } from "@/lib/format";
 import { getDesk } from "@/server/desk";
 
 export const metadata: Metadata = {
@@ -104,7 +104,7 @@ async function Record({ params }: Props) {
         </Row>
         <Row label="Required proofs">{r.task.requiredAttributes.length ? r.task.requiredAttributes.map((a) => `${a.attribute}${a.value ? ` = ${a.value}` : ""}`).join(", ") : "none"}</Row>
         <Row label="Pay">
-          {usd(r.task.amounts.budget)} to the worker, {usd(r.task.amounts.platformFee)} platform fee, {usd(r.task.amounts.reviewFee)} review fee
+          {money(r.task.amounts.budget)} to the worker, {money(r.task.amounts.platformFee)} platform fee, {money(r.task.amounts.reviewFee)} review fee
         </Row>
         <Row label="Posted">{when(new Date(r.task.postedAt))} · rulebook v{r.task.rulebookVersion}</Row>
         <Row label="Outcome">{r.outcome.replace("_", " ")}</Row>
@@ -137,7 +137,7 @@ async function Record({ params }: Props) {
         <Row label="Funding">
           {r.funding ? (
             <>
-              {r.funding.amount !== null ? usd(r.funding.amount) : ""} on {r.funding.rail ?? "test money"}, {when(new Date(r.funding.at))} <TxLink href={r.funding.explorer} />
+              {r.funding.amount !== null ? money(r.funding.amount) : ""} on {r.funding.rail ?? "test money"}, {when(new Date(r.funding.at))} <TxLink href={r.funding.explorer} />
             </>
           ) : (
             "Not funded"
@@ -170,7 +170,7 @@ async function Record({ params }: Props) {
         {r.payments.length === 0 && <Row label="—">No money moved</Row>}
         {r.payments.map((p) => (
           <Row key={`${p.kind}-${p.at}`} label={PAYMENT[p.kind] ?? p.kind}>
-            {usd(p.amount)} · {p.status} {p.explorer ? <TxLink href={p.explorer} /> : p.txHash ? mono(p.txHash) : null}
+            {money(p.amount)} · {p.status} {p.explorer ? <TxLink href={p.explorer} /> : p.txHash ? mono(p.txHash) : null}
           </Row>
         ))}
       </Block>

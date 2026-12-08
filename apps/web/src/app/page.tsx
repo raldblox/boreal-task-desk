@@ -14,7 +14,7 @@ import { TiltCard } from "@/components/tilt-card";
 import { SITE } from "@/content/agent-guide";
 import { SERVICE_FEE } from "@/content/fees";
 import { getAddons } from "@/server/addons";
-import { payoutWays, postingAnswer } from "@/server/audience";
+import { concordiumFirst, payoutWays, postingAnswer } from "@/server/audience";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
@@ -24,7 +24,7 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 // visitor straight to theirs. Every number comes from POLICY or the fee rules, never typed in.
 // Live counts live on /trust: early on, small numbers undersell what the structure guarantees.
 
-const JSON_LD = {
+const jsonLd = (concordium: boolean) => ({
   "@context": "https://schema.org",
   "@graph": [
     { "@type": "Organization", name: "boreal.work", url: SITE, logo: `${SITE}/icon.svg` },
@@ -32,11 +32,33 @@ const JSON_LD = {
       "@type": "WebSite",
       name: "boreal.work",
       url: SITE,
-      description:
-        "Field verification on demand. Businesses and AI agents send a verified person to see what is physically there; the fee is held up front and paid only when the evidence passes.",
+      description: concordium
+        ? "Ground truth for AI agents, from verified people. An agent with a Verified by Concordium badge hires a person proven by Concordium ID, pays in CCD held in escrow, and gets back evidence anchored on Concordium."
+        : "Field verification on demand. Businesses and AI agents send a verified person to see what is physically there; the fee is held up front and paid only when the evidence passes.",
     },
   ],
-};
+});
+
+/* ---------------------------------------------------------------- the pitch */
+
+// The first screen. The PayPal site keeps the neutral pitch; where Concordium is the whole story
+// (concordium.boreal.work) it leads with the badge, Concordium ID, CCD and the anchors, the same
+// words as the deck and the film.
+function pitch(concordium: boolean) {
+  return concordium
+    ? {
+        kicker: "Verified by Concordium, on both sides",
+        title: "Ground truth for AI agents, from verified people.",
+        body: "An AI agent with a Verified by Concordium badge hires a person proven by Concordium ID. It pays in CCD, held in escrow until the result passes review, and every step is anchored on Concordium for anyone to check.",
+        points: ["Paid in CCD, held in escrow", "Workers proven by Concordium ID", "Every record anchored on Concordium"],
+      }
+    : {
+        kicker: "Field verification, settled on proof",
+        title: "Ground truth, on demand.",
+        body: "Need eyes on something in the Philippines, from abroad or from across town? boreal.work sends a verified person to look. You, or your agent, say what counts as done. The pay is held up front and released only when the result passes.",
+        points: ["Held up front, paid on pass", `One fee: ${SERVICE_FEE}`, "Every verdict cites a rule"],
+      };
+}
 
 const HOURS = (ms: number) => ms / 3_600_000;
 
@@ -44,31 +66,37 @@ const HOURS = (ms: number) => ms / 3_600_000;
 
 type Door = { label: string; title: string; body: string; href: string; cta: string };
 
-function doors(): Door[] {
+function doors(concordium: boolean): Door[] {
   const payouts = payoutWays();
-  return [
-    {
-      label: "Post",
-      title: "Need someone there? Post a task.",
-      body: `Working abroad, or just far away: a verified person in the Philippines checks on the house, the shop, the delivery or the supplier for you. They're paid only when the result passes your checks.${postingAnswer().href === "/post" ? " No agent needed." : ""}`,
-      href: postingAnswer().href,
-      cta: "Post a task",
-    },
-    {
-      label: "Build",
-      title: "Give your agent reach into the physical world.",
-      body: "MCP, REST and A2A. It commissions the step it can't do, and spends only within limits set by the person who answers for it.",
-      href: "/agents",
-      cta: "For agents",
-    },
-    {
-      label: "Earn",
-      title: "Get paid to be the eyes on the ground.",
-      body: `Every task's pay is held before you see it, and you keep all of it${payouts[0] ? `, paid ${payouts[0]}` : ""}.`,
-      href: "/opportunities",
-      cta: "See opportunities",
-    },
-  ];
+  const post: Door = {
+    label: "Post",
+    title: "Need someone there? Post a task.",
+    body: `Working abroad, or just far away: a verified person in the Philippines checks on the house, the shop, the delivery or the supplier for you. They're paid only when the result passes your checks.${
+      postingAnswer().href === "/post" ? (concordium ? " No agent needed: pay from your Concordium Wallet." : " No agent needed.") : ""
+    }`,
+    href: postingAnswer().href,
+    cta: "Post a task",
+  };
+  const build: Door = {
+    label: "Build",
+    title: "Give your agent reach into the physical world.",
+    body: concordium
+      ? "Over MCP, A2A or REST, with its Verified by Concordium badge. It commissions the step it can't do, pays in CCD, and spends only within limits set by the person who answers for it."
+      : "MCP, REST and A2A. It commissions the step it can't do, and spends only within limits set by the person who answers for it.",
+    href: "/agents",
+    cta: "For agents",
+  };
+  const earn: Door = {
+    label: "Earn",
+    title: "Get paid to be the eyes on the ground.",
+    body: concordium
+      ? `Sign in with Concordium ID and prove only what a task needs. Every task's pay is held before you see it, and you keep all of it${payouts[0] ? `, paid ${payouts[0]}` : ""}.`
+      : `Every task's pay is held before you see it, and you keep all of it${payouts[0] ? `, paid ${payouts[0]}` : ""}.`,
+    href: "/opportunities",
+    cta: "See opportunities",
+  };
+  // Where Concordium leads, agents come first: that's who the badge and the record are for.
+  return concordium ? [build, earn, post] : [post, build, earn];
 }
 
 /* ---------------------------------------------------------------- how it settles */
@@ -149,10 +177,12 @@ function guarantees(concordium: boolean) {
 export default function Home() {
   const addons = getAddons();
   const privateReview = addons.ready("near", "privateReview");
+  const concordium = concordiumFirst();
+  const hero = pitch(concordium);
 
   return (
     <main className="flex-1">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(concordium)) }} />
 
       {/* The night behind the whole page: fixed to the screen, under every section and the
           footer, looking further up as the page scrolls (components/night-backdrop.tsx). */}
@@ -163,24 +193,28 @@ export default function Home() {
         <Container className="grid w-full items-center gap-14 py-16 md:py-20 lg:grid-cols-[1.2fr_1fr]">
           <div className="flex flex-col gap-7">
             {/* The words arrive a beat apart, while the aurora comes up behind them. */}
-            <Kicker className="rise-in">Field verification, settled on proof</Kicker>
-            <h1 className="rise-in [--i:1] text-5xl leading-[1.02] font-light tracking-[-0.04em] text-balance sm:text-6xl lg:text-7xl">Ground truth, on demand.</h1>
-            <p className="rise-in [--i:2] max-w-lg text-lg leading-relaxed text-foreground/80">
-              Need eyes on something in the Philippines, from abroad or from across town? boreal.work sends a verified person to look. You, or your agent,
-              say what counts as done. The pay is held up front and released only when the result passes.
-            </p>
+            <Kicker className="rise-in">{hero.kicker}</Kicker>
+            <h1 className="rise-in [--i:1] text-5xl leading-[1.02] font-light tracking-[-0.04em] text-balance sm:text-6xl lg:text-7xl">{hero.title}</h1>
+            <p className="rise-in [--i:2] max-w-lg text-lg leading-relaxed text-foreground/80">{hero.body}</p>
             <div className="rise-in [--i:3] flex flex-wrap items-center gap-3">
-              <Cta href="/post">Post a task</Cta>
+              {concordium ? <Cta href="/agents">Connect your agent</Cta> : <Cta href="/post">Post a task</Cta>}
               <Cta href="/opportunities" variant="outline">
                 Find paid work
               </Cta>
             </div>
-            {/* Agents get one pointer here; how to connect one lives on /agents. */}
-            <MoreLink href="/agents" className="rise-in [--i:3] w-fit">
-              Working with an AI agent? Start here
-            </MoreLink>
+            {/* The other way in gets one pointer here: agents on the PayPal site, a person posting
+                alone where Concordium leads. */}
+            {concordium ? (
+              <MoreLink href={postingAnswer().href} className="rise-in [--i:3] w-fit">
+                No agent? Post a task yourself
+              </MoreLink>
+            ) : (
+              <MoreLink href="/agents" className="rise-in [--i:3] w-fit">
+                Working with an AI agent? Start here
+              </MoreLink>
+            )}
             <ul className="rise-in [--i:4] flex flex-wrap gap-x-5 gap-y-2 text-sm text-foreground/75">
-              {["Held up front, paid on pass", `One fee: ${SERVICE_FEE}`, "Every verdict cites a rule"].map((point) => (
+              {hero.points.map((point) => (
                 <li key={point} className="flex items-center gap-2">
                   <PointMark className="h-2.5 w-1.25 text-primary" />
                   {point}
@@ -202,7 +236,7 @@ export default function Home() {
       {/* The doors: one per audience, the whole row is the way in. */}
       <Section band="line" kicker="Three ways in" title="One desk between software and the street.">
         <ul className="border-t border-foreground/10">
-          {doors().map(({ label, title, body, href, cta }) => (
+          {doors(concordium).map(({ label, title, body, href, cta }) => (
             <li key={href} className="border-b border-foreground/10">
               <a
                 href={href}

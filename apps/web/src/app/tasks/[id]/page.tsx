@@ -20,7 +20,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { RuleRefs } from "@/components/rule-refs";
 import { LoadingPanel } from "@/components/loader";
-import { attributeLabel, usd, when, WORKER_STATUS } from "@/lib/format";
+import { attributeLabel, money, moneyParts, when, WORKER_STATUS } from "@/lib/format";
 import { canBePaidOn, RAIL_LABEL } from "@/lib/rails";
 import { getDesk } from "@/server/desk";
 import { workerFromSession } from "@/server/session";
@@ -194,7 +194,7 @@ function NextStep({
       return (
         <div className="flex flex-col gap-1.5 text-muted-foreground">
           <p>
-            Passed. Your {usd(task.budget)} is held for you. It is paid when the {POLICY.objectionWindowMs / 3_600_000} hours to dispute end
+            Passed. Your {money(task.budget)} is held for you. It is paid when the {POLICY.objectionWindowMs / 3_600_000} hours to dispute end
             {windowEnds ? `, on ${when(windowEnds)}` : ""}, or at once if the requester accepts it early.
           </p>
           <p className="text-sm">
@@ -231,8 +231,8 @@ function NextStep({
       return (
         <p className="font-medium">
           {task.test
-            ? `Paid ${usd(task.budget)} in test money.`
-            : `Paid ${usd(task.budget)} to your ${task.paymentRail === "concordium" ? "Concordium account" : task.paymentRail === "near" ? "NEAR account" : "PayPal"}.`}{" "}
+            ? `Paid ${money(task.budget)} in test money.`
+            : `Paid ${money(task.budget)} to your ${task.paymentRail === "concordium" ? "Concordium account" : task.paymentRail === "near" ? "NEAR account" : "PayPal"}.`}{" "}
           <Link href="/me" className="font-normal text-primary underline-offset-4 hover:underline">
             See your earnings
           </Link>
@@ -325,7 +325,8 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
       <aside className="flex flex-col gap-5 rounded-2xl border bg-card p-5 lg:sticky lg:top-20 lg:order-2">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="text-5xl font-light tracking-[-0.04em] tabular-nums text-primary">{usd(task.budget)}</p>
+          <p className="text-5xl font-light tracking-[-0.04em] tabular-nums text-primary">{moneyParts(task.budget).main}</p>
+          {moneyParts(task.budget).aside && <p className="-mt-1 text-sm text-muted-foreground tabular-nums">{moneyParts(task.budget).aside}</p>}
           <Badge variant={status.tone}>{status.label}</Badge>
         </div>
         <TaskProgress status={task.status} />

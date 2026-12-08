@@ -9,7 +9,7 @@ import { LoadingPanel } from "@/components/loader";
 import { OwnerActionForm } from "@/components/owner-agent-controls";
 import { Container, EmptyState, MoreLink, PageHero } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
-import { usd, when } from "@/lib/format";
+import { money, moneyParts, when } from "@/lib/format";
 import { getDesk } from "@/server/desk";
 import { workerFromSession } from "@/server/session";
 
@@ -61,7 +61,8 @@ async function Approval({ params }: Props) {
           {status === "declined" && <Badge variant="outline">Declined</Badge>}
           {status === "expired" && <Badge variant="outline">Expired</Badge>}
         </div>
-        <p className="text-5xl font-light tracking-[-0.03em] tabular-nums">{usd(approval.total)}</p>
+        <p className="text-5xl font-light tracking-[-0.03em] tabular-nums">{moneyParts(approval.total).main}</p>
+        {moneyParts(approval.total).aside && <p className="-mt-2 text-sm text-muted-foreground tabular-nums">{moneyParts(approval.total).aside}</p>}
         <p className="text-muted-foreground">
           for {plural(tasks.length, "task")}, from your saved PayPal account.
         </p>
@@ -99,9 +100,9 @@ async function Approval({ params }: Props) {
             <p className="line-clamp-4 leading-relaxed">{task.description}</p>
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
               <span className="text-muted-foreground">
-                {usd(task.budget)} to the worker · due {when(task.deadline)}
+                {money(task.budget)} to the worker · due {when(task.deadline)}
               </span>
-              <span className="font-medium tabular-nums">{usd(task.total)} held</span>
+              <span className="font-medium tabular-nums">{money(task.total)} held</span>
             </div>
             {decided && funded.has(task.id) && <p className="text-sm text-primary">Paid for. It goes to screening, then to workers.</p>}
             {decided && failed.has(task.id) && (
@@ -115,7 +116,7 @@ async function Approval({ params }: Props) {
       {pending ? (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-start gap-3">
-            <OwnerActionForm action={decideApproval.bind(null, approval.id, "approve")} label={`Approve ${usd(approval.total)}`} variant="default" />
+            <OwnerActionForm action={decideApproval.bind(null, approval.id, "approve")} label={`Approve ${moneyParts(approval.total).main}`} variant="default" />
             <OwnerActionForm action={decideApproval.bind(null, approval.id, "decline")} label="Decline" />
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">

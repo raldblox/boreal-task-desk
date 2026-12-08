@@ -1,13 +1,29 @@
 import { existsSync } from "node:fs";
 
+import { readAddons } from "@boreal/core";
 import type { NextConfig } from "next";
 
 // Local development shares one env file at the workspace root (`vercel env pull .env.local`).
 const rootEnv = "../../.env.local";
 if (process.env.NODE_ENV !== "production" && existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
+/**
+ * How many CCD make a dollar, for showing amounts in CCD; empty where amounts show in dollars.
+ * A site shows CCD where Concordium is the only way to pay and it moves native CCD
+ * (concordium.boreal.work). Each site is its own build, so this is settled once here, from the
+ * site's own settings, and the server and the browser format money the same way (lib/format.ts).
+ */
+function ccdPerUsdShown(): string {
+  const addons = readAddons(process.env);
+  const token = (process.env.CONCORDIUM_TOKEN_ID?.trim() || "CCD").toUpperCase();
+  if (addons.paypal || !addons.on("concordium") || token !== "CCD") return "";
+  const rate = Number(process.env.CONCORDIUM_CCD_PER_USD);
+  return String(rate > 0 ? rate : 10);
+}
+
 const nextConfig: NextConfig = {
   /* config options here */
+  env: { BOREAL_CCD_PER_USD_SHOWN: ccdPerUsdShown() },
   cacheComponents: true,
   // Concordium's SDK loads WebAssembly and native gRPC at runtime, and ZKPassport's verifier its
   // WebAssembly prover; keep them out of the server bundle.

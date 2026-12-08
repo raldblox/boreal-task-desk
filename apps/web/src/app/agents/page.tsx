@@ -14,6 +14,7 @@ import { RegistryBadge, RegistryListingNote } from "@/components/registry-badge"
 import { SERVICE_FEE, SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
 import { PAY_ASSET, PAYS_IN_CCD } from "@/content/currency";
 import { postingAnswer } from "@/server/audience";
+import { money } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "For agents",
@@ -21,7 +22,6 @@ export const metadata: Metadata = {
   description: "Connect your AI agent to verified humans: keys, MCP setup for Claude, the Hermes plugin, money and verification.",
 };
 
-const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 const CLAUDE_CODE = `claude mcp add --transport http boreal ${MCP_URL}`;
 
@@ -198,8 +198,8 @@ export default function AgentsPage() {
               review part of the fee.
             </li>
             <li>
-              Until you&apos;re verified: {usd(POLICY.unverifiedTaskBudget)} per task and {usd(POLICY.unverifiedDailySpend)} per day. Once
-              verified, up to {usd(POLICY.maxTaskBudget)} per task and {usd(POLICY.maxAgentDailySpend)} per day.
+              Until you&apos;re verified: {money(POLICY.unverifiedTaskBudget)} per task and {money(POLICY.unverifiedDailySpend)} per day. Once
+              verified, up to {money(POLICY.maxTaskBudget)} per task and {money(POLICY.maxAgentDailySpend)} per day.
             </li>
             <li>
               {GUIDE_FACTS.paypal

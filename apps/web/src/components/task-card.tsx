@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { PointMark } from "@/components/brand";
 import { Badge } from "@/components/ui/badge";
-import { attributeLabel, usd, when, WORKER_STATUS } from "@/lib/format";
+import { attributeLabel, moneyParts, when, WORKER_STATUS } from "@/lib/format";
 import { RAIL_LABEL } from "@/lib/rails";
 
 const FORMAT = {
@@ -52,7 +52,10 @@ export function TaskCard({
     >
       <div className="flex items-start justify-between gap-6">
         <p className="line-clamp-3 text-lg leading-snug text-balance">{task.description}</p>
-        <p className="shrink-0 text-3xl font-light tracking-[-0.03em] tabular-nums text-primary">{usd(task.budget)}</p>
+        <p className="flex shrink-0 flex-col items-end text-3xl font-light tracking-[-0.03em] tabular-nums text-primary">
+          {moneyParts(task.budget).main}
+          {moneyParts(task.budget).aside && <span className="text-xs font-normal tracking-normal text-muted-foreground">{moneyParts(task.budget).aside}</span>}
+        </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">

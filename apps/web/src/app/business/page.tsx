@@ -8,9 +8,10 @@ import { RelatedQuestions } from "@/components/related-questions";
 import { RuleRef } from "@/components/rule-refs";
 import { CONTACT } from "@/content/contact";
 import { SERVICE_FEE, SERVICE_FEE_COVERS, SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
-import { USE_CASES, usd } from "@/content/use-cases";
+import { USE_CASES } from "@/content/use-cases";
 import { getAddons } from "@/server/addons";
 import { postingAnswer } from "@/server/audience";
+import { money, moneyParts } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "For business",
@@ -63,7 +64,7 @@ export default function BusinessPage() {
                 <span className="text-sm leading-relaxed text-muted-foreground">{body}</span>
                 <span className="mt-1 font-mono text-[0.7rem] tracking-[0.06em] text-primary/80">{stake}</span>
               </span>
-              <span className="shrink-0 text-xl font-light tabular-nums text-primary">{usd(pay)}</span>
+              <span className="shrink-0 text-xl font-light tabular-nums text-primary">{moneyParts(pay).main}</span>
             </li>
           ))}
         </ul>
@@ -115,9 +116,9 @@ export default function BusinessPage() {
                 <tbody>
                   {FEE_ROWS.map((pay) => (
                     <tr key={pay} className="border-b last:border-0">
-                      <td className="py-2.5 pr-4 font-medium">{usd(pay)}</td>
-                      <td className="py-2.5 pr-4 text-right">{usd(quoteFees(pay).total)}</td>
-                      <td className="py-2.5 text-right text-muted-foreground">{usd(quoteFees(pay, { reviewer: "requester" }).total)}</td>
+                      <td className="py-2.5 pr-4 font-medium">{moneyParts(pay).main}</td>
+                      <td className="py-2.5 pr-4 text-right">{moneyParts(quoteFees(pay).total).main}</td>
+                      <td className="py-2.5 text-right text-muted-foreground">{moneyParts(quoteFees(pay, { reviewer: "requester" }).total).main}</td>
                     </tr>
                   ))}
                 </tbody>

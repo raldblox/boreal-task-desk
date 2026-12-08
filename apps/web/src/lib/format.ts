@@ -1,6 +1,26 @@
 import type { TaskStatus } from "@boreal/core";
 
+/** An amount in dollars, always: the unit prices, limits and the ledger are kept in. */
 export const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+// On a site that moves native CCD (concordium.boreal.work), amounts show in CCD first. The rate is
+// settled per build in next.config.ts, so server and browser agree; elsewhere it's empty.
+const CCD_PER_USD = Number(process.env.BOREAL_CCD_PER_USD_SHOWN) || 0;
+
+/** This site shows amounts in CCD. */
+export const SHOWS_CCD = CCD_PER_USD > 0;
+
+const ccdNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+
+/** An amount in CCD at this site's rate: "21 CCD". Only meaningful where SHOWS_CCD. */
+export const ccd = (cents: number) => `${ccdNumber.format((cents / 100) * CCD_PER_USD)} CCD`;
+
+/** An amount as this site shows it: "21 CCD (≈ $2.10)" where it moves CCD, "$2.10" elsewhere. */
+export const money = (cents: number) => (SHOWS_CCD ? `${ccd(cents)} (≈ ${usd(cents)})` : usd(cents));
+
+/** For tight spots: the amount on its own ("21 CCD" or "$2.10") and the dollars beside it, if any. */
+export const moneyParts = (cents: number): { main: string; aside: string | null } =>
+  SHOWS_CCD ? { main: ccd(cents), aside: `≈ ${usd(cents)}` } : { main: usd(cents), aside: null };
 
 const dateTime = new Intl.DateTimeFormat("en-PH", {
   timeZone: "Asia/Manila",

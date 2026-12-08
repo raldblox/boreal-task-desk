@@ -8,9 +8,10 @@ import { DoorMemo } from "@/components/door-memo";
 import { Container, Cta, Figure, MoreLink, PageHero, Section } from "@/components/page";
 import { RelatedQuestions } from "@/components/related-questions";
 import { RuleRef } from "@/components/rule-refs";
-import { USE_CASES, usd } from "@/content/use-cases";
+import { USE_CASES } from "@/content/use-cases";
 import { orList, payoutWays, verifyWays } from "@/server/audience";
 import { getDesk } from "@/server/desk";
+import { moneyParts } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "Opportunities",
@@ -112,7 +113,7 @@ export default function OpportunitiesPage() {
                 <span className="font-medium">{title}</span>
                 <span className="text-sm leading-relaxed text-muted-foreground">{body}</span>
               </span>
-              <span className="shrink-0 text-xl font-light tabular-nums text-primary">{usd(pay)}</span>
+              <span className="shrink-0 text-xl font-light tabular-nums text-primary">{moneyParts(pay).main}</span>
             </li>
           ))}
         </ul>

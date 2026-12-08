@@ -4,6 +4,7 @@ import { LockKeyhole, RotateCcw, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { moneyParts } from "@/lib/format";
 
 type Sample = {
   task: string;
@@ -67,7 +68,6 @@ const SAMPLES: Sample[] = [
 ];
 
 const EVERY_MS = 5_500;
-const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 /**
  * The hero's sample task: cycles through real-world tasks and their verdicts, pausing while the
@@ -105,7 +105,10 @@ export function HeroTasks({ privateReview }: { privateReview: boolean }) {
       <div key={i} className={`flex flex-col gap-5 ${swapped ? "animate-in duration-500 fade-in slide-in-from-bottom-2" : ""}`} aria-live="polite">
         <div className="flex items-start justify-between gap-6">
           <p className="min-h-[4.5rem] text-lg leading-snug">{s.task}</p>
-          <p className="text-3xl font-light tracking-tight tabular-nums text-primary">{usd(s.pay)}</p>
+          <p className="flex shrink-0 flex-col items-end text-3xl font-light tracking-tight tabular-nums text-primary">
+            {moneyParts(s.pay).main}
+            {moneyParts(s.pay).aside && <span className="text-xs font-normal tracking-normal text-muted-foreground">{moneyParts(s.pay).aside}</span>}
+          </p>
         </div>
         <p className="-mt-2 font-mono text-xs tracking-[0.08em] text-primary">{s.stake}</p>
         <div className="flex flex-wrap gap-2">
@@ -128,7 +131,7 @@ export function HeroTasks({ privateReview }: { privateReview: boolean }) {
         </div>
         {s.outcome === "pass" ? (
           <p className="flex items-center gap-2 text-sm font-medium text-primary">
-            <Wallet className="size-4" aria-hidden /> Paid {usd(s.pay)} to the worker
+            <Wallet className="size-4" aria-hidden /> Paid {moneyParts(s.pay).main} to the worker
           </p>
         ) : (
           <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">

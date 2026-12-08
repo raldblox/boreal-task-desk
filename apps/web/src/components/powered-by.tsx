@@ -1,5 +1,6 @@
 import { ConcordiumLogo, NearLogo } from "@/components/chain-logos";
 import { PayPalLogo } from "@/components/paypal-brand";
+import { PAY_ASSET } from "@/content/currency";
 import { getAddons } from "@/server/addons";
 import { getRails } from "@/server/desk";
 
@@ -26,10 +27,11 @@ export function integrations(): Integration[] {
   if (addons.on("concordium")) {
     const parts = [
       addons.ready("concordium", "id") && "ID checks",
-      addons.ready("concordium", "rail") && "stablecoin escrow",
+      addons.ready("concordium", "rail") && `${PAY_ASSET} escrow`,
       addons.ready("concordium", "anchors") && "anchored records",
     ].filter((p): p is string => Boolean(p));
-    if (parts.length) out.push({ name: "Concordium", does: list(parts), logo: "concordium" });
+    // Where Concordium is the whole story (no PayPal), it comes first.
+    if (parts.length) out[addons.paypal ? "push" : "unshift"]({ name: "Concordium", does: list(parts), logo: "concordium" });
   }
   return out;
 }

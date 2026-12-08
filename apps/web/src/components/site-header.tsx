@@ -11,6 +11,7 @@ import { NavLinks } from "@/components/nav-links";
 import { GUIDE_FACTS, LIVE_SITE, NETWORK, SITE } from "@/content/agent-guide";
 import { workerHandle } from "@/lib/format";
 import { currentAdmin } from "@/server/admin";
+import { concordiumFirst } from "@/server/audience";
 import { demoMoney, getDesk } from "@/server/desk";
 import { workerFromSession } from "@/server/session";
 import { CONTACT } from "@/content/contact";
@@ -97,7 +98,9 @@ export function SiteFooter() {
         <div className="flex flex-col gap-4">
           <BorealLogo />
           <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
-            Verified humans for AI agents. Real-world tasks, held in escrow, paid when the result passes review.
+            {concordiumFirst()
+              ? "Verified humans for AI agents, on Concordium. Real-world tasks, paid in CCD, held in escrow until the result passes review."
+              : "Verified humans for AI agents. Real-world tasks, held in escrow, paid when the result passes review."}
           </p>
           <p className="text-xs text-muted-foreground">{NETWORK === "testnet" ? "Testnet: never real money." : "Live site."}</p>
         </div>

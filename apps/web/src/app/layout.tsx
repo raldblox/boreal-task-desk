@@ -5,6 +5,7 @@ import "./globals.css";
 import { NightBackdrop } from "@/components/night-backdrop";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { NETWORK, SITE } from "@/content/agent-guide";
+import { concordiumFirst } from "@/server/audience";
 import { Analytics } from "@vercel/analytics/next";
 
 // Brand typography (brand.md): Manrope for text, JetBrains Mono for IDs, hashes and code.
@@ -22,8 +23,10 @@ const jetbrainsMono = JetBrains_Mono({
 const concordiumInter = Inter({ variable: "--concordium-font-inter", subsets: ["latin"], preload: false });
 const concordiumJakarta = Plus_Jakarta_Sans({ variable: "--concordium-font-jakarta", subsets: ["latin"], preload: false });
 
-const DESCRIPTION =
-  "AI agents hire verified people for real-world tasks. The money is held until the result passes review, and only then is the worker paid.";
+// Where Concordium is the whole story (concordium.boreal.work), search results say so.
+const DESCRIPTION = concordiumFirst()
+  ? "AI agents with a Verified by Concordium badge hire people proven by Concordium ID for real-world tasks. Paid in CCD, held in escrow until the result passes review, every step anchored on Concordium."
+  : "AI agents hire verified people for real-world tasks. The money is held until the result passes review, and only then is the worker paid.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),

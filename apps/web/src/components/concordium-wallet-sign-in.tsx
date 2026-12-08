@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { ConcordiumLogo } from "@/components/chain-logos";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { finishProof, startWalletProof, walletSignIn } from "@/lib/concordium-proof";
@@ -49,13 +50,13 @@ export async function oncePromptCloses<T>(ask: () => Promise<T>, timeoutMs = 400
 type Status = "idle" | "connecting" | "signing" | "preparing" | "proving" | "verifying" | "missing";
 
 const LABEL: Record<Status, string> = {
-  idle: "Use Concordium Wallet for Web",
+  idle: "Sign in with Concordium Wallet for Web",
   connecting: "Connect in the wallet…",
   signing: "Sign the message in the wallet (free)…",
   preparing: "Preparing the request…",
   proving: "Approve the proof in the wallet…",
   verifying: "Checking your proof…",
-  missing: "Use Concordium Wallet for Web",
+  missing: "Sign in with Concordium Wallet for Web",
 };
 
 /**
@@ -121,8 +122,9 @@ export function ConcordiumWalletSignIn({ next = "/tasks", link = false, quiet = 
         disabled={busy}
         variant={quiet ? "ghost" : "outline"}
         size={quiet ? "sm" : "lg"}
-        className={quiet ? "h-auto w-full whitespace-normal py-2 text-sm text-muted-foreground" : "h-auto min-h-11 w-full whitespace-normal text-base"}
+        className={quiet ? "h-auto w-full whitespace-normal py-2 text-sm text-muted-foreground" : "h-auto min-h-11 w-full gap-2 whitespace-normal text-base"}
       >
+        {!quiet && <ConcordiumLogo className="size-4 shrink-0" />}
         {quiet && (status === "idle" || status === "missing")
           ? "On a computer? Use Concordium Wallet for Web"
           : link && (status === "idle" || status === "missing")
