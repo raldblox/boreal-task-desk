@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 
 import type { PayPalClient } from "./client";
-import { PayPalError } from "./client";
+import { errorFrom, PayPalError } from "./client";
 
 // Connecting PayPal accounts, outside any task:
 // - An owner saves their PayPal account for an agent (vault without purchase): a setup token
@@ -81,6 +81,25 @@ interface UserInfo {
   emails?: { value: string; primary?: boolean; confirmed?: boolean }[];
   /** PayPal sends it as a string ("true") or a boolean. */
   verified_account?: string | boolean;
+}
+
+/**
+ * The login scopes PayPal left off the user's token. PayPal grants only what the app's
+ * Log in with PayPal options allow, and then refuses userinfo; naming them says which option to tick.
+ */
+export function missingScopes(granted: string | undefined): string[] {
+  if (granted === undefined) return [];
+  const have = new Set(granted.split(/\s+/).filter(Boolean));
+  return LOGIN_SCOPES.split(" ").filter((s) => !have.has(s));
+}
+
+/** A failed login call, with PayPal's own error and debug id (never the token or the account's data). */
+async function failed(res: Response, what: string, missing: string[] = []): Promise<PayPalError> {
+  const paypal = await errorFrom(res);
+  const hint = missing.length
+    ? `; the app's Log in with PayPal options don't grant ${missing.join(", ")} (tick email address, PayPal account ID and account verification status)`
+    : "";
+  return new PayPalError(paypal.status, paypal.errorName, paypal.issues, `${what}: ${paypal.message}${hint}`, paypal.debugId);
 }
 
 export function createPayPalAccounts(options: PayPalAccountsOptions): PayPalAccounts {
@@ -166,13 +185,13 @@ export function createPayPalAccounts(options: PayPalAccountsOptions): PayPalAcco
         body: new URLSearchParams({ grant_type: "authorization_code", code }).toString(),
         signal: AbortSignal.timeout(20_000),
       });
-      if (!tokenRes.ok) throw new PayPalError(tokenRes.status, "LOGIN_FAILED", [], "PayPal didn't accept the login");
-      const { access_token } = (await tokenRes.json()) as { access_token: string };
+      if (!tokenRes.ok) throw await failed(tokenRes, "PayPal didn't accept the login");
+      const { access_token, scope } = (await tokenRes.json()) as { access_token: string; scope?: string };
       const infoRes = await http(`${options.baseUrl}/v1/identity/oauth2/userinfo?schema=paypalv1.1`, {
         headers: { Authorization: `Bearer ${access_token}` },
         signal: AbortSignal.timeout(20_000),
       });
-      if (!infoRes.ok) throw new PayPalError(infoRes.status, "USERINFO_FAILED", [], "PayPal didn't share the account's email");
+      if (!infoRes.ok) throw await failed(infoRes, "PayPal didn't share the account's details", missingScopes(scope));
       const info = (await infoRes.json()) as UserInfo;
       const email = info.emails?.find((e) => e.primary)?.value ?? info.emails?.[0]?.value ?? info.email;
       if (!email) throw new PayPalError(400, "NO_EMAIL", [], "PayPal didn't share the account's email; allow email when you log in");

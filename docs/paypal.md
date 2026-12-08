@@ -89,7 +89,8 @@ boreal.work's MCP server (`/api/mcp`) is the agent's side of the desk: `post_tas
 In the PayPal developer dashboard, under the app's **Log in with PayPal** options:
 
 - Return URL: `https://testnet.boreal.work/paypal/login/done` on the sandbox app, `https://boreal.work/paypal/login/done` on the live app (plus `http://localhost:3000/paypal/login/done` on the sandbox app for local runs).
-- Information requested: **Email**, **PayPal account ID (payer ID)** and **Account verification status**, matching the scopes above. Without the payer ID, sign-in is refused.
+- Information requested: **Email**, **PayPal account ID (payer ID)** and **Account verification status**, matching the scopes above. Without the payer ID, sign-in is refused. Tick them on the **live** app too: the sandbox and live apps have separate options, and under **Live** some need PayPal to approve them before they take effect (the dashboard shows them as pending).
+- When the options don't grant a scope, PayPal still logs the worker in, then refuses `userinfo` with `400 insufficient_scope`. The site says "PayPal didn't finish signing you in", and the Vercel log line `[paypal] log in failed` names the missing scopes and PayPal's debug id. Look up the debug id under the app's API calls in the dashboard.
 - Then set `PAYPAL_LOGIN=on` on that site. `BOREAL_PSEUDONYM_SECRET` keys the PayPal hash (the older `CONCORDIUM_PSEUDONYM_SECRET`, already set on both sites, still works).
 
 ## Known limits and next steps

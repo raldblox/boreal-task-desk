@@ -96,7 +96,8 @@ export function createPayPalClient(options: PayPalClientOptions): PayPalClient {
   };
 }
 
-async function errorFrom(res: Response): Promise<PayPalError> {
+/** PayPal's error answer as a PayPalError: REST errors (`name`, `details`) and OAuth ones (`error`, `error_description`). */
+export async function errorFrom(res: Response): Promise<PayPalError> {
   let body: { name?: string; message?: string; error?: string; error_description?: string; debug_id?: string; details?: { issue?: string; description?: string }[] } = {};
   try {
     body = (await res.json()) as typeof body;
@@ -106,7 +107,7 @@ async function errorFrom(res: Response): Promise<PayPalError> {
   const issues = (body.details ?? []).map((d) => d.issue ?? "").filter(Boolean);
   const name = body.name ?? body.error ?? `HTTP_${res.status}`;
   const detail = body.details?.[0]?.description ?? body.message ?? body.error_description ?? res.statusText;
-  return new PayPalError(res.status, name, issues, `PayPal ${name}${issues.length ? ` (${issues.join(", ")})` : ""}: ${detail}`, body.debug_id);
+  return new PayPalError(res.status, name, issues, `PayPal ${name}${issues.length ? ` (${issues.join(", ")})` : ""}: ${detail}`, body.debug_id ?? res.headers.get("paypal-debug-id") ?? undefined);
 }
 
 /** Minor units to PayPal's decimal string: 1234 -> "12.34". */

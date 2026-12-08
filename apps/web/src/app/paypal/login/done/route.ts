@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 
 import { DeskError } from "@boreal/desk";
+import { PayPalError } from "@boreal/paypal";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -59,8 +60,10 @@ export async function GET(request: Request) {
     if (error instanceof DeskError && error.code === "conflict") {
       outcome = `/me?paypal=${/another boreal account/.test(error.message) ? "taken" : "different"}`;
     } else {
-      // Never log the PayPal answer itself: it carries the account's email.
-      console.error("[paypal] log in failed", error instanceof Error ? error.message : "unknown error");
+      // Never log the PayPal answer itself: it carries the account's email. PayPal's error, its
+      // status and debug id (to look the call up in PayPal's API logs) carry none.
+      const paypal = error instanceof PayPalError ? ` (HTTP ${error.status}, debug id ${error.debugId ?? "none"})` : "";
+      console.error("[paypal] log in failed", `${error instanceof Error ? error.message : "unknown error"}${paypal}`);
       outcome = `${back}?paypal=failed`;
     }
   }

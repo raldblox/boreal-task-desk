@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createPayPalAccounts, paypalPseudonym } from "./accounts";
+import { createPayPalAccounts, missingScopes, paypalPseudonym } from "./accounts";
 import type { PayPalClient } from "./client";
 
 const calls: { method: string; path: string; body?: unknown }[] = [];
@@ -70,6 +70,34 @@ describe("connecting PayPal accounts", () => {
       state: "abc",
     });
     expect(await accounts.loggedIn({ code: "code-1" })).toEqual({ email: "maria@example.com", payerId: "PAYER1", verified: true });
+  });
+
+  it("says why PayPal refused the account's details, and which login options the app lacks", async () => {
+    const refusing: typeof fetch = async (input) => {
+      if (String(input).endsWith("/v1/oauth2/token")) return Response.json({ access_token: "user-token", scope: "openid" });
+      return Response.json(
+        { error: "insufficient_scope", error_description: "Access token does not have required scope" },
+        { status: 400, headers: { "paypal-debug-id": "dbg-1" } },
+      );
+    };
+    const login = createPayPalAccounts({ client, clientId: "c", clientSecret: "s", baseUrl: "https://api.paypal.test", webUrl: "https://www.paypal.test", fetch: refusing });
+    const error = await login.loggedIn({ code: "code-1" }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 400, errorName: "insufficient_scope", debugId: "dbg-1" });
+    expect(String((error as Error).message)).toMatch(/Access token does not have required scope/);
+    expect(String((error as Error).message)).toMatch(/don't grant email, https:\/\/uri.paypal.com\/services\/paypalattributes/);
+    expect(String((error as Error).message)).not.toContain("user-token");
+  });
+
+  it("reports PayPal's reason when it refuses the login code", async () => {
+    const refusing: typeof fetch = async () => Response.json({ error: "invalid_grant", error_description: "Authorization code expired" }, { status: 400 });
+    const login = createPayPalAccounts({ client, clientId: "c", clientSecret: "s", baseUrl: "https://api.paypal.test", webUrl: "https://www.paypal.test", fetch: refusing });
+    await expect(login.loggedIn({ code: "old" })).rejects.toThrow(/didn't accept the login: PayPal invalid_grant: Authorization code expired/);
+  });
+
+  it("lists only the login scopes PayPal left off", () => {
+    expect(missingScopes(undefined)).toEqual([]);
+    expect(missingScopes("openid email https://uri.paypal.com/services/paypalattributes")).toEqual([]);
+    expect(missingScopes("openid profile")).toEqual(["email", "https://uri.paypal.com/services/paypalattributes"]);
   });
 
   it("keeps only a keyed hash of the payer id", () => {
