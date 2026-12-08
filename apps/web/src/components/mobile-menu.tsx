@@ -13,8 +13,9 @@ import { cn } from "@/lib/utils";
 const MORE = [
   { href: "/features", label: "Features" },
   { href: "/rules", label: "Rulebook" },
-  { href: "/team", label: "Our agents" },
   { href: "/faq", label: "FAQ" },
+  { href: "/trust", label: "Trust" },
+  { href: "/agents.md", label: "Agent guide" },
 ];
 
 /**
@@ -48,7 +49,7 @@ export function MobileMenu() {
   }, [open]);
 
   return (
-    <div className="md:hidden">
+    <div className="lg:hidden">
       <button
         type="button"
         aria-expanded={open}

@@ -1,4 +1,5 @@
-import { ConcordiumLogo, NearLogo } from "@/components/chain-logos";
+import { ConcordiumWordmark, NearAiLogo } from "@/components/brand-logos";
+import { NearLogo } from "@/components/chain-logos";
 import { PayPalLogo } from "@/components/paypal-brand";
 import { PAY_ASSET } from "@/content/currency";
 import { getAddons } from "@/server/addons";
@@ -8,7 +9,7 @@ import { getRails } from "@/server/desk";
 // neutral ("held in escrow", "verified"); this row is where providers get named, and only the
 // ones that are actually on.
 
-type Integration = { name: string; does: string; logo?: "paypal" | "near" | "concordium" };
+type Integration = { name: string; does: string; logo?: "paypal" | "near" | "near-ai" | "concordium" };
 
 const list = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? ""));
 
@@ -17,13 +18,10 @@ export function integrations(): Integration[] {
   const rails = getRails();
   const out: Integration[] = [];
   if (rails.paypal) out.push({ name: "PayPal", does: "sign-in, payment holds and payouts", logo: "paypal" });
-  if (addons.on("near")) {
-    const parts = [
-      addons.ready("near", "rail") && "USDC escrow",
-      addons.ready("near", "privateReview") && "private AI review",
-    ].filter((p): p is string => Boolean(p));
-    if (parts.length) out.push({ name: "NEAR", does: list(parts), logo: "near" });
-  }
+  // NEAR AI (private review in a TEE) and NEAR the chain (USDC escrow) are different things, each
+  // shown with its own logo.
+  if (addons.ready("near", "privateReview")) out.push({ name: "NEAR AI", does: "private AI review", logo: "near-ai" });
+  if (addons.ready("near", "rail")) out.push({ name: "NEAR", does: "USDC escrow", logo: "near" });
   if (addons.on("concordium")) {
     const parts = [
       addons.ready("concordium", "id") && "ID checks",
@@ -36,7 +34,7 @@ export function integrations(): Integration[] {
   return out;
 }
 
-/** A quiet row of the integrations that are on: "Powered by PayPal · NEAR · Concordium". */
+/** A quiet row of the integrations that are on, each as its own logo: "Powered by PayPal · NEAR AI · Concordium". */
 export function PoweredBy({ className = "" }: { className?: string }) {
   const items = integrations();
   if (!items.length) return null;
@@ -50,20 +48,16 @@ export function PoweredBy({ className = "" }: { className?: string }) {
           // PayPal's colour logo is made for light grounds: its pill uses PayPal's own button grey.
           className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-medium ${logo === "paypal" ? "border-transparent bg-[#eeeeee]" : "bg-card text-foreground"}`}
         >
-          {logo === "paypal" ? (
+          {logo === "paypal" && <PayPalLogo className="h-3.5 w-auto" />}
+          {logo === "near-ai" && <NearAiLogo className="h-3 text-foreground" />}
+          {logo === "concordium" && <ConcordiumWordmark className="h-2.5 text-foreground" />}
+          {logo === "near" && (
             <>
-              <PayPalLogo className="h-3.5 w-auto" />
-              <span className="sr-only">: {does}</span>
-            </>
-          ) : null}
-          {logo === "near" && <NearLogo className="size-3" />}
-          {logo === "concordium" && <ConcordiumLogo className="size-3" />}
-          {logo !== "paypal" && (
-            <>
+              <NearLogo className="size-3" />
               {name}
-              <span className="sr-only">: {does}</span>
             </>
           )}
+          <span className="sr-only">: {does}</span>
         </span>
       ))}
     </div>

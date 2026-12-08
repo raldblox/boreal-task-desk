@@ -6,10 +6,12 @@ import { Suspense } from "react";
 
 import { cn } from "@/lib/utils";
 
+// Agents lead the nav: connecting yours (/agents) and the ones that run the desk (/team).
 export const NAV = [
+  { href: "/agents", label: "Connect your agent" },
+  { href: "/team", label: "Our agents" },
   { href: "/post", label: "Post a task" },
-  { href: "/opportunities", label: "Opportunities" },
-  { href: "/agents", label: "For agents" },
+  { href: "/opportunities", label: "Find work" },
 ];
 
 /** The main nav links: a clear tint on hover, and the current section stays highlighted. */

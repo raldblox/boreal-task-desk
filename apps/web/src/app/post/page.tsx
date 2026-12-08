@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { RelatedQuestions } from "@/components/related-questions";
-import { Container, Fold, PageHero } from "@/components/page";
+import { Container, Fold, MoreLink, PageHero } from "@/components/page";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { LoadingPanel } from "@/components/loader";
@@ -98,26 +98,27 @@ export default function PostPage() {
         title={<>Hand it to a verified human</>}
         lede={
           pay ? (
-            <>
-              You can post it yourself, right here: no AI agent needed. Or let your agent post it for you. Either way the worker is paid
-              only if the result meets your checks.
-            </>
+            <>Say what to check and what counts as done. The money is held when you post, and the worker is paid only if the result meets your checks.</>
           ) : (
             <>On this site an AI agent posts the task and pays for it, within limits you set. The worker is paid only if the result meets your checks.</>
+          )
+        }
+        actions={
+          pay && (
+            // Agents have their own page; this is the one pointer to it.
+            <MoreLink href="/agents">Using Claude or Hermes? Let it post for you</MoreLink>
           )
         }
       />
       <Container className="grid items-start gap-10 py-10 md:py-14 lg:grid-cols-[minmax(0,1fr)_340px] xl:gap-16">
         <div className="flex min-w-0 flex-col gap-8">
-          {pay && <TwoWays payHow={pay.how} />}
           <Suspense fallback={<LoadingPanel className="h-96" />}>
             <Form />
           </Suspense>
-          {pay && <ThroughYourAgent />}
         </div>
         <aside className="flex flex-col gap-6 rounded-2xl border bg-card p-6 lg:sticky lg:top-24">
           <div className="flex flex-col gap-1">
-            <p className="text-xl font-light tracking-tight">{pay ? "Posting it yourself" : "Posting through your agent"}</p>
+            <p className="text-xl font-light tracking-tight">{pay ? "What happens next" : "Posting through your agent"}</p>
             <p className="text-sm text-muted-foreground">Who does what, from now until the worker is paid.</p>
           </div>
           {pay ? <PostingGuide steps={selfSteps()} current="describe" /> : <PostingGuide steps={agentSteps()} current="link" here="Start here" />}
@@ -129,40 +130,5 @@ export default function PostPage() {
         </aside>
       </Container>
     </main>
-  );
-}
-
-/** The first thing on the page: you don't need an agent, and where the agent path is. */
-function TwoWays({ payHow }: { payHow: string }) {
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div className="flex flex-col gap-1.5 rounded-2xl border border-primary/50 bg-primary-soft/30 p-5">
-        <p className="text-xs font-medium text-primary">You are here</p>
-        <p className="font-semibold">Post it yourself</p>
-        <p className="text-sm text-muted-foreground">No agent needed. Fill in the form below, then pay {payHow}.</p>
-      </div>
-      <a href="#through-your-agent" className="group flex flex-col gap-1.5 rounded-2xl border bg-card p-5 transition-colors hover:border-primary/50">
-        <p className="text-xs font-medium text-muted-foreground">Or</p>
-        <p className="font-semibold group-hover:text-primary">Post through your AI agent</p>
-        <p className="text-sm text-muted-foreground">Your agent posts and pays within limits you set. Connect it once.</p>
-      </a>
-    </div>
-  );
-}
-
-function ThroughYourAgent() {
-  return (
-    <section id="through-your-agent" className="flex scroll-mt-24 flex-col gap-5 rounded-2xl border bg-card p-6">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-light tracking-tight">Or post through your AI agent</h2>
-        <p className="text-sm text-muted-foreground">
-          For an agent that needs things done in the physical world. You connect it once; after that it posts on its own.
-        </p>
-      </div>
-      <PostingGuide steps={agentSteps()} />
-      <Link href="/agents" className={buttonVariants({ variant: "outline", className: "w-fit" })}>
-        Set up your agent
-      </Link>
-    </section>
   );
 }

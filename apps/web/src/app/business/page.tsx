@@ -193,7 +193,7 @@ export default function BusinessPage() {
             description={concordium ? "Check any task's accountability record against its anchor on Concordium." : "Check any task's accountability record against its hash."}
           />
           <LinkTile href="/rules" icon={ScrollText} title="Rulebook" description="The rules every screening and verdict cites, versioned and public." />
-          <LinkTile href="/agents" icon={Link2} title="Let your agent post" description="MCP, REST and A2A. It spends only within the limits you set." />
+          <LinkTile href="/agents" icon={Link2} title="Let your agent post" description="Claude, Hermes or any MCP, A2A or REST client. It spends only within the limits you set." />
         </div>
       </Section>
 

@@ -64,9 +64,9 @@ export function SiteHeader() {
   return (
     <header data-site-header className="sticky top-0 z-40 border-b border-white/8 bg-background/55 text-foreground backdrop-blur-xl backdrop-saturate-150 supports-[backdrop-filter]:bg-background/30">
       <Container className="flex h-16 items-center justify-between gap-4">
-        <div className="flex items-center gap-8">
+        <div className="flex items-center gap-6 xl:gap-8">
           <BorealLogo />
-          <nav aria-label="Main" className="hidden items-center gap-1 text-sm md:flex">
+          <nav aria-label="Main" className="hidden items-center gap-1 text-sm lg:flex">
             <NavLinks />
           </nav>
         </div>
@@ -75,7 +75,7 @@ export function SiteHeader() {
             <Account />
           </Suspense>
           {/* It reads the path to mark the current page, which is only known at request time. */}
-          <Suspense fallback={<div className="size-10 md:hidden" />}>
+          <Suspense fallback={<div className="size-10 lg:hidden" />}>
             <MobileMenu />
           </Suspense>
         </div>
@@ -86,16 +86,28 @@ export function SiteHeader() {
 }
 
 const FOOTER = [
-  { heading: "Work", links: [{ href: "/opportunities", label: "Opportunities" }, { href: "/tasks", label: "Find tasks" }, { href: "/me", label: "My account" }, { href: "/signin", label: "Log in" }] },
-  { heading: "Post", links: [{ href: "/post", label: "Post a task" }, { href: "/agents", label: "For agents" }, { href: "/business", label: "For companies" }, { href: "/agents.md", label: "agents.md" }, { href: "/trust", label: "Trust" }] },
-  { heading: "boreal.work", links: [{ href: "/features", label: "Features" }, { href: "/faq", label: "FAQ" }, { href: "/rules", label: "Rulebook" }, { href: "/team", label: "Our agents" }, { href: "/roadmap", label: "Roadmap" }, { href: "/status", label: "Status" }, { href: "/privacy", label: "Privacy" }, { href: "/terms", label: "Terms" }, { href: CONTACT.page, label: "Contact us" }] },
+  {
+    heading: "Agents",
+    links: [
+      { href: "/agents", label: "Connect your agent" },
+      { href: "/agents#claude", label: "Claude" },
+      { href: "/agents#hermes", label: "Hermes Agent" },
+      { href: "/team", label: "Our agents" },
+      { href: "/agents.md", label: "Agent guide" },
+      { href: "/skill.md", label: "SKILL.md" },
+      { href: "/llms.txt", label: "llms.txt" },
+    ],
+  },
+  { heading: "Post", links: [{ href: "/post", label: "Post a task" }, { href: "/business", label: "For companies" }, { href: "/trust", label: "Trust" }, { href: "/verify", label: "Verify a record" }] },
+  { heading: "Work", links: [{ href: "/opportunities", label: "Find work" }, { href: "/tasks", label: "Open tasks" }, { href: "/me", label: "My account" }, { href: "/signin", label: "Log in" }] },
+  { heading: "boreal.work", links: [{ href: "/features", label: "Features" }, { href: "/faq", label: "FAQ" }, { href: "/rules", label: "Rulebook" }, { href: "/roadmap", label: "Roadmap" }, { href: "/status", label: "Status" }, { href: "/privacy", label: "Privacy" }, { href: "/terms", label: "Terms" }, { href: CONTACT.page, label: "Contact us" }] },
 ];
 
 export function SiteFooter() {
   return (
     <footer className="site-footer mt-auto border-t bg-card">
-      <Container className="grid gap-10 py-14 md:grid-cols-[1.4fr_repeat(3,1fr)]">
-        <div className="flex flex-col gap-4">
+      <Container className="grid grid-cols-2 gap-x-6 gap-y-10 py-14 lg:grid-cols-[1.4fr_repeat(4,1fr)]">
+        <div className="col-span-2 flex flex-col gap-4 lg:col-span-1">
           <BorealLogo />
           <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
             {concordiumFirst()

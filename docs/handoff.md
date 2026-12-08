@@ -34,6 +34,8 @@ Notes from the model doing deep technical work, for a cheaper model to carry out
 
 ### 16. Accountability record, /verify and /trust: the working minimum, to be designed
 
+- **Status:** `/trust` and `/verify` are in the footer now (the agents restructure). The rest is open.
+
 - **Where:** `apps/web/src/app/tasks/[id]/record/page.tsx` (the record), `apps/web/src/app/verify/page.tsx` and `verify-form.tsx` (`VerifyForm`), `apps/web/src/app/trust/page.tsx`, and the badge lines on `apps/web/src/app/tasks/[id]/page.tsx` and `components/task-card.tsx`.
 - **What's wrong:** they work but are plain. The record is a stack of label/value panels with long monospace hashes that wrap badly on a phone; the trail is a flat list; payments don't group by direction (into escrow, out to people). `/verify` shows its checks as a bare list, with no sense of the order they run in (record, chain, seal, anchor on Concordium). `/trust` is figures and two paragraphs; nothing explains the chain from a task to an on-chain anchor. Neither `/trust` nor `/verify` is linked from the header or footer yet.
 - **Done looks like:** the record reads as a timeline (asked, funded, screened, claimed, submitted, judged, paid, sealed) with hashes shortened and copyable; the verifier shows its four checks as steps that tick in order, with the CCDExplorer link prominent; `/trust` has one hand-built SVG showing task → hash chain → seal → Concordium anchor; `/trust` and `/verify` are in the footer. The task card's "Verified by Concordium" chip and the task page's registry link match the brand's badge style.

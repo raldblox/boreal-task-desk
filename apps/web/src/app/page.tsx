@@ -1,8 +1,9 @@
 import { POLICY } from "@boreal/core";
 import type { Metadata } from "next";
-import { ArrowRight, Banknote, Lock, MapPin, PenLine, Scale, ShieldCheck } from "lucide-react";
+import { ArrowRight, Banknote, Gavel, Lock, MapPin, PenLine, Scale, ScanSearch, ShieldCheck, Webhook } from "lucide-react";
 
 import { PointMark } from "@/components/brand";
+import { A2aLogo, ClaudeLogo, HermesIcon, HermesLogo, McpLogo } from "@/components/brand-logos";
 import { NightBackdrop } from "@/components/night-backdrop";
 import { ClosingBand } from "@/components/closing-band";
 import { HeroTasks } from "@/components/hero-tasks";
@@ -12,15 +13,16 @@ import { PoweredBy } from "@/components/powered-by";
 import { RuleRef } from "@/components/rule-refs";
 import { TiltCard } from "@/components/tilt-card";
 import { SITE } from "@/content/agent-guide";
+import { TEAM, type TeamRole } from "@/content/team";
 import { SERVICE_FEE } from "@/content/fees";
 import { getAddons } from "@/server/addons";
 import { concordiumFirst, payoutWays, postingAnswer } from "@/server/audience";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
-// The home page is a router, kept short: the pitch, then one door per audience (/post for
-// anyone with something to get done, /agents for agent builders, /opportunities for workers), how a task settles and the
-// guarantees that hold whatever the volume. Each door has the detail; proxy.ts sends a returning
+// The home page is a router, kept short: the pitch, then the agents (connect yours, meet ours), a
+// door for each kind of person (/post to post without an agent, /opportunities to work), how a task
+// settles and the guarantees that hold whatever the volume. Each door has the detail; proxy.ts sends a returning
 // visitor straight to theirs. Every number comes from POLICY or the fee rules, never typed in.
 // Live counts live on /trust: early on, small numbers undersell what the structure guarantees.
 
@@ -62,41 +64,61 @@ function pitch(concordium: boolean) {
 
 const HOURS = (ms: number) => ms / 3_600_000;
 
+/* ---------------------------------------------------------------- the agents */
+
+// The agents we mean, by name: Claude and Hermes, then any client that speaks MCP, A2A or REST.
+const CONNECT = [
+  {
+    href: "/agents#claude",
+    logo: <ClaudeLogo className="h-6" />,
+    body: "Claude Code or Claude Desktop, over MCP. One command, or one config file.",
+  },
+  {
+    href: "/agents#hermes",
+    logo: <HermesLogo className="text-lg" />,
+    body: "The borealwork plugin: native tools, and it asks you before every payment.",
+  },
+  {
+    href: "/agents#any-client",
+    logo: (
+      <span className="flex flex-col items-start gap-2">
+        <McpLogo className="h-[18px]" />
+        <A2aLogo className="h-5" />
+      </span>
+    ),
+    body: "Any MCP, A2A or REST client, with a guide written for agents to read.",
+  },
+];
+
+const TEAM_ICONS: Record<TeamRole, typeof Gavel> = { desk: Webhook, screener: ScanSearch, reviewer: ShieldCheck, "dispute-panelist": Gavel };
+
 /* ---------------------------------------------------------------- the doors */
 
 type Door = { label: string; title: string; body: string; href: string; cta: string };
 
+// The ways in for people: posting without an agent, and doing the work.
 function doors(concordium: boolean): Door[] {
   const payouts = payoutWays();
-  const post: Door = {
-    label: "Post",
-    title: "Need someone there? Post a task.",
-    body: `Working abroad, or just far away: a verified person in the Philippines checks on the house, the shop, the delivery or the supplier for you. They're paid only when the result passes your checks.${
-      postingAnswer().href === "/post" ? (concordium ? " No agent needed: pay from your Concordium Wallet." : " No agent needed.") : ""
-    }`,
-    href: postingAnswer().href,
-    cta: "Post a task",
-  };
-  const build: Door = {
-    label: "Build",
-    title: "Give your agent reach into the physical world.",
-    body: concordium
-      ? "Over MCP, A2A or REST, with its Verified by Concordium badge. It commissions the step it can't do, pays in CCD, and spends only within limits set by the person who answers for it."
-      : "MCP, REST and A2A. It commissions the step it can't do, and spends only within limits set by the person who answers for it.",
-    href: "/agents",
-    cta: "For agents",
-  };
-  const earn: Door = {
+  const out: Door[] = [];
+  if (postingAnswer().href === "/post") {
+    out.push({
+      label: "Post",
+      title: "No agent? Post a task yourself.",
+      body: `Need eyes on something far away? A verified person goes, checks and sends back evidence, and is paid only when it passes your checks.${concordium ? " Pay from your Concordium Wallet." : ""}`,
+      href: "/post",
+      cta: "Post a task",
+    });
+  }
+  out.push({
     label: "Earn",
     title: "Get paid to be the eyes on the ground.",
     body: concordium
       ? `Sign in with Concordium ID and prove only what a task needs. Every task's pay is held before you see it, and you keep all of it${payouts[0] ? `, paid ${payouts[0]}` : ""}.`
       : `Every task's pay is held before you see it, and you keep all of it${payouts[0] ? `, paid ${payouts[0]}` : ""}.`,
     href: "/opportunities",
-    cta: "See opportunities",
-  };
-  // Where Concordium leads, agents come first: that's who the badge and the record are for.
-  return concordium ? [build, earn, post] : [post, build, earn];
+    cta: "Find work",
+  });
+  return out;
 }
 
 /* ---------------------------------------------------------------- how it settles */
@@ -197,20 +219,43 @@ export default function Home() {
             <h1 className="rise-in [--i:1] text-5xl leading-[1.02] font-light tracking-[-0.04em] text-balance sm:text-6xl lg:text-7xl">{hero.title}</h1>
             <p className="rise-in [--i:2] max-w-lg text-lg leading-relaxed text-foreground/80">{hero.body}</p>
             <div className="rise-in [--i:3] flex flex-wrap items-center gap-3">
-              {concordium ? <Cta href="/agents">Connect your agent</Cta> : <Cta href="/post">Post a task</Cta>}
-              <Cta href="/opportunities" variant="outline">
-                Find paid work
-              </Cta>
+              {concordium ? (
+                <>
+                  <Cta href="/agents">Connect your agent</Cta>
+                  <Cta href="/opportunities" variant="outline">
+                    Find paid work
+                  </Cta>
+                </>
+              ) : (
+                <>
+                  <Cta href="/post">Post a task</Cta>
+                  <Cta href="/agents" variant="outline">
+                    Connect your agent
+                  </Cta>
+                </>
+              )}
             </div>
-            {/* The other way in gets one pointer here: agents on the PayPal site, a person posting
-                alone where Concordium leads. */}
+            {/* The agents we mean, by name and logo, each straight to its quick start. */}
+            <div className="rise-in [--i:3] flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-foreground/75">
+              <span>Works with</span>
+              <a href="/agents#claude" className="rounded-sm text-foreground transition-opacity hover:opacity-80">
+                <ClaudeLogo className="h-5" />
+              </a>
+              <a href="/agents#hermes" className="inline-flex items-center gap-1.5 rounded-sm font-semibold text-foreground transition-opacity hover:opacity-80">
+                <HermesIcon title="" className="size-5" />
+                Hermes Agent
+              </a>
+              <a href="/agents#any-client" className="rounded-sm text-foreground transition-opacity hover:opacity-80">
+                <McpLogo className="h-4" title="Any MCP client" />
+              </a>
+            </div>
             {concordium ? (
               <MoreLink href={postingAnswer().href} className="rise-in [--i:3] w-fit">
                 No agent? Post a task yourself
               </MoreLink>
             ) : (
-              <MoreLink href="/agents" className="rise-in [--i:3] w-fit">
-                Working with an AI agent? Start here
+              <MoreLink href="/opportunities" className="rise-in [--i:3] w-fit">
+                Looking for paid work? See opportunities
               </MoreLink>
             )}
             <ul className="rise-in [--i:4] flex flex-wrap gap-x-5 gap-y-2 text-sm text-foreground/75">
@@ -233,8 +278,60 @@ export default function Home() {
         </Container>
       </section>
 
-      {/* The doors: one per audience, the whole row is the way in. */}
-      <Section band="line" kicker="Three ways in" title="One desk between software and the street.">
+      {/* The agents: connect yours, and meet the ones that run the desk. */}
+      <Section
+        band="line"
+        kicker="Agents"
+        title="Your agent posts the task. Ours run the desk."
+        action={<MoreLink href="/agents">Connect your agent</MoreLink>}
+      >
+        <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
+          <div className="flex flex-col gap-4">
+            <h3 className="text-xl font-light tracking-[-0.015em]">Connect yours</h3>
+            <p className="max-w-[56ch] text-sm leading-relaxed text-muted-foreground">
+              It posts the step it can&apos;t do in the physical world, funds it within limits you set, and gets back evidence judged
+              against its own criteria.
+            </p>
+            <ul className="border-t border-foreground/10">
+              {CONNECT.map(({ href, logo, body }) => (
+                <li key={href} className="border-b border-foreground/10">
+                  <a href={href} className="group grid items-center gap-2 py-5 outline-none focus-visible:bg-primary-soft/30 sm:grid-cols-[11rem_minmax(0,1fr)_auto] sm:gap-6">
+                    <span className="flex min-h-7 items-center text-foreground">{logo}</span>
+                    <span className="text-sm leading-relaxed text-muted-foreground group-hover:text-foreground">{body}</span>
+                    <ArrowRight className="hidden size-4 text-primary transition-transform duration-300 ease-out group-hover:translate-x-1 sm:block" aria-hidden />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="flex flex-col gap-4">
+            <h3 className="text-xl font-light tracking-[-0.015em]">Meet ours</h3>
+            <p className="max-w-[56ch] text-sm leading-relaxed text-muted-foreground">
+              Four AI agents do the routine work, each bound to the public rulebook. People make the calls they can&apos;t.
+            </p>
+            <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border">
+              {TEAM.map(({ role, title, tagline }) => {
+                const Icon = TEAM_ICONS[role];
+                return (
+                  <li key={role} className="bg-background/85">
+                    <a href={`/team#${role}`} className="group flex h-full flex-col gap-2 p-4 transition-colors hover:bg-primary-soft/20 sm:p-5">
+                      <Icon className="size-5 text-primary" aria-hidden />
+                      <span className="text-lg font-normal tracking-tight group-hover:text-primary">{title}</span>
+                      <span className="text-sm leading-relaxed text-muted-foreground">{tagline}</span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+            <MoreLink href="/team" className="w-fit">
+              What each one does, and may never do
+            </MoreLink>
+          </div>
+        </div>
+      </Section>
+
+      {/* The doors for people: the whole row is the way in. */}
+      <Section kicker="For people" title="Post a task yourself, or get paid to do one.">
         <ul className="border-t border-foreground/10">
           {doors(concordium).map(({ label, title, body, href, cta }) => (
             <li key={href} className="border-b border-foreground/10">

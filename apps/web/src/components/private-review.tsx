@@ -1,6 +1,8 @@
 import { type PrivateInferenceProof, proofChecks } from "@boreal/brain";
 import { CheckCircle2, ExternalLink, LockKeyhole, XCircle } from "lucide-react";
 
+import { NearAiLogo } from "@/components/brand-logos";
+
 const VERIFIER = "https://github.com/nearai/nearai-cloud-verifier";
 const short = (hex: string, head = 8, tail = 6) => (hex.length > head + tail + 1 ? `${hex.slice(0, head)}…${hex.slice(-tail)}` : hex);
 
@@ -20,7 +22,7 @@ export function PrivateReviewNote({
   const line = (
     <span className="flex items-center gap-1.5">
       <LockKeyhole className="size-3.5 text-primary" aria-hidden />
-      Reviewed by private AI on NEAR AI Cloud · signed by <span className="font-mono">{short(review.signingAddress, 6, 4)}</span>
+      Reviewed by private AI on <NearAiLogo className="h-[0.8em] text-foreground" /> Cloud · signed by <span className="font-mono">{short(review.signingAddress, 6, 4)}</span>
     </span>
   );
   if (!proof) return <p className="text-xs text-muted-foreground">{line}</p>;

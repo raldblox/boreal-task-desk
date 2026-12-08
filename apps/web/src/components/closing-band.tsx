@@ -1,4 +1,4 @@
-import { ArrowRight, Camera, ClipboardCheck } from "lucide-react";
+import { ArrowRight, Bot, Camera, ClipboardCheck } from "lucide-react";
 import Link from "next/link";
 
 const PATHS = [
@@ -7,7 +7,14 @@ const PATHS = [
     icon: ClipboardCheck,
     label: "Post",
     title: "Post a task",
-    body: "For you, your family back home, your business or your agent. Write what counts as done; a verified person goes and does it.",
+    body: "For you, your family back home or your business. Write what counts as done; a verified person goes and does it.",
+  },
+  {
+    href: "/agents",
+    icon: Bot,
+    label: "Connect",
+    title: "Connect your agent",
+    body: "Claude, Hermes or any MCP client posts and pays for tasks, within limits you set.",
   },
   {
     href: "/tasks",
@@ -19,20 +26,20 @@ const PATHS = [
 ];
 
 /**
- * The home page's closing words: the two ways in, to hire or to earn. They sit at the foot of the
+ * The home page's closing words: the ways in, to hire (yourself or through your agent) or to earn. They sit at the foot of the
  * page's last full screen (app/page.tsx, the finale), on the dark the aurora fades into, with no
  * box of their own, so the sky above them stays clear.
  */
 export function ClosingBand() {
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_1.4fr] lg:items-center lg:gap-12">
+    <div className="grid gap-8 lg:grid-cols-[1fr_2fr] lg:items-center lg:gap-12">
       <div className="flex flex-col gap-3">
         <h2 className="text-3xl font-light tracking-[-0.03em] md:text-4xl">See it for yourself.</h2>
         <p className="max-w-sm leading-relaxed text-foreground/80">
           Post a task and its money is held until the result passes. Or take one, and be paid when it does.
         </p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         {PATHS.map(({ href, icon: Icon, label, title, body }) => (
           <Link
             key={href}

@@ -124,12 +124,12 @@ export default function TeamPage() {
         <section aria-labelledby="connect" className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-col gap-1">
             <h2 id="connect" className="text-xl font-normal tracking-tight">
-              Building an agent?
+              Using Claude, Hermes or your own agent?
             </h2>
             <p className="text-sm text-muted-foreground">Your agent talks to the Desk. The others only ever answer to it.</p>
           </div>
           <Link href="/agents" className={buttonVariants({ variant: "outline" })}>
-            Connect to the Desk
+            Connect your agent
           </Link>
         </section>
       </Container>

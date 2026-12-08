@@ -14,6 +14,7 @@ import { LoadingPanel } from "@/components/loader";
 import { PayPalLoginButton, PayPalMark } from "@/components/paypal-brand";
 import { CopyBlock } from "@/components/copy-block";
 import { LimitFields, OwnerActionForm } from "@/components/owner-agent-controls";
+import { NearAiLogo } from "@/components/brand-logos";
 import { ConcordiumLogo, NearLogo } from "@/components/chain-logos";
 import { EVM_CHAIN_NAMES, evmConnectMessage } from "@boreal/evm";
 import { ConnectConcordiumAccount, ConnectEvm, ConnectNear, FundAgentWallet } from "@/components/connect-wallet";
@@ -510,7 +511,7 @@ function FeatureCard({
 }: {
   logo: React.ReactNode;
   title: string;
-  by: string;
+  by: React.ReactNode;
   connected: boolean;
   /** The state once connected, in words: "Verified", "Connected". */
   status: string;
@@ -671,7 +672,7 @@ async function Integrations() {
         <FeatureCard
           logo={<LockKeyhole className="size-5" />}
           title="Private AI review"
-          by="with NEAR AI Cloud"
+          by={<span className="inline-flex items-center gap-1.5">with <NearAiLogo className="h-3 text-foreground" /> Cloud</span>}
           connected
           status="Included"
           gives={[

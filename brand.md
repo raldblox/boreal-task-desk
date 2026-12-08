@@ -185,6 +185,8 @@ Things arrive the way the aurora does: rising a little as they brighten. Never b
 
 - **PayPal** is shown only with PayPal's own files, loaded from PayPal and never redrawn, recoloured or self-hosted (`apps/web/src/components/paypal-brand.tsx`). "Log in with PayPal" follows PayPal's button guide: a pill in PayPal's light grey `#EEEEEE`, black text, PayPal's colour monogram on the left, at least 13 pt. It is the one place boreal.work shows another company's colours.
 - NEAR and Concordium appear as their own logos (`chain-logos.tsx`) in the "Powered by" row, and only where that integration is on.
+- Wherever a product or protocol is named (Claude, Hermes Agent, NEAR AI, MCP, A2A, x402, Concordium), show its own logo from `apps/web/src/components/brand-logos.tsx` (files in `apps/web/public/brands/`), taken from each company's published files and never redrawn. One-colour logos take the text colour; Claude's spark, NEAR AI's "AI" and A2A keep their own colours.
+- NEAR AI (private review) and NEAR the chain (wallets, USDC on NEAR) are different things: NEAR AI uses the NEAR AI logo (`NearAiLogo`), never the NEAR token mark.
 - Never put another company's mark inside the boreal.work mark or lockup.
 
 ## Social
