@@ -229,6 +229,12 @@ export interface Payments<R extends PaymentRequirement = PaymentRequirement> {
   confirmPayment(taskId: string, payment: unknown): Promise<ConfirmedPayment>;
   sponsoredTransfer(transfer: Transfer): Promise<{ txHash: string }>;
   escrowBalance(): Promise<number>;
+  /**
+   * On rails whose rate can change (native CCD): escrow's raw token balance and the current
+   * units per minor unit, both as decimal strings. The escrow check then weighs each task at
+   * the rate it was funded at.
+   */
+  escrowUnits?(): Promise<{ units: string; unitsPerMinor: string }>;
   /** Present on rails whose confirmed payments are holds. */
   holds?: PaymentHolds;
   /** Present on rails that can pay again from a saved payment method. */

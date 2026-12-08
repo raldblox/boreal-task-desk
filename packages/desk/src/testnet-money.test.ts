@@ -261,10 +261,13 @@ describe("native CCD, paid from the owner's Concordium Wallet", () => {
       concordium,
       addresses: { operating: "boreal-operating", reviewers: { "boreal-ai-reviewer": "reviewer-account" } },
     });
+    // Escrow still matches the ledger: the task counts at the rate it was funded at.
+    expect(await desk.reconcileEscrow()).toMatchObject({ gap: 0, short: 0 });
     await desk.screenTask(reviewer, task.id, { outcome: "ok" });
     await desk.cancelTask(requester, task.id);
     expect((await desk.drainOutbox(100)).failed).toBe(0);
     expect(sent).toEqual([`owner-wallet ${held}`]);
     expect(balances.get(ESCROW)).toBe(0n);
+    expect(await desk.reconcileEscrow()).toMatchObject({ expected: 0, actual: 0, gap: 0, short: 0 });
   });
 });

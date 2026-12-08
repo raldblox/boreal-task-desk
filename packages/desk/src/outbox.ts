@@ -431,9 +431,49 @@ export async function reconcileEscrow(
   payments: Payments,
   rail?: PaymentRail,
 ): Promise<{ expected: number; actual: number; gap: number; inFlight: number; short: number }> {
-  const [expected, actual, inFlight] = await Promise.all([ledgerEscrowBalance(db, rail), payments.escrowBalance(), inFlightTransfers(db, rail)]);
+  const [expected, actual, inFlight] = payments.escrowUnits
+    ? await inTokenUnits(db, await payments.escrowUnits(), rail)
+    : await Promise.all([ledgerEscrowBalance(db, rail), payments.escrowBalance(), inFlightTransfers(db, rail)]);
   const gap = actual - expected;
   return { expected, actual, gap, inFlight, short: Math.max(0, -gap - inFlight) };
+}
+
+/**
+ * The escrow check on a rail whose rate can change: each task's money counts at the rate it was
+ * funded at (older tasks at today's), compared with escrow's raw token balance, and all three
+ * figures are then shown in minor units at today's rate. Without this, a rate change would
+ * look like money missing from escrow.
+ */
+async function inTokenUnits(
+  db: Database,
+  escrow: { units: string; unitsPerMinor: string },
+  rail?: PaymentRail,
+): Promise<[expected: number, actual: number, inFlight: number]> {
+  const current = BigInt(escrow.unitsPerMinor);
+  if (current <= BigInt(0)) throw new Error("escrowUnits reported a rate of zero");
+  const rate = sql`coalesce(${tasks.fundingUnitsPerMinor}::numeric, ${current.toString()}::numeric)`;
+  const onRail = rail ? sql`coalesce(${tasks.paymentRail}, 'concordium') = ${rail}` : undefined;
+  const [[held], [moving]] = await Promise.all([
+    db
+      .select({
+        units: sql<string>`coalesce(sum(case
+          when ${ledgerEntries.toAccount} = 'escrow' then ${ledgerEntries.amount} * ${rate}
+          when ${ledgerEntries.fromAccount} = 'escrow' then -${ledgerEntries.amount} * ${rate}
+          else 0 end), 0)::text`,
+      })
+      .from(ledgerEntries)
+      .innerJoin(tasks, eq(tasks.id, ledgerEntries.taskId))
+      .where(and(eq(ledgerEntries.status, "settled"), eq(tasks.test, false), onRail)),
+    db
+      .select({ units: sql<string>`coalesce(sum((${outbox.payload}->>'amount')::numeric * ${rate}), 0)::text` })
+      .from(outbox)
+      .innerJoin(ledgerEntries, sql`${ledgerEntries.idempotencyKey} = ${outbox.payload}->>'ledgerKey'`)
+      .innerJoin(tasks, eq(tasks.id, ledgerEntries.taskId))
+      .where(and(inArray(outbox.kind, ["payout", "refund"]), isNull(outbox.doneAt), sql`${outbox.payload} ? 'sent'`, ne(ledgerEntries.status, "settled"), onRail)),
+  ]);
+  // Sums of whole units times whole rates are whole; drop any ".0" Postgres adds.
+  const minor = (units: string | undefined) => Number(BigInt((units ?? "0").split(".")[0]!) / current);
+  return [minor(held?.units), minor(escrow.units), minor(moving?.units)];
 }
 
 /**

@@ -340,7 +340,11 @@ export function questions(): FaqSection[] {
               <a href={CONTACT.page} className="text-primary underline-offset-4 hover:underline">
                 contact form
               </a>
-              , and a person replies by email. Or send a direct message to{" "}
+              , and a person replies by email. You can also email{" "}
+              <a href={`mailto:${CONTACT.email}`} className="text-primary underline-offset-4 hover:underline">
+                {CONTACT.email}
+              </a>{" "}
+              or send a direct message to{" "}
               <a href={CONTACT.url} target="_blank" rel="noreferrer" className="text-primary underline-offset-4 hover:underline">
                 {CONTACT.handle} on X
               </a>

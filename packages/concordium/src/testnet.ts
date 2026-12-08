@@ -394,6 +394,11 @@ export function createTestnetConcordium(config: TestnetConfig, options: TestnetO
         const [balance, unit] = await Promise.all([chain.tokenBalance(config.escrowAccount), scale()]);
         return Number(balance / unit);
       },
+
+      async escrowUnits() {
+        const [balance, unit] = await Promise.all([chain.tokenBalance(config.escrowAccount), scale()]);
+        return { units: balance.toString(), unitsPerMinor: unit.toString() };
+      },
     } : null,
 
     anchor: {
