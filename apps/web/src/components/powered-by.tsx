@@ -46,11 +46,12 @@ export function PoweredBy({ className = "" }: { className?: string }) {
           key={name}
           title={`${name}: ${does}`}
           // PayPal's colour logo is made for light grounds: its pill uses PayPal's own button grey.
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-medium ${logo === "paypal" ? "border-transparent bg-[#eeeeee]" : "bg-card text-foreground"}`}
+          className={`inline-flex items-center gap-1.5 h-7 rounded-full border px-3 font-medium ${logo === "paypal" ? "border-transparent bg-[#eeeeee]" : "bg-card text-foreground"}`}
         >
           {logo === "paypal" && <PayPalLogo className="h-3.5 w-auto" />}
-          {logo === "near-ai" && <NearAiLogo className="h-3 text-foreground" />}
-          {logo === "concordium" && <ConcordiumWordmark className="h-2.5 text-foreground" />}
+          {logo === "near-ai" && <NearAiLogo className="h-[11px] text-foreground" />}
+          {/* Concordium's letters are two thirds of its file's height (the O ring is taller): 16px matches NEAR AI's 11px letters. */}
+          {logo === "concordium" && <ConcordiumWordmark className="h-4 text-foreground" />}
           {logo === "near" && (
             <>
               <NearLogo className="size-3" />

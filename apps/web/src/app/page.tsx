@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { ArrowRight, Banknote, Gavel, Lock, MapPin, PenLine, Scale, ScanSearch, ShieldCheck, Webhook } from "lucide-react";
 
 import { PointMark } from "@/components/brand";
-import { A2aLogo, ClaudeLogo, HermesIcon, HermesLogo, McpLogo } from "@/components/brand-logos";
+import { A2aMark, ClaudeLogo, HermesIcon, HermesLogo, McpMark } from "@/components/brand-logos";
 import { NightBackdrop } from "@/components/night-backdrop";
 import { ClosingBand } from "@/components/closing-band";
 import { HeroTasks } from "@/components/hero-tasks";
@@ -67,6 +67,10 @@ const HOURS = (ms: number) => ms / 3_600_000;
 /* ---------------------------------------------------------------- the agents */
 
 // The agents we mean, by name: Claude and Hermes, then any client that speaks MCP, A2A or REST.
+/** A "Works with" entry: a 20px mark and its name, the same height as Claude's wordmark. */
+const agentLink =
+  "inline-flex h-6 items-center gap-2 rounded-sm text-[15px] font-semibold tracking-tight text-foreground transition-opacity hover:opacity-80";
+
 const CONNECT = [
   {
     href: "/agents#claude",
@@ -81,9 +85,15 @@ const CONNECT = [
   {
     href: "/agents#any-client",
     logo: (
-      <span className="flex flex-col items-start gap-2">
-        <McpLogo className="h-[18px]" />
-        <A2aLogo className="h-5" />
+      <span className="flex items-center gap-4">
+        <span className="inline-flex items-center gap-2 text-lg font-semibold tracking-tight">
+          <McpMark title="" className="size-6" />
+          MCP
+        </span>
+        <span className="inline-flex items-center gap-2 text-lg font-semibold tracking-tight">
+          <A2aMark title="" className="size-6" />
+          A2A
+        </span>
       </span>
     ),
     body: "Any MCP, A2A or REST client, with a guide written for agents to read.",
@@ -238,15 +248,17 @@ export default function Home() {
             {/* The agents we mean, by name and logo, each straight to its quick start. */}
             <div className="rise-in [--i:3] flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-foreground/75">
               <span>Works with</span>
-              <a href="/agents#claude" className="rounded-sm text-foreground transition-opacity hover:opacity-80">
-                <ClaudeLogo className="h-5" />
+              {/* Each is a 20px mark beside a name at the same height, so the three read as equals. */}
+              <a href="/agents#claude" className="inline-flex h-6 items-center rounded-sm text-foreground transition-opacity hover:opacity-80">
+                <ClaudeLogo className="h-[19px]" />
               </a>
-              <a href="/agents#hermes" className="inline-flex items-center gap-1.5 rounded-sm font-semibold text-foreground transition-opacity hover:opacity-80">
-                <HermesIcon title="" className="size-5" />
+              <a href="/agents#hermes" className={agentLink}>
+                <HermesIcon title="" className="size-5 rounded-[5px]" />
                 Hermes Agent
               </a>
-              <a href="/agents#any-client" className="rounded-sm text-foreground transition-opacity hover:opacity-80">
-                <McpLogo className="h-4" title="Any MCP client" />
+              <a href="/agents#any-client" className={agentLink}>
+                <McpMark title="" />
+                Any MCP client
               </a>
             </div>
             {concordium ? (
@@ -296,7 +308,7 @@ export default function Home() {
               {CONNECT.map(({ href, logo, body }) => (
                 <li key={href} className="border-b border-foreground/10">
                   <a href={href} className="group grid items-center gap-2 py-5 outline-none focus-visible:bg-primary-soft/30 sm:grid-cols-[11rem_minmax(0,1fr)_auto] sm:gap-6">
-                    <span className="flex min-h-7 items-center text-foreground">{logo}</span>
+                    <span className="flex h-8 items-center text-foreground">{logo}</span>
                     <span className="text-sm leading-relaxed text-muted-foreground group-hover:text-foreground">{body}</span>
                     <ArrowRight className="hidden size-4 text-primary transition-transform duration-300 ease-out group-hover:translate-x-1 sm:block" aria-hidden />
                   </a>

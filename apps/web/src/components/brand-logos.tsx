@@ -58,6 +58,11 @@ export const McpLogo = ({ className, title = "Model Context Protocol" }: LogoPro
   <MaskLogo src="/brands/mcp.svg" ratio={1338 / 195} title={title} className={className} />
 );
 
+/** MCP's mark alone, cropped from its logo file (public/brands/mcp-mark.svg), for rows that pair a mark with a name. */
+export const McpMark = ({ className, title = "Model Context Protocol" }: LogoProps) => (
+  <MaskLogo src="/brands/mcp-mark.svg" ratio={1} title={title} className={cn("size-5", className)} />
+);
+
 export const X402Logo = ({ className, title = "x402" }: LogoProps) => (
   <MaskLogo src="/brands/x402.svg" ratio={486.3 / 187.4} title={title} className={className} />
 );
@@ -70,6 +75,12 @@ export const ConcordiumWordmark = ({ className, title = "Concordium" }: LogoProp
 export function A2aLogo({ className, title = "A2A (Agent2Agent)" }: LogoProps) {
   // eslint-disable-next-line @next/next/no-img-element -- a small static SVG; next/image adds nothing here.
   return <img src="/brands/a2a.svg" alt={title} width={794} height={198} loading="lazy" decoding="async" className={cn("h-5 w-auto", className)} />;
+}
+
+/** A2A's mark alone, cropped from its logo file (public/brands/a2a-mark.svg), in its own blue. */
+export function A2aMark({ className, title = "A2A (Agent2Agent)" }: LogoProps) {
+  // eslint-disable-next-line @next/next/no-img-element -- a small static SVG; next/image adds nothing here.
+  return <img src="/brands/a2a-mark.svg" alt={title} width={205} height={198} loading="lazy" decoding="async" className={cn("inline-block size-5 shrink-0", className)} />;
 }
 
 /** Hermes Agent's app icon, its standard light tile (it stands out on the site's dark grounds). */
