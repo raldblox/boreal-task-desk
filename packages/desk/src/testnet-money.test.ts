@@ -84,7 +84,7 @@ beforeEach(async () => {
   requester = { role: "requester", agentId: (await seedAgent("badged-agent")).id };
 });
 
-function paying(tokenId: string) {
+function paying(tokenId: string, ccdPerUsd = 10) {
   return createTestnetConcordium(
     {
       network: "ccd:4221332d34e1694168c2a0c0b3fd0f27",
@@ -97,7 +97,7 @@ function paying(tokenId: string) {
       anchorAccount: "anchor-account",
       anchorKey: "",
       tokenId,
-      ccdPerUsd: 10,
+      ccdPerUsd,
       paymentSecret: "p".repeat(32),
     },
     {
@@ -233,5 +233,38 @@ describe("native CCD, paid from the owner's Concordium Wallet", () => {
     expect((await desk.drainOutbox(100)).failed).toBe(0);
     expect(sent).toEqual([`owner-wallet ${BigInt(quote.total) * 100_000n}`]);
     expect(await desk.reconcileEscrow()).toMatchObject({ expected: 0, actual: 0, gap: 0, short: 0 });
+
+    // Every entry names its rail and asset, so no total mixes CCD with another currency.
+    const entries = await db.select().from(ledgerEntries).where(eq(ledgerEntries.taskId, task.id));
+    expect(entries.length).toBeGreaterThan(1);
+    for (const entry of entries) expect(entry).toMatchObject({ rail: "concordium", asset: "CCD" });
+  });
+
+  it("refunds at the rate the task was funded at, even after the CCD rate changes", async () => {
+    const { task, quote } = await desk.postTask(requester, {
+      description: "Photograph item X on the shelf at the Manila shop, with its price tag visible.",
+      acceptanceCriteria: ["Photo shows item X on a shelf"],
+      requiredAttributes: [],
+      resultFormat: "photo",
+      budget: 1_000,
+      deadline: new Date(clock.getTime() + 24 * HOUR).toISOString(),
+    });
+    const funded = await ownerPays(task.id, quote.total);
+    expect(funded).toMatchObject({ fundingAsset: "CCD", fundingUnitsPerMinor: "100000" });
+    const held = BigInt(quote.total) * 100_000n;
+
+    // The operator doubles the rate while the task is open: 20 CCD to the dollar.
+    concordium = paying("CCD", 20);
+    desk = createDesk({
+      db,
+      now: () => clock,
+      concordium,
+      addresses: { operating: "boreal-operating", reviewers: { "boreal-ai-reviewer": "reviewer-account" } },
+    });
+    await desk.screenTask(reviewer, task.id, { outcome: "ok" });
+    await desk.cancelTask(requester, task.id);
+    expect((await desk.drainOutbox(100)).failed).toBe(0);
+    expect(sent).toEqual([`owner-wallet ${held}`]);
+    expect(balances.get(ESCROW)).toBe(0n);
   });
 });

@@ -73,12 +73,17 @@ async function railOfTask(db: Database, taskId: string | null | undefined): Prom
 }
 
 async function railOfLedgerKey(db: Database, key: string): Promise<PaymentRail | null> {
+  return (await fundingOfLedgerKey(db, key)).rail;
+}
+
+/** The rail a ledger entry's task was funded on, and the rate it was funded at. */
+async function fundingOfLedgerKey(db: Database, key: string): Promise<{ rail: PaymentRail | null; unitsPerMinor: string | null }> {
   const [row] = await db
-    .select({ rail: tasks.paymentRail })
+    .select({ rail: tasks.paymentRail, unitsPerMinor: tasks.fundingUnitsPerMinor })
     .from(ledgerEntries)
     .innerJoin(tasks, eq(tasks.id, ledgerEntries.taskId))
     .where(eq(ledgerEntries.idempotencyKey, key));
-  return row?.rail ?? null;
+  return { rail: row?.rail ?? null, unitsPerMinor: row?.unitsPerMinor ?? null };
 }
 
 const LEASE_MS = 5 * 60 * 1000;
@@ -230,7 +235,7 @@ async function send(
     case "payout":
     case "refund": {
       const transfer = row.payload as Transfer;
-      const rail = await railOfLedgerKey(db, transfer.ledgerKey);
+      const { rail, unitsPerMinor } = await fundingOfLedgerKey(db, transfer.ledgerKey);
       // A PayPal review fee with no payee set is boreal's own (boreal reviewed it): it already
       // sits in boreal's PayPal account from the capture, so record it there instead of sending.
       if (rail === "paypal" && transfer.to === "reviewer" && !(transfer.party && addresses.paypal?.reviewers?.[transfer.party])) {
@@ -245,6 +250,7 @@ async function send(
         to,
         amount: transfer.amount,
         idempotencyKey: sendKey(transfer.ledgerKey, transfer.attempt),
+        ...(unitsPerMinor ? { unitsPerMinor } : {}),
       });
       await db
         .update(ledgerEntries)

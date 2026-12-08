@@ -176,7 +176,7 @@ describe("testnet funding over x402", () => {
   it("settles a payment for the requirement it issued and reports minor units", async () => {
     const r = await c.payments.createPaymentRequest("task-1", 1_170);
     const settled = await c.payments.confirmPayment("task-1", paymentFor(r));
-    expect(settled).toEqual({ txHash: "f".repeat(64), amount: 1_170, payer: "payer" });
+    expect(settled).toEqual({ txHash: "f".repeat(64), amount: 1_170, payer: "payer", asset: "USDR", unitsPerMinor: "10000" });
     expect(facilitator.settle).toHaveBeenCalledOnce();
     expect(facilitator.settle.mock.calls[0]![1]).toMatchObject({ amount: "11700000", payTo: cfg.escrowAccount });
   });
@@ -311,7 +311,7 @@ describe("native CCD at a test rate", () => {
     it("confirms a finalized transfer to escrow with the task's memo, read from the chain", async () => {
       fake.walletTransfers.set(hash, sent());
       // The payer is the chain's sender, so a refund goes back to the owner's account.
-      expect(await ccd.payments.confirmPayment("task-1", { txHash: hash.toUpperCase() })).toEqual({ txHash: hash, amount: 1_170, payer: "owner-acct" });
+      expect(await ccd.payments.confirmPayment("task-1", { txHash: hash.toUpperCase() })).toEqual({ txHash: hash, amount: 1_170, payer: "owner-acct", asset: "CCD", unitsPerMinor: "100000" });
       expect(facilitator.settle).not.toHaveBeenCalled();
     });
 
@@ -448,7 +448,7 @@ describe("x402 facilitator on a signed agent transfer", () => {
     await expect(real.payments.confirmPayment("task-1", paymentFor(r, await signedTransfer(r, undefined, address())))).rejects.toThrow(/recipient_mismatch/);
     expect(submitted).toHaveLength(0);
 
-    expect(await real.payments.confirmPayment("task-1", paymentFor(r, await signedTransfer(r)))).toEqual({ txHash: "e".repeat(64), amount: 1_170, payer: payerAccount });
+    expect(await real.payments.confirmPayment("task-1", paymentFor(r, await signedTransfer(r)))).toEqual({ txHash: "e".repeat(64), amount: 1_170, payer: payerAccount, asset: "USDR", unitsPerMinor: "10000" });
     expect(submitted).toHaveLength(1);
   });
 });

@@ -122,7 +122,7 @@ export function createDevConcordium(options: DevConcordiumOptions): PayingConcor
         if (!equalStrings(signDevPayment(secret, requirement), p.signature)) {
           throw new DevConcordiumError("payment signature is invalid");
         }
-        return { txHash: devTxHash("fund", taskId, requirement.extra.nonce), amount: requirement.extra.minorUnits };
+        return { txHash: devTxHash("fund", taskId, requirement.extra.nonce), amount: requirement.extra.minorUnits, asset: requirement.asset };
       },
 
       async sponsoredTransfer(transfer) {

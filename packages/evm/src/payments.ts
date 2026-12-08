@@ -229,7 +229,7 @@ export function createEvmPayments(options: EvmPaymentsOptions): EvmPayments {
         throw new EvmPaymentError("the payment was submitted but isn't confirmed yet; try again in a minute");
       }
       if (result.status !== "success") throw new EvmPaymentError("the token refused the transfer");
-      return { txHash: hash, amount: Number(value / scale), payer: from };
+      return { txHash: hash, amount: Number(value / scale), payer: from, asset: token };
     },
 
     /** One transfer out of escrow per idempotency key, whatever is retried. */

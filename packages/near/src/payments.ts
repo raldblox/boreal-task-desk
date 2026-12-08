@@ -175,7 +175,7 @@ export function createNearPayments(options: NearPaymentsOptions): NearPayments {
       const units = fundingUnits(outcome, token, escrow.accountId, fundingMemo(taskId));
       if (units % scale !== BigInt("0")) throw new NearPaymentError("the amount isn't a whole number of cents");
       // The chain's own record of who signed it, not what the caller says: refunds go back there.
-      return { txHash: proof.txHash, amount: Number(units / scale), payer: outcome.signerId };
+      return { txHash: proof.txHash, amount: Number(units / scale), payer: outcome.signerId, asset: token };
     },
 
     async sponsoredTransfer(transfer) {

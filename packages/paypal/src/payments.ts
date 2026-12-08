@@ -110,6 +110,7 @@ export function createPayPalPayments(options: PayPalPaymentsOptions): PayPalPaym
       txHash: `paypal:order:${order.id}`,
       amount: fromValue(auth.amount.value),
       hold: auth.id,
+      asset: currency,
       ...(vaultId ? { vaultId } : {}),
     };
   }

@@ -249,6 +249,14 @@ export const tasks = pgTable(
     fundingPayer: text("funding_payer"),
     /** The rail the task was funded on; its payouts and refunds settle on the same rail. Null for test money. */
     paymentRail: paymentRail("payment_rail"),
+    /** What the funding was paid in (CCD, a token id, USD, USDC), as the rail reported it. Null for test money. */
+    fundingAsset: text("funding_asset"),
+    /**
+     * Token units per minor unit at funding (microCCD per cent at the CCD rate), as a decimal
+     * string. Payouts and refunds use it, so a later rate change never pays out more or less
+     * than was held. Null on rails with a fixed scale (PayPal) and for older tasks.
+     */
+    fundingUnitsPerMinor: text("funding_units_per_minor"),
     claimedBy: uuid("claimed_by").references(() => workers.id),
     claimExpiresAt: timestamp("claim_expires_at", { withTimezone: true }),
     /** When the current claim began: photos are checked against it (R4.3). */
@@ -337,7 +345,12 @@ export const ledgerEntries = pgTable(
     toAccount: ledgerAccount("to_account").notNull(),
     /** Who on the receiving side: an agent, worker or reviewer id. */
     party: text("party"),
+    /** Always US cents; `asset` is what actually moves on `rail`. */
     amount: integer("amount").notNull(),
+    /** The rail this money moves on, copied from its task. Null for test money. */
+    rail: paymentRail("rail"),
+    /** What moves on that rail (CCD, a token id, USD, USDC). Null for test money and older entries. */
+    asset: text("asset"),
     status: ledgerStatus("status").notNull().default("pending"),
     txHash: text("tx_hash"),
     ...timestamps,

@@ -40,6 +40,8 @@ export interface Transfer {
   amount: number;
   /** Ledger idempotency key; a repeated key must never send twice. */
   idempotencyKey: string;
+  /** The task's funding rate (`ConfirmedPayment.unitsPerMinor`); the rail's current rate if absent. */
+  unitsPerMinor?: string;
 }
 
 /**
@@ -184,6 +186,13 @@ export interface ConfirmedPayment {
   payer?: string;
   /** A payment method the payer saved with this payment, to fund later tasks without approval. */
   vaultId?: string;
+  /** What was paid (CCD, a token id, USD, USDC). */
+  asset?: string;
+  /**
+   * Token units per minor unit this payment was taken at, as a decimal string, on rails whose
+   * rate can change (native CCD). The task's payouts and refunds are sent at the same rate.
+   */
+  unitsPerMinor?: string;
 }
 
 /**

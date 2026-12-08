@@ -252,6 +252,11 @@ export function createTestnetConcordium(config: TestnetConfig, options: TestnetO
     return BigInt(10) ** BigInt(decimals - MINOR_DECIMALS);
   }
 
+  function unitsOf(unitsPerMinor: string): bigint {
+    if (!/^[1-9][0-9]*$/.test(unitsPerMinor)) throw new TestnetConcordiumError(`unitsPerMinor must be a positive integer, not ${unitsPerMinor}`);
+    return BigInt(unitsPerMinor);
+  }
+
   async function sendAndWait(tx: PreparedTransaction, what: string): Promise<string> {
     await tx.send();
     const outcome = await chain.waitFor(tx.txHash);
@@ -275,7 +280,7 @@ export function createTestnetConcordium(config: TestnetConfig, options: TestnetO
     }
     const unit = await scale();
     if (sent.amount % unit !== BigInt(0)) throw new TestnetConcordiumError("the amount isn't a whole number of cents at the test rate");
-    return { txHash: txHash.toLowerCase(), amount: Number(sent.amount / unit), payer: sent.sender };
+    return { txHash: txHash.toLowerCase(), amount: Number(sent.amount / unit), payer: sent.sender, asset: CCD, unitsPerMinor: unit.toString() };
   }
 
   return {
@@ -343,7 +348,15 @@ export function createTestnetConcordium(config: TestnetConfig, options: TestnetO
           throw new TestnetConcordiumError(`payment was not settled: ${settled.errorReason ?? "unknown reason"}`);
         }
         const payer = (settled as { payer?: unknown }).payer;
-        return { txHash: settled.transaction, amount: accepted.extra.minorUnits, ...(typeof payer === "string" && payer ? { payer } : {}) };
+        // The rate this payment was taken at is the one it was quoted at: the sealed amount over its cents.
+        const unitsPerMinor = BigInt(accepted.amount) / BigInt(accepted.extra.minorUnits);
+        return {
+          txHash: settled.transaction,
+          amount: accepted.extra.minorUnits,
+          asset: accepted.asset,
+          unitsPerMinor: unitsPerMinor.toString(),
+          ...(typeof payer === "string" && payer ? { payer } : {}),
+        };
       },
 
       /**
@@ -368,7 +381,8 @@ export function createTestnetConcordium(config: TestnetConfig, options: TestnetO
         }
         const tx = await chain.prepareTransfer({
           to: transfer.to,
-          amount: BigInt(transfer.amount) * (await scale()),
+          // At the task's funding rate, so what leaves escrow is exactly what came in for it.
+          amount: BigInt(transfer.amount) * (transfer.unitsPerMinor ? unitsOf(transfer.unitsPerMinor) : await scale()),
           memo: transferMemo(transfer.idempotencyKey),
         });
         await journal.save(transfer.idempotencyKey, { txHash: tx.txHash, expiry: tx.expiry } satisfies SentTransfer);

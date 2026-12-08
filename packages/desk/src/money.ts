@@ -13,6 +13,11 @@ export function taskTotal(task: Task): number {
   return task.budget + task.platformFee + task.reviewFee;
 }
 
+/** Every entry names the rail and asset its money moves on, so no total ever mixes two. */
+function railOf(task: Task) {
+  return { rail: task.paymentRail, asset: task.fundingAsset };
+}
+
 export const fundingKey = (taskId: string) => `${taskId}:fund`;
 
 /**
@@ -32,6 +37,7 @@ export async function recordFunding(
     toAccount: "escrow",
     party: task.agentId,
     amount: taskTotal(task),
+    ...railOf(task),
     status: payment.hold ? "pending" : "settled",
     txHash: payment.txHash,
     createdAt: at,
@@ -85,6 +91,7 @@ export async function settle(
         toAccount: m.to,
         party: m.party,
         amount: m.amount,
+        ...railOf(task),
         // Test money never moves on-chain: settled on the spot, with nothing sent.
         ...(task.test ? { status: "settled" as const, txHash: `test:${m.key}` } : {}),
         createdAt: at,

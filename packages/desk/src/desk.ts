@@ -834,6 +834,9 @@ export function createDesk({
           fundingPayer: settled!.payer ?? null,
           // Test money has no rail; real money settles where it came in.
           paymentRail: task.test ? null : ("vault" in payment ? "paypal" : (options.rail ?? defaultRail)),
+          fundingAsset: task.test ? null : (settled!.asset ?? null),
+          // Payouts and refunds go out at this rate, whatever the rail's rate is by then.
+          fundingUnitsPerMinor: task.test ? null : (settled!.unitsPerMinor ?? null),
         }),
         async after(tx, task, at) {
           await recordFunding(tx, task, settled!, at);
