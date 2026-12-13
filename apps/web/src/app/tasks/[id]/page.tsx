@@ -180,7 +180,7 @@ function NextStep({
                   ? `The requester reviews this by ${when(reviewBy)}. If they don't, boreal.work's reviewers decide.`
                   : "If the requester doesn't review in time, boreal.work's reviewers decide."}
             </p>
-            <p className="text-sm">The verdict shows here and on My account. Nothing is sent to you, so check back.</p>
+            <p className="text-sm">The verdict shows here and on My account. With <Link href="/alerts" className="font-medium text-primary underline-offset-4 hover:underline">alerts on</Link>, a notification tells you when it&apos;s decided.</p>
           </div>
         );
       }
@@ -189,7 +189,7 @@ function NextStep({
           {task.needsHuman
             ? "Submitted. The Reviewer couldn't pass it on its own, so a person at boreal.work is deciding. "
             : "Submitted. boreal.work's Reviewer is checking it against the checks above. "}
-          The verdict shows here and on My account; nothing is sent to you, so check back.
+          The verdict shows here and on My account. With <Link href="/alerts" className="font-medium text-primary underline-offset-4 hover:underline">alerts on</Link>, a notification tells you when it&apos;s decided.
         </p>
       );
     case "passed":
@@ -227,7 +227,7 @@ function NextStep({
     case "disputed":
       return (
         <p className="text-muted-foreground">
-          Disputed. A panel with a person on it is deciding, and its decision is final. The money stays held until then. The decision shows here; nothing is sent to you.
+          Disputed. A panel with a person on it is deciding, and its decision is final. The money stays held until then. The decision shows here, and with <Link href="/alerts" className="font-medium text-primary underline-offset-4 hover:underline">alerts on</Link> a notification tells you when it&apos;s made.
         </p>
       );
     case "final_pass":

@@ -26,6 +26,7 @@ import {
 } from "@boreal/db";
 
 import type { PushSender } from "./alerts";
+import { workAlertOn } from "./work-alerts";
 import type { Caller } from "./desk";
 import { DeskError } from "./errors";
 import { TEAM_LIMITS } from "./teams";
@@ -120,7 +121,7 @@ type Q = Database | Transaction;
 /** Queues a push to a worker about an invitation or an offer, if they have alerts on. */
 export async function queueHirePush(tx: Transaction, workerId: string, hire: { invite: string } | { offer: string }, at: Date): Promise<void> {
   const [sub] = await tx.select({ id: pushSubscriptions.id }).from(pushSubscriptions).where(eq(pushSubscriptions.workerId, workerId)).limit(1);
-  if (!sub) return;
+  if (!sub || !(await workAlertOn(tx, workerId, "hire"))) return;
   await tx.insert(outbox).values({ kind: "push", payload: { hire: { workerId, ...hire } }, nextAttemptAt: at, createdAt: at });
 }
 

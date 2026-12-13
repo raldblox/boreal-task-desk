@@ -127,7 +127,7 @@ function checkSubscription(input: unknown): BrowserSubscription {
   return { endpoint, keys: { p256dh, auth } };
 }
 
-function checkChoice(input: unknown): AlertChoice {
+function checkChoice(input: unknown, signedIn = false): AlertChoice {
   const choice = input as Partial<AlertChoice> | null;
   const remote = choice?.remote === true;
   let near: AlertNear | null = null;
@@ -143,7 +143,8 @@ function checkChoice(input: unknown): AlertChoice {
     }
     near = { label: text, lat: coarse(lat), lng: coarse(lng), radiusKm: radiusKm as number };
   }
-  if (!remote && !near) throw new DeskError("invalid", "choose remote tasks, a place, or both");
+  // Signed in, a browser may hear only about the person's own work, with no job alerts.
+  if (!remote && !near && !signedIn) throw new DeskError("invalid", "choose remote tasks, a place, or both");
   return { remote, near };
 }
 
@@ -267,7 +268,7 @@ export async function sendPush(db: Database, sender: PushSender, deliveryId: num
   const [recent] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(pushDeliveries)
-    .where(and(eq(pushDeliveries.subscriptionId, row.sub.id), gte(pushDeliveries.sentAt, new Date(at.getTime() - HOUR))));
+    .where(and(eq(pushDeliveries.subscriptionId, row.sub.id), eq(pushDeliveries.event, "job"), gte(pushDeliveries.sentAt, new Date(at.getTime() - HOUR))));
   if ((recent?.n ?? 0) >= ALERT_LIMITS.perHour) {
     await mark("capped");
     return "capped";
@@ -312,7 +313,7 @@ export function alertCommands(db: Database, now: () => Date) {
      */
     async saveAlerts(workerId: string | null, subscription: unknown, choice: unknown): Promise<AlertView> {
       const sub = checkSubscription(subscription);
-      const chosen = checkChoice(choice);
+      const chosen = checkChoice(choice, !!workerId);
       const at = now();
       return db.transaction(async (tx) => {
         if (workerId) {

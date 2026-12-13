@@ -25,7 +25,7 @@ export default function AlertsPage() {
       />
       <Container className="flex max-w-3xl flex-col gap-6 py-10 md:py-14">
         <Suspense fallback={<LoadingPanel className="h-40" />}>
-          <JobAlertsSlot title="Your job alerts" saySoWhenOff />
+          <JobAlertsSlot title="Your job alerts" saySoWhenOff withWorkSwitches />
         </Suspense>
         <p className="text-sm leading-relaxed text-muted-foreground">
           Alerts say only a task&apos;s pay and how it matched you. boreal.work keeps this browser&apos;s push address and your choices, and deletes them when you turn alerts off.

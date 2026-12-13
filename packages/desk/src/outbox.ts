@@ -19,6 +19,7 @@ import {
 
 import { fanOutJobAlert, type PushSender, sendPush } from "./alerts";
 import { sendHirePush } from "./hire";
+import { queueWorkPush, sendWorkPush, type WorkEvent } from "./work-alerts";
 import { fundingKey } from "./money";
 
 /** Where payouts go for accounts that aren't stored per person. */
@@ -273,10 +274,15 @@ async function send(
         idempotencyKey: sendKey(transfer.ledgerKey, transfer.attempt),
         ...(unitsPerMinor ? { unitsPerMinor } : {}),
       });
-      await db
-        .update(ledgerEntries)
-        .set({ status: "settled", txHash, updatedAt: at })
-        .where(eq(ledgerEntries.idempotencyKey, transfer.ledgerKey));
+      await db.transaction(async (tx) => {
+        const [entry] = await tx
+          .update(ledgerEntries)
+          .set({ status: "settled", txHash, updatedAt: at })
+          .where(eq(ledgerEntries.idempotencyKey, transfer.ledgerKey))
+          .returning({ taskId: ledgerEntries.taskId });
+        // A worker's pay on its way: tell them, with the change that records it.
+        if (transfer.to === "worker" && row.kind === "payout" && entry?.taskId) await queueWorkPush(tx, transfer.party, entry.taskId, "paid", at);
+      });
       return;
     }
     case "capture":
@@ -324,9 +330,15 @@ async function send(
       return;
     case "push": {
       if (!push) throw new Error("job alerts are not configured (VAPID keys)");
-      const payload = row.payload as { deliveryId?: number; hire?: { workerId: string; invite?: string; offer?: string } };
+      const payload = row.payload as {
+        deliveryId?: number;
+        hire?: { workerId: string; invite?: string; offer?: string };
+        work?: { workerId: string; taskId: string; event: WorkEvent };
+      };
       // Hire again: an invitation or an offer to one worker, sent to each browser they have alerts on.
       if (payload.hire) await sendHirePush(db, push, payload.hire, at);
+      // A worker's own work: a verdict, a dispute decided, pay sent, a team task assigned.
+      else if (payload.work) await sendWorkPush(db, push, payload.work, at);
       else await sendPush(db, push, payload.deliveryId!, at);
       return;
     }

@@ -110,7 +110,8 @@ export function JobAlerts({ publicKey, signedIn, title = "Get job alerts" }: { p
       if (!at) return setError("Paste a map link or coordinates for that place, like 14.60, 120.98.");
       near = { label: label.trim(), lat: at.lat, lng: at.lng, radiusKm: radius };
     }
-    if (!remote && !near) return setError("Choose remote tasks, a place, or both.");
+    // Signed in, a browser can take only notifications about the person's own work.
+    if (!remote && !near && !signedIn) return setError("Choose remote tasks, a place, or both.");
     setBusy(true);
     try {
       const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });

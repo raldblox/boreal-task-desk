@@ -9,6 +9,7 @@ import { workerFromSession } from "@/server/session";
 import { describeAlerts } from "@/lib/alerts";
 
 import { JobAlerts } from "./job-alerts";
+import { WorkAlertSwitches } from "./work-alert-switches";
 
 /** My account: the browsers this person gets job alerts in, each with a way to stop, and this browser's switch. */
 export async function AccountAlerts() {
@@ -18,7 +19,7 @@ export async function AccountAlerts() {
   const alerts = await getDesk().workerAlerts(worker.workerId);
   return (
     <section className="flex flex-col gap-5">
-      <BlockHeading title="Job alerts" description="Notifications when a paid task opens that fits you. Turn them off here, or from any alert." />
+      <BlockHeading title="Alerts" description="Notifications when a paid task opens that fits you, and about your own work. Turn them off here, or from any alert." />
       {alerts.length > 0 && (
         <ul className="flex flex-col divide-y rounded-2xl border bg-card">
           {alerts.map((a) => (
@@ -40,6 +41,7 @@ export async function AccountAlerts() {
           ))}
         </ul>
       )}
+      <WorkAlertSwitches hasBrowsers={alerts.length > 0} />
       <JobAlerts publicKey={publicKey} signedIn title={alerts.length ? "Alerts in this browser" : "Get job alerts"} />
     </section>
   );

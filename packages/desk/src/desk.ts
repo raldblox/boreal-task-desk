@@ -69,6 +69,7 @@ import { accountabilityCommands } from "./accountability";
 import { badgeCommands, badgeHolds, badgeStatusOf, lapsedRefusal } from "./badges";
 import { isTeamMember, teamCommands, teamIdsOf } from "./teams";
 import { hireCommands, queueHirePush } from "./hire";
+import { queueWorkPush, workAlertCommands, workEventOf } from "./work-alerts";
 
 export type Caller =
   | { role: "requester"; agentId: string }
@@ -290,6 +291,9 @@ export function createDesk({
       await options.after?.(tx, updated!, at);
       // A task screened open is now visible to workers: tell those who asked, through the outbox.
       if (task.status === "posted" && next.status === "open") await queueJobAlert(tx, updated!, at);
+      // The worker hears about their own work: a verdict, a dispute decided, a team task assigned.
+      const workEvent = workEventOf(event.type, updated!);
+      if (workEvent) await queueWorkPush(tx, updated!.claimedBy, updated!.id, workEvent, at);
       // A task offered to one worker tells only them.
       if (task.status === "posted" && next.status === "open" && updated!.offeredTo) await queueHirePush(tx, updated!.offeredTo, { offer: updated!.id }, at);
 
@@ -1417,6 +1421,8 @@ export function createDesk({
           .where(eq(tasks.id, taskId))
           .returning();
         await appendEvent(tx, { taskId, type: "flagged_for_human", actor: caller.role, payload: { reason }, at });
+        // A result waiting on a person: its worker hears it's in hand.
+        if (task.status === "submitted" && !task.needsHuman) await queueWorkPush(tx, task.claimedBy, taskId, "human", at);
         return updated!;
       });
     },
@@ -2020,7 +2026,7 @@ export function createDesk({
 
   // Object.assign is typed for up to three sources, so the read-only views go in as one.
   const owner = ownerCommands(db, now, (caller, taskId, approvalId) => commands.fundTask(caller, taskId, { vault: true }, { rail: "paypal", approvalId }));
-  return Object.assign(commands, { ...adminViews(db, now), ...consoleViews(db, now), ...insightsViews(db), ...owner, ...teams, ...hire }, { ...adminCommands(db, now, commands), ...controlCommands(db, now), ...passkeyCommands(db, now), ...accountCommands(db, now), ...contactCommands(db, now), ...alertCommands(db, now), ...trackRecordCommands(db) });
+  return Object.assign(commands, { ...adminViews(db, now), ...consoleViews(db, now), ...insightsViews(db), ...owner, ...teams, ...hire }, { ...adminCommands(db, now, commands), ...controlCommands(db, now), ...passkeyCommands(db, now), ...accountCommands(db, now), ...contactCommands(db, now), ...alertCommands(db, now), ...workAlertCommands(db, now), ...trackRecordCommands(db) });
 
   async function sweep(
     where: ReturnType<typeof and>,

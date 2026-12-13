@@ -22,3 +22,4 @@ export { ALERT_LIMITS, type AlertChoice, type AlertNear, type AlertPayload, type
 export { loadPushSender, type PushSettings, pushSettings } from "./push";
 export { coarseArea, HIRE_LIMITS, profileHandle, type PublicProfile } from "./hire";
 export { BOARD_COLUMNS, type BoardColumn, boardColumn, TEAM_LIMITS, type TeamRole } from "./teams";
+export { WORK_ALERT_KINDS, WORK_ALERT_LABELS, type WorkAlertKind } from "./work-alerts";

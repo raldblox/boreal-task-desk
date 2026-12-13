@@ -148,11 +148,13 @@ export default function PrivacyPage() {
           push service gave it (Google&apos;s, Mozilla&apos;s, Apple&apos;s or Microsoft&apos;s, depending on your browser), the keys that encrypt
           each alert so only your browser can read it, and what you chose: remote tasks, and a place you named with a distance. That place is
           a point you typed or pasted, rounded to about a kilometre; we never ask for your live location. If you&apos;re signed in, the alerts
-          are tied to your account; if not, only to that browser. We also keep which tasks we alerted you to and when, so no task alerts you
-          twice and nobody gets more than a few an hour.
+          are tied to your account; if not, only to that browser. Signed in, your browsers also hear about your own work: a review of your
+          result, a dispute decided, your pay sent, a team task assigned to you, an invitation or an offer. We keep which kinds you turned
+          off. We also keep which tasks we alerted you to and when, so nothing alerts you twice and nobody gets more than a few an hour.
         </p>
         <p>
-          An alert carries only a task&apos;s pay and how it matched you (remote, or how far from your place), never what the task is. Your
+          An alert carries only a task&apos;s pay and how it matched you (remote, or how far from your place), or what happened to your
+          work, never what the task is. Your
           browser&apos;s push service delivers it, encrypted. Turn alerts off from any alert, on the alerts page or on My account, and we delete
           all of it at once; we also delete it when the push service tells us the browser has stopped accepting alerts, and when you close your
           account.
