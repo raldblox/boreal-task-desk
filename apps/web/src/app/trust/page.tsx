@@ -48,7 +48,7 @@ async function Counts() {
   return (
     <div className="flex flex-col gap-5">
       <Panel className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        <Figure label="Verified workers" value={n(c.workers.verified)} hint={[`${n(c.workers.concordiumId)} with Concordium ID`, getAddons().on("zkpassport") && `${n(c.workers.zkPassport)} with ZKPassport`, getAddons().paypal && `${n(c.workers.paypalVerified)} PayPal-verified`].filter(Boolean).join(" · ")} />
+        <Figure label="Verified workers" value={n(c.workers.verified)} hint={[`${n(c.workers.concordiumId)} with Concordium ID`, getAddons().paypal && `${n(c.workers.paypalVerified)} PayPal-verified`].filter(Boolean).join(" · ")} />
         {concordium && <Figure label="Agents Verified by Concordium" value={n(c.agents.verified)} hint={`of ${n(c.agents.total)} agents · ${n(c.agents.lapsed)} with a lapsed badge, paused`} />}
         <Figure label="Funded tasks" value={n(c.tasks.funded)} hint={`${n(c.tasks.passed)} passed · ${n(c.tasks.failed)} failed · ${n(c.tasks.refusedAtScreening)} refused at screening`} />
         <Figure

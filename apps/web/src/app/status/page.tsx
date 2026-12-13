@@ -173,7 +173,7 @@ async function Checks() {
       <details className="group rounded-2xl border bg-card p-5">
         <summary className="cursor-pointer text-lg font-light tracking-[-0.015em] marker:text-primary">Integrations on this site</summary>
         <div className="mt-4">
-          <AddonsPanel addons={[addons.concordium, addons.near, addons.evm, addons.zkpassport]} source={addons.source} paypal={addons.paypal} />
+          <AddonsPanel addons={[addons.concordium, addons.near, addons.evm]} source={addons.source} paypal={addons.paypal} />
         </div>
       </details>
     </div>

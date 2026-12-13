@@ -23,7 +23,6 @@ type Props = { params: Promise<{ id: string }> };
 const VERIFIED_WITH: Record<string, string> = {
   concordium_id: "Concordium ID",
   concordium_account: "a Concordium account",
-  zkpassport: "ZKPassport",
   paypal_verified: "a PayPal account PayPal verified",
   paypal: "PayPal (not verified by PayPal)",
   near_account_signature: "a NEAR account signature",

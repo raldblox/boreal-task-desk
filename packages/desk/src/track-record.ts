@@ -14,7 +14,7 @@ export interface TrackRecord {
   overturnedFor: number;
   verifiedSince: Date | null;
   /** How they proved they're a person: no identity, only the kind of proof. */
-  proof: "concordium_id" | "passport" | "paypal" | "concordium_account" | "tester" | null;
+  proof: "concordium_id" | "paypal" | "concordium_account" | "tester" | null;
 }
 
 export function trackRecordCommands(db: Database) {
@@ -24,7 +24,6 @@ export function trackRecordCommands(db: Database) {
         .select({
           createdAt: workers.createdAt,
           concordiumRef: workers.concordiumRef,
-          passportRef: workers.passportRef,
           paypalVerified: workers.paypalVerified,
           concordiumWalletRef: workers.concordiumWalletRef,
           testMode: workers.testMode,
@@ -68,13 +67,11 @@ export function trackRecordCommands(db: Database) {
           ? "tester"
           : worker.concordiumRef
             ? "concordium_id"
-            : worker.passportRef
-              ? "passport"
-              : worker.paypalVerified
-                ? "paypal"
-                : worker.concordiumWalletRef
-                  ? "concordium_account"
-                  : null,
+            : worker.paypalVerified
+              ? "paypal"
+              : worker.concordiumWalletRef
+                ? "concordium_account"
+                : null,
       };
     },
   };

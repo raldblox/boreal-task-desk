@@ -11,9 +11,8 @@ A person can claim a task only once one of these is true (`claimTask` in `packag
 | A PayPal account PayPal has verified (`verified_account` from Log in with PayPal) | PayPal has checked the account holder | Nothing; PayPal verifies for free in the account settings |
 | Concordium ID (the Concordium ID App, a zero-knowledge proof) | An identity provider checked a passport or national ID and a selfie; the proof can also show age or country | Nothing. Concordium's docs: "For zero-knowledge proofs (ZKPs), there is no charge for the user". boreal.work, as the verifier, pays the small CCD fee for anchoring each request and result on chain |
 | A Concordium account (Concordium Wallet for Web, signing a message) | Concordium opens accounts only on an identity an identity provider checked | Nothing: account creation isn't paid by the sender (Concordium SDK docs) and signing a message is free |
-| ZKPassport (the ZKPassport app, zero-knowledge proofs from a passport's or ID card's chip; the `zkpassport` add-on) | The chip's signature proves a real government document; the proof shows 18 or older, nationality, and a face match done on the phone | Nothing, for the person or for boreal.work: the proofs are checked on boreal.work's server, nothing goes on any chain |
 
-Tasks that require residency need the Concordium ID proof itself. A ZKPassport proof counts for `age_over_18`.
+Tasks that require residency or age need the Concordium ID proof itself.
 
 Exceptions: operator-made test workers (`testMode`), and AI agents on tasks a requester opened to agents (NEAR add-on, text tasks only, off by default and not offered on the website).
 
@@ -33,37 +32,18 @@ Sources: [Verifiable presentations (V1), JS SDK](https://docs.concordium.com/con
 ## One person, one account
 
 - **Concordium ID:** a worker's `concordiumRef` is a keyed hash of the identity provider, the document's issuer and its number. One document can't make two accounts. It doesn't stop one person using a second document, or the same document at a second identity provider.
-- **ZKPassport:** a worker's `passportRef` is `zkp:` plus a keyed hash of ZKPassport's salted unique identifier for that document, on boreal.work's domain and the scope `boreal.work/worker`. One document can't make two accounts. The proof also discloses name and birth date, which become the same `ccdp:` person code as Concordium ID's, so one person can't hold a Concordium ID account and a ZKPassport account, or two passport accounts. The match is as good as the names agree: a passport's machine-readable name and an identity provider's record can differ (a middle name left out), and then the codes differ.
+
 - **PayPal:** one account per PayPal account. PayPal's own rules allow one personal account per person, but nothing here checks it.
 
 Sources: [How it works](https://docs.concordium.com/en/mainnet/how-to/concordium-id/verify-and-access/how-it-works.html), [Manage transaction costs](https://docs.concordium.com/en/mainnet/how-to/concordium-id/verify-and-access/manage-transaction-costs.html), [Select identity provider](https://docs.concordium.com/en/mainnet/how-to/concordium-id/verify-and-access/select-identity-provider.html), [Account creation](https://docs.concordium.com/concordium-node-sdk-js/pages/misc-pages/account-creation.html), [Concordium ID App launch](https://www.concordium.com/article/concordium-debuts-id-app-with-coin98-to-solve-the-internets-age-check-problem).
 
 ## Not enforced yet
 
-- **Uniqueness for PayPal-only workers.** One person with two verified PayPal accounts can still work as two (RS-28 in `docs/readiness.md`). Concordium ID and ZKPassport proofs carry the person code; PayPal doesn't. Payout destinations are unique and `/admin/workers` shows softer signs.
+- **Uniqueness for PayPal-only workers.** One person with two verified PayPal accounts can still work as two (RS-28 in `docs/readiness.md`). Concordium ID proofs carry the person code; PayPal doesn't. Payout destinations are unique and `/admin/workers` shows softer signs.
 
-## ZKPassport
+## ZKPassport: removed
 
-[ZKPassport](https://docs.zkpassport.id/intro) reads the NFC chip of a passport, national ID or residence permit and proves facts about it on the phone, with zero-knowledge proofs. Assessed on 2026-11-13:
-
-- **Philippine passports:** supported. Its certificate registry lists Philippine (PHL) signing certificates (139 countries, 614 certificates, updated 2026-11-10). A Philippine ePassport has the chip; the PhilSys card doesn't follow the ICAO 9303 chip standard, so it won't work.
-- **Uniqueness, built in:** it returns a unique identifier per document per site and scope, a Poseidon2 hash of the chip data with the site's domain. The same document always gives the same identifier on boreal.work and a different one elsewhere, so sites can't track a person. A salted version keeps even the issuing government from recomputing it. Like Concordium, it is one document = one identifier, not one person: someone with two passports gets two.
-- **Face match:** optional, done on the phone, comparing the face to the chip's photo. It refuses rooted or untrusted phones, which some cheap Android phones may be.
-- **Cost:** the SDK is open source (Apache-2.0), and the self-served mode needs no account or dashboard; verification happens in our backend. No per-check fee was found.
-- **Reliability:** the chip's signature makes a forged document very hard; a photo of a passport can't pass. It has no independent audit we could find, and it is young (SDK 0.x). The app is over 400 MB, which matters on phones with little storage.
-
-Verdict: good, and a better fit than Concordium for workers with a Philippine ePassport. Free for the person and for boreal.work, no identity provider in between, and uniqueness built in. Worth adding as a third way to verify, keyed into the same uniqueness check as Concordium.
-
-### How boreal.work uses it (added 2026-11-13)
-
-- **Switch:** the `zkpassport` add-on (`BOREAL_ADDONS=…,zkpassport`). It needs only `BOREAL_PSEUDONYM_SECRET`. Off, `/signin` and My account don't offer it and `/api/worker/passport/*` answer 404.
-- **The question** (`packages/zkpassport/src/query.ts`, the same in the browser and on the server): age 18 or older; disclose nationality, first and last name, birth date and document type; a strict face match; and `bind("custom_data", nonce)`, a one-time nonce from `/api/worker/passport/start` stored in `verification_requests`, so a proof answers one sign-in.
-- **The identifier** is the salted kind (`NullifierType.SALTED`), which ZKPassport only gives with a strict face match. Never change the identifier type or the scope `boreal.work/worker`: every passport would become a new account.
-- **Checking:** `/api/worker/passport/finish` recreates the question and calls `verify()` on the server with `verifierMode: "local"`, so the proofs and disclosed names don't leave boreal.work. Local checks read ZKPassport's certificate registry root from Ethereum (`ZKPASSPORT_RPC_URL`, else the SDK's default endpoint). `ZKPASSPORT_VERIFIER=api` sends proofs to ZKPassport's verifier instead, for a host where the local verifier can't run (ZKPassport says serverless "may not work"; the route allows 120 seconds).
-- **The SDK** is `@zkpassport/sdk` 0.19.3, pinned. On the server it is loaded as CommonJS: its ESM build imports `buffer/`, which Node refuses.
-- **Mock passports:** `ZKPASSPORT_DEV_MODE=1` accepts ZKPassport's mock proofs for local testing. It is ignored on mainnet and blocks the add-on there. All mock proofs share one identifier, so they are all one account.
-- **What a worker needs:** an NFC passport or ID card, and a phone with NFC that passes the app's device check, with about 400 MB free. The face match adds a liveness check, which some phones or lighting fail.
-- **Not yet checked end to end with a real passport.** The desk, the reader and the verifier's refusal of bad proofs are tested; a real phone and passport round trip on testnet is still to do.
+A ZKPassport sign-in (passport chip proofs, the `zkpassport` add-on) was built on 2026-11-13 and removed on 2026-12-13 because it was never used. Migration 0036 drops `workers.passport_ref`. A site whose `BOREAL_ADDONS` still lists `zkpassport` starts without it.
 
 ## NEAR and EVM: options to add later
 

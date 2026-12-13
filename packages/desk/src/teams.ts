@@ -315,7 +315,7 @@ export function teamCommands(db: Database, now: () => Date, deps: TeamDeps) {
           name: teamMembers.displayName,
           role: teamMembers.role,
           joinedAt: teamMembers.joinedAt,
-          verified: sql<boolean>`(${workers.paypalVerified} or ${workers.concordiumRef} is not null or ${workers.concordiumWalletRef} is not null or ${workers.passportRef} is not null or ${workers.testMode})`,
+          verified: sql<boolean>`(${workers.paypalVerified} or ${workers.concordiumRef} is not null or ${workers.concordiumWalletRef} is not null or ${workers.testMode})`,
           canBePaid: sql<boolean>`${workers.paypalEmail} is not null`,
         })
         .from(teamMembers)

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { POLICY } from "@boreal/core";
 import { taskTotal } from "@boreal/desk";
 import { CONNECT_MESSAGE } from "@boreal/near";
-import { BadgeCheck, BarChart3, Bot, CheckCircle2, ChevronRight, CircleAlert, ExternalLink, LockKeyhole, Nfc, Wallet } from "lucide-react";
+import { BadgeCheck, BarChart3, Bot, CheckCircle2, ChevronRight, CircleAlert, ExternalLink, LockKeyhole, Wallet } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -23,8 +23,6 @@ import { type AccountTab, AccountTabs, accountTab } from "@/components/account-t
 import { BlockHeading, Container, Cta, EmptyState, Fold, LinkTile, MoreLink, PageHero } from "@/components/page";
 import { ConcordiumSignIn } from "@/components/concordium-sign-in";
 import { ConcordiumWalletSignIn } from "@/components/concordium-wallet-sign-in";
-import { ZkPassportSignIn } from "@/components/zkpassport-sign-in";
-import { passportReady } from "@/server/zkpassport";
 import { TaskCard } from "@/components/task-card";
 import { TxLink } from "@/components/tx-link";
 import { DevWallet } from "@/components/worker-forms";
@@ -122,10 +120,9 @@ async function Identity() {
   const since = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: "Asia/Manila" }).format(profile.createdAt);
   const paypalLogin = paypalLoginEnabled();
   // On live money, a worker claims once verified: a PayPal account PayPal has verified, Concordium
-  // ID, a Concordium account (opened only on a checked identity) or a passport (the desk's rule).
-  const verified = profile.paypalVerified || profile.hasConcordium || profile.hasConcordiumAccount || profile.hasPassport;
+  // ID or a Concordium account (opened only on a checked identity), the desk's rule.
+  const verified = profile.paypalVerified || profile.hasConcordium || profile.hasConcordiumAccount;
   const needsVerification = NETWORK === "mainnet" && !verified;
-  const passport = passportReady();
   const concordiumId = getAddons().on("concordium");
   const connected = (
     <Badge variant="outline" className="gap-1">
@@ -201,16 +198,6 @@ async function Identity() {
               )}
             </IdentityRow>
           )}
-          {(profile.hasPassport || passport) && (
-            <IdentityRow
-              mark={<Nfc className="size-5 text-primary" />}
-              name="Passport"
-              line={profile.hasPassport ? "Signs you in, and proves you're 18 or older and one person." : "Free: your phone reads your passport's chip. boreal.work never sees the passport."}
-              end={profile.hasPassport ? <Badge variant="outline">Verified</Badge> : null}
-            >
-              {!profile.hasPassport && <ZkPassportSignIn next="/me?passport=added" link />}
-            </IdentityRow>
-          )}
           {(profile.nearAccount || getAddons().ready("near", "rail")) && (
             <IdentityRow
               mark={<NearLogo className="size-5" />}
@@ -237,7 +224,6 @@ async function Identity() {
             To claim tasks, verify one of these:{" "}
             {[
               ...(getAddons().paypal ? ["PayPal (verify the account with PayPal, then log in again)"] : ["a Concordium account (sign in with Concordium Wallet for Web)"]),
-              ...(passport ? ["your passport, above"] : []),
               ...(concordiumId && getAddons().ready("concordium", "id") ? ["Concordium ID, under Integrations"] : []),
             ].join(", or ")}
             . Each is free.
@@ -1094,14 +1080,12 @@ const PAYPAL_NOTICES: Record<string, string> = {
   "not-yours": "That agent isn't yours.",
 };
 
-async function PayPalNotice({ searchParams }: { searchParams: Promise<{ paypal?: string; concordium?: string; passport?: string }> }) {
+async function PayPalNotice({ searchParams }: { searchParams: Promise<{ paypal?: string; concordium?: string }> }) {
   const params = await searchParams;
   const notice =
     params.concordium === "added"
       ? "Concordium ID added. You carry the Verified by Concordium badge and can claim tasks that need what you proved."
-      : params.passport === "added"
-        ? "Passport added. You're verified and can claim tasks."
-        : PAYPAL_NOTICES[params.paypal ?? ""];
+      : PAYPAL_NOTICES[params.paypal ?? ""];
   if (!notice) return null;
   return (
     <Alert>
@@ -1110,7 +1094,7 @@ async function PayPalNotice({ searchParams }: { searchParams: Promise<{ paypal?:
   );
 }
 
-type SearchParams = Promise<{ tab?: string; paypal?: string; concordium?: string; passport?: string }>;
+type SearchParams = Promise<{ tab?: string; paypal?: string; concordium?: string }>;
 
 /** The tab bar, with a count on the tabs where something waits for this person. */
 async function Tabs({ active }: { active: AccountTab }) {

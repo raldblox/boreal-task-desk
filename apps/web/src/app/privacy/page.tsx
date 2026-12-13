@@ -19,9 +19,8 @@ export default function PrivacyPage() {
   const addons = getAddons();
   const usdc = paymentRails().some((r) => r !== "paypal");
   const concordiumId = addons.ready("concordium", "id");
-  const passport = addons.ready("zkpassport", "passport");
-  const personCode = concordiumId || passport;
-  const personProof = [concordiumId ? "Concordium ID" : null, passport ? "ZKPassport" : null].filter(Boolean).join(" or ");
+  const personCode = concordiumId;
+  const personProof = "Concordium ID";
   // A Concordium-only site (PayPal off) keeps nothing of PayPal and says so by not naming it.
   const pp = addons.paypal;
   const nearPay = paymentRails().includes("near");
@@ -51,12 +50,6 @@ export default function PrivacyPage() {
               <>
                 , or <code className="font-mono text-sm">cw:</code> plus a keyed hash of the Concordium account you sign in with
               </>
-            ) : null}
-            {passport ? (
-              <>
-                , or <code className="font-mono text-sm">zkp:</code> plus a keyed hash of the identifier ZKPassport proves for your
-                passport on boreal.work
-              </>
             ) : null}. On its own it can&apos;t be turned back into who you are.
             {pp ? " We also keep your PayPal email and what PayPal shares about you (below), which do identify you, so together they are personal data and we treat them that way." : ""}
           </li>
@@ -64,13 +57,6 @@ export default function PrivacyPage() {
             <li>
               <strong className="font-medium text-foreground">Proven attributes.</strong> If you add Concordium ID: that you&apos;re 18 or older
               and your country of residence, and nothing else from your document.
-            </li>
-          )}
-          {passport && (
-            <li>
-              <strong className="font-medium text-foreground">From ZKPassport:</strong> that you&apos;re 18 or older and your nationality.
-              Your phone reads your passport&apos;s chip and checks your face against its photo itself; boreal.work receives only
-              zero-knowledge proofs, never the passport, its photo or your selfie, and checks them on its own server.
             </li>
           )}
           {personCode && (
@@ -212,12 +198,6 @@ export default function PrivacyPage() {
         <ul>
           {pp && <li>PayPal, to sign you in with PayPal and share the details you agree to, hold task money and pay you.</li>}
           {concordiumId && <li>Concordium&apos;s ID App or Wallet, on your device, to make the proofs you approve.</li>}
-          {passport && (
-            <li>
-              ZKPassport&apos;s app, on your phone, to make the proofs you approve. The request and the proofs pass through
-              ZKPassport&apos;s relay encrypted for boreal.work; checking a proof reads public certificate data from Ethereum.
-            </li>
-          )}
           {addons.ready("near", "privateReview") ? (
             <li>
               NEAR AI Cloud, which screens tasks and reviews submissions for boreal.work, privately inside a TEE that no one

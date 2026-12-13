@@ -25,9 +25,8 @@ const nextConfig: NextConfig = {
   /* config options here */
   env: { BOREAL_CCD_PER_USD_SHOWN: ccdPerUsdShown() },
   cacheComponents: true,
-  // Concordium's SDK loads WebAssembly and native gRPC at runtime, and ZKPassport's verifier its
-  // WebAssembly prover; keep them out of the server bundle.
-  serverExternalPackages: ["@concordium/web-sdk", "@grpc/grpc-js", "@zkpassport/sdk"],
+  // Concordium's SDK loads WebAssembly and native gRPC at runtime; keep it out of the server bundle.
+  serverExternalPackages: ["@concordium/web-sdk", "@grpc/grpc-js"],
   experimental: {
     // Photos are shrunk in the browser first; this leaves room under Vercel's 4.5 MB body cap.
     serverActions: { bodySizeLimit: "4.2mb" },

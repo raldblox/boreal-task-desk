@@ -20,6 +20,8 @@ Notes from the model doing deep technical work, for a cheaper model to carry out
 
 ### 14. ZKPassport on /signin and My account: the working minimum, to be designed
 
+**Dropped (2026-12-13):** ZKPassport was removed from boreal.work, so there is nothing to design here.
+
 - **Where:** `apps/web/src/components/zkpassport-sign-in.tsx` (`ZkPassportSignIn`), `PassportSignIn` in `apps/web/src/app/signin/page.tsx`, and the "Passport (ZKPassport)" row in `Identity` in `apps/web/src/app/me/page.tsx`.
 - **What's wrong:** it works but is plain. The QR code is a bare image in a box; the steps are a text list; the progress is only the button's label (waiting for the app, approve and scan, phone building the proof, checking); there's no ZKPassport mark; and on a phone the "Open in the ZKPassport app" link should be the main action, with the QR code secondary. `/signin` now has PayPal plus two collapsed `<details>` blocks (ZKPassport, Concordium ID) and reads as a list of alternatives rather than a choice.
 - **Done looks like:** `/signin` shows the three ways to verify as a clear choice, with what each needs and costs (ZKPassport: free; an NFC passport or ID card, not PhilSys; a phone with NFC that passes the app's device check; about 400 MB; a selfie for the face check). The ZKPassport flow shows a step indicator matching the states above, a phone-first layout, and a retry that starts a fresh request. A ZKPassport-verified worker sees a "Verified with passport" state on My account, with their nationality as an attribute badge (`attributeLabel` in `apps/web/src/lib/format.ts` has no label for `nationality` yet).

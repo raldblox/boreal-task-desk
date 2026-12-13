@@ -11,7 +11,6 @@ import { PAGE_TOP } from "@/components/page";
 import { PayPalLoginButton } from "@/components/paypal-brand";
 import { RelatedQuestions } from "@/components/related-questions";
 import { DevWallet } from "@/components/worker-forms";
-import { ZkPassportSignIn } from "@/components/zkpassport-sign-in";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { LoadingPanel } from "@/components/loader";
 import { gatedEnv, getAddons } from "@/server/addons";
@@ -19,7 +18,6 @@ import { demoMoney, getConcordium, getDesk } from "@/server/desk";
 import { getIdAppVerifier } from "@/server/id-app";
 import { paypalLoginEnabled } from "@/server/paypal-accounts";
 import { workerFromSession } from "@/server/session";
-import { passportReady } from "@/server/zkpassport";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false, follow: false } };
 
@@ -37,11 +35,11 @@ const PAYPAL_NOTICES: Record<string, string> = {
 /**
  * The ways in this site offers right now, so every sentence on the page matches the buttons.
  * PayPal needs its login switched on; Concordium needs the add-on and either the ID App verifier
- * or (locally) the stand-in wallet; the passport needs ZKPassport configured.
+ * or (locally) the stand-in wallet.
  */
 function waysIn() {
   const concordium = getAddons().on("concordium") && Boolean(getIdAppVerifier() || (getConcordium() && gatedEnv().CONCORDIUM_MODE === "dev"));
-  return { paypal: paypalLoginEnabled(), concordium, passport: passportReady() };
+  return { paypal: paypalLoginEnabled(), concordium };
 }
 
 function list(words: string[]): string {
@@ -107,7 +105,6 @@ async function SignInCard({ searchParams }: { searchParams: Promise<{ next?: str
       </div>
     ),
     ways.concordium && <ConcordiumWay key="concordium" next={next} />,
-    ways.passport && <ZkPassportSignIn key="passport" next={next} pill />,
   ].filter(Boolean);
   return (
     <div className="flex flex-col gap-5 rounded-2xl border bg-card/90 p-6 backdrop-blur-md sm:p-8">
@@ -121,7 +118,7 @@ async function SignInCard({ searchParams }: { searchParams: Promise<{ next?: str
       ) : (
         buttons.flatMap((button, i) => (i === 0 ? [button] : [<Or key={`or-${i}`} />, button]))
       )}
-      {(ways.concordium || ways.passport) && (
+      {ways.concordium && (
         <details className="fold group border-t pt-4">
           <summary className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
             <ChevronDown className="size-4 -rotate-90 transition-transform duration-300 group-open:rotate-0" aria-hidden />
@@ -145,19 +142,6 @@ async function SignInCard({ searchParams }: { searchParams: Promise<{ next?: str
                 </p>
               </div>
             )}
-            {ways.passport && (
-              <div className="flex flex-col gap-1.5">
-                <p className="font-medium text-foreground">Passport</p>
-                <p>
-                  The free ZKPassport app from{" "}
-                  <a href="https://zkpassport.id" target="_blank" rel="noreferrer" className={STEP_LINK}>
-                    zkpassport.id
-                  </a>{" "}
-                  on a phone with NFC, and a passport with the chip symbol on its cover (Philippine ePassports work; the PhilSys card
-                  doesn&apos;t).
-                </p>
-              </div>
-            )}
           </div>
         </details>
       )}
@@ -168,11 +152,11 @@ async function SignInCard({ searchParams }: { searchParams: Promise<{ next?: str
 /** The left column: what signing in is, and what boreal.work keeps, for the ways that are on. */
 function Intro() {
   const ways = waysIn();
-  const names = [ways.paypal && "PayPal", ways.concordium && "Concordium ID", ways.passport && "your passport"].filter((x): x is string => Boolean(x));
+  const names = [ways.paypal && "PayPal", ways.concordium && "Concordium ID"].filter((x): x is string => Boolean(x));
   const keeps = ["A one-way code for your account", ...(ways.paypal ? ["Your PayPal email, only to pay you"] : []), "Whether you're a verified person"];
   const never = [
     "A password: there isn't one",
-    ...(ways.concordium || ways.passport ? ["Your ID documents or selfie"] : []),
+    ...(ways.concordium ? ["Your ID documents or selfie"] : []),
     ...(ways.paypal ? ["Your card or bank details"] : []),
   ];
   return (

@@ -110,7 +110,7 @@ export interface DeskOptions {
    * Concordium ID is off, so a PayPal-only deployment isn't stuck at the caps). Defaults to
    * Concordium ID only.
    */
-  verification?: { concordiumId: boolean; paypal: boolean; zkPassport?: boolean };
+  verification?: { concordiumId: boolean; paypal: boolean };
   /** The chain this deployment's anchors and records name. Defaults to BOREAL_NETWORK. */
   network?: "testnet" | "mainnet";
   /** Sends job alerts (Web Push). Without it, alerts wait in the outbox and the opt-in is hidden. */
@@ -140,21 +140,9 @@ export interface ConcordiumIdentity {
   personRef?: string;
 }
 
-/**
- * A ZKPassport identity read from verified proofs: `ref` is `zkp:` plus a keyed hash of the unique
- * identifier ZKPassport proves for one passport or ID card on boreal.work.
- */
-export interface PassportIdentity {
-  ref: string;
-  /** What the proof showed: `age_over_18`, and `nationality` as an ISO 3166 alpha-3 code. */
-  provenAttributes: Record<string, string>;
-  /** The same person code as Concordium ID's (`ccdp:`), when the proof disclosed name and birth date. */
-  personRef?: string;
-}
-
 /** Refused when a person who already has an account proves themselves again with another document. */
 const SAME_PERSON =
-  "this person already has a boreal.work account (one account per person). Sign in with that account instead, with PayPal or the document you used before";
+  "this person already has a boreal.work account (one account per person). Sign in with that account instead, with PayPal or the Concordium ID you used before";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 /** NEAR account ids: named (`you.near`) or implicit (64 hex characters), 2–64 characters. */
@@ -340,25 +328,16 @@ export function createDesk({
   async function samePerson(
     personRef: string | undefined,
     notWorker?: string,
-    same?: { kind: "concordium" | "passport"; ref: string },
+    same?: { kind: "concordium"; ref: string },
   ) {
     if (!personRef) return null;
     const [other] = await db
-      .select({ id: workers.id, concordiumRef: workers.concordiumRef, passportRef: workers.passportRef })
+      .select({ id: workers.id, concordiumRef: workers.concordiumRef })
       .from(workers)
       .where(and(eq(workers.personRef, personRef), isNull(workers.closedAt)));
     if (!other || other.id === notWorker) return null;
-    if (same && (same.kind === "concordium" ? other.concordiumRef : other.passportRef) === same.ref) return null;
+    if (same && other.concordiumRef === same.ref) return null;
     return other;
-  }
-
-  const PASSPORT_REF = /^zkp:[0-9a-f]{64}$/;
-  const PERSON_REF = /^ccdp:[0-9a-f]{64}$/;
-
-  function checkPassportIdentity(identity: PassportIdentity) {
-    if (!PASSPORT_REF.test(identity.ref)) throw new DeskError("invalid", "that ZKPassport identity isn't a keyed hash");
-    if (identity.personRef !== undefined && !PERSON_REF.test(identity.personRef)) throw new DeskError("invalid", "that person code isn't a keyed hash");
-    if (identity.provenAttributes.age_over_18 !== "true") throw new DeskError("forbidden", "the proof doesn't show you are 18 or older");
   }
 
   /** One worker per Concordium identity; its proven attributes are refreshed from the latest proof. */
@@ -435,17 +414,14 @@ export function createDesk({
    * that both have history are never merged. Returns the account the person ends up in,
    * which is the other one when theirs was the empty one: sign them into it.
    */
-  type IdentityKind = "paypal" | "concordium" | "passport";
-  const IDENTITY_NAME: Record<IdentityKind, string> = { paypal: "PayPal account", concordium: "Concordium ID", passport: "ZKPassport document" };
-  const identityColumn = (kind: IdentityKind) =>
-    kind === "paypal" ? workers.paypalRef : kind === "concordium" ? workers.concordiumRef : workers.passportRef;
-  const identityOf = (w: typeof workers.$inferSelect, kind: IdentityKind) =>
-    kind === "paypal" ? w.paypalRef : kind === "concordium" ? w.concordiumRef : w.passportRef;
+  type IdentityKind = "paypal" | "concordium";
+  const IDENTITY_NAME: Record<IdentityKind, string> = { paypal: "PayPal account", concordium: "Concordium ID" };
+  const identityColumn = (kind: IdentityKind) => (kind === "paypal" ? workers.paypalRef : workers.concordiumRef);
+  const identityOf = (w: typeof workers.$inferSelect, kind: IdentityKind) => (kind === "paypal" ? w.paypalRef : w.concordiumRef);
   /** The columns that travel with each identity when an empty account is folded into another. */
   function identityFields(w: typeof workers.$inferSelect, kind: IdentityKind): Partial<typeof workers.$inferInsert> {
     if (kind === "paypal") return { paypalRef: w.paypalRef, paypalEmail: w.paypalEmail, paypalVerified: w.paypalVerified, paypalProfile: w.paypalProfile };
-    if (kind === "concordium") return { concordiumRef: w.concordiumRef, provenAttributes: w.provenAttributes };
-    return { passportRef: w.passportRef };
+    return { concordiumRef: w.concordiumRef, provenAttributes: w.provenAttributes };
   }
 
   async function linkIdentity(
@@ -460,7 +436,7 @@ export function createDesk({
     return db.transaction(async (tx) => {
       const [worker] = await tx.select().from(workers).where(eq(workers.id, workerId)).for("update");
       if (!worker) throw new DeskError("not_found", "sign in again");
-      if (worker.testMode) throw new DeskError("forbidden", "tester accounts can't add a PayPal account, Concordium ID or a passport");
+      if (worker.testMode) throw new DeskError("forbidden", "tester accounts can't add a PayPal account or Concordium ID");
       const current = identityOf(worker, kind);
       if (current && current !== ref) {
         throw new DeskError("conflict", `your account already has a different ${name}; boreal.work never swaps one for another`);
@@ -479,7 +455,7 @@ export function createDesk({
         // Theirs is the empty one: fold it into the account that holds the identity, bringing
         // along each other identity it had that the kept account lacks.
         let carried: Partial<typeof workers.$inferInsert> = {};
-        for (const bring of (["paypal", "concordium", "passport"] as const).filter((k) => k !== kind)) {
+        for (const bring of (["paypal", "concordium"] as const).filter((k) => k !== kind)) {
           const mine = identityOf(worker, bring);
           const theirs = identityOf(other, bring);
           if (mine && theirs && mine !== theirs) {
@@ -523,13 +499,13 @@ export function createDesk({
     if (agent.kind !== "personal" && badgeHolds(agent)) return true;
     if (agent.kind !== "personal" && !verification.paypal) return false;
     const [person] = await q
-      .select({ concordium: workers.concordiumRef, passport: workers.passportRef, paypalVerified: workers.paypalVerified, paypalRef: workers.paypalRef })
+      .select({ concordium: workers.concordiumRef, paypalVerified: workers.paypalVerified, paypalRef: workers.paypalRef })
       .from(owners)
       .innerJoin(workers, eq(workers.pseudonym, owners.verifiedRef))
       .where(eq(owners.id, agent.ownerId));
     if (!person) return false;
     const byPayPal = verification.paypal && person.paypalVerified && person.paypalRef !== null;
-    return agent.kind === "personal" ? person.concordium !== null || person.passport !== null || byPayPal : byPayPal;
+    return agent.kind === "personal" ? person.concordium !== null || byPayPal : byPayPal;
   }
 
   /** A requester's limits in force: its owner's, capped until it's verified (see requesterVerified). */
@@ -657,10 +633,10 @@ export function createDesk({
     if (task.test !== worker.testMode && !(task.test && mine)) {
       throw new DeskError("forbidden", task.test ? "this is a test task" : "test workers can only claim test tasks");
     }
-    // Testers keep their invite's attributes; every other person proves them with Concordium ID
-    // or ZKPassport. (An agent proved its NEAR account instead, and only takes tasks with no
+    // Testers keep their invite's attributes; every other person proves them with Concordium ID.
+    // (An agent proved its NEAR account instead, and only takes tasks with no
     // attributes.)
-    if (worker.kind === "person" && !worker.testMode && !worker.concordiumRef && !worker.passportRef) {
+    if (worker.kind === "person" && !worker.testMode && !worker.concordiumRef) {
       if (task.requiredAttributes.length > 0) {
         throw new DeskError(
           "forbidden",
@@ -671,12 +647,8 @@ export function createDesk({
       }
       // A Concordium account counts: the chain only opens accounts on an identity a
       // regulated identity provider has checked.
-      // (A ZKPassport proof skipped this block: the chip's signature checks the document.)
       if (requireVerifiedPayPal && !worker.paypalVerified && !worker.concordiumWalletRef) {
-        const others = [
-          ...(verification.concordiumId ? ["add Concordium ID on My account (free)"] : []),
-          ...(verification.zkPassport ? ["prove your passport with ZKPassport on My account (free)"] : []),
-        ];
+        const others = verification.concordiumId ? ["add Concordium ID on My account (free)"] : [];
         throw new DeskError(
           "forbidden",
           others.length
@@ -1599,54 +1571,6 @@ export function createDesk({
       return kept;
     },
 
-    /**
-     * Signs in with a ZKPassport proof: one worker per passport or ID card, and one per person
-     * when the proof carried a person code. A new worker counts as verified at once: the chip's
-     * signature proves the document and the proof shows 18 or older.
-     */
-    async signInWithPassport(identity: PassportIdentity) {
-      checkPassportIdentity(identity);
-      if (await samePerson(identity.personRef, undefined, { kind: "passport", ref: identity.ref })) throw new DeskError("conflict", SAME_PERSON);
-      const at = now();
-      const [worker] = await db
-        .insert(workers)
-        .values({
-          pseudonym: identity.ref,
-          passportRef: identity.ref,
-          provenAttributes: identity.provenAttributes,
-          personRef: identity.personRef ?? null,
-          createdAt: at,
-          updatedAt: at,
-        })
-        .onConflictDoUpdate({
-          target: workers.passportRef,
-          // Attributes already on the account (Concordium ID's among them) win over the passport's.
-          set: {
-            provenAttributes: sql`${JSON.stringify(identity.provenAttributes)}::jsonb || ${workers.provenAttributes}`,
-            ...(identity.personRef ? { personRef: sql`coalesce(${workers.personRef}, ${identity.personRef})` } : {}),
-            updatedAt: at,
-          },
-        })
-        .returning();
-      return worker!;
-    },
-
-    /**
-     * Adds a ZKPassport proof to the signed-in worker: verified, with its attributes added to
-     * those the worker already proved (the ones already there win where both say something).
-     */
-    async linkPassport(caller: Caller, identity: PassportIdentity) {
-      requireRole(caller, "worker");
-      checkPassportIdentity(identity);
-      if (await samePerson(identity.personRef, caller.workerId, { kind: "passport", ref: identity.ref })) throw new DeskError("conflict", SAME_PERSON);
-      return linkIdentity(caller.workerId, "passport", identity.ref, (worker) => ({
-        passportRef: identity.ref,
-        provenAttributes: { ...identity.provenAttributes, ...worker.provenAttributes },
-        // An account keeps the person code it has; a passport only fills one in.
-        ...(identity.personRef && !worker.personRef ? { personRef: identity.personRef } : {}),
-      }));
-    },
-
     /** Sends due anchors, payouts, refunds, captures and releases. Run by the monitor loop. */
     async drainOutbox(limit?: number, options: { pausedRails?: ReadonlySet<PaymentRail | "all"> } = {}) {
       return drainOutbox(db, { payments: requirePayments(), rails: allRails, anchor: concordium?.anchor ?? null, push }, { now, addresses, limit, pausedRails: options.pausedRails });
@@ -1781,7 +1705,6 @@ export function createDesk({
           paypalVerified: workers.paypalVerified,
           hasConcordium: sql<boolean>`${workers.concordiumRef} is not null`,
           hasConcordiumAccount: sql<boolean>`${workers.concordiumWalletRef} is not null`,
-          hasPassport: sql<boolean>`${workers.passportRef} is not null`,
           kind: workers.kind,
           createdAt: workers.createdAt,
         })

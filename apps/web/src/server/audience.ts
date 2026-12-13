@@ -3,7 +3,6 @@ import "server-only";
 import { getAddons } from "@/server/addons";
 import { paymentRails } from "@/server/desk";
 import { paypalLoginEnabled } from "@/server/paypal-accounts";
-import { passportReady } from "@/server/zkpassport";
 import { PAY_ASSET } from "@/content/currency";
 import { selfPay } from "@/server/posting";
 
@@ -39,7 +38,6 @@ export function verifyWays(): { name: string; detail: string }[] {
   return [
     paypalLoginEnabled() && { name: "PayPal", detail: "a PayPal account PayPal has verified" },
     addons.on("concordium") && { name: "Concordium ID", detail: "the free Concordium ID App, with your passport or national ID" },
-    passportReady() && { name: "Your passport", detail: "the free ZKPassport app reads your passport’s chip" },
   ].filter((x): x is { name: string; detail: string } => Boolean(x));
 }
 

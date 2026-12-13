@@ -57,7 +57,6 @@ function verifiedWith(w: WorkerRow | undefined | null): string[] {
   return [
     w.concordiumRef && "concordium_id",
     w.concordiumWalletRef && !w.concordiumRef && "concordium_account",
-    w.passportRef && "zkpassport",
     w.paypalRef && w.paypalVerified && "paypal_verified",
     w.paypalRef && !w.paypalVerified && "paypal",
     w.kind === "agent" && "near_account_signature",
@@ -468,9 +467,8 @@ export function accountabilityCommands(db: Database, now: () => Date, options: R
       const [people] = await db
         .select({
           concordium: sql<number>`count(*) filter (where ${workers.concordiumRef} is not null)::int`,
-          passport: sql<number>`count(*) filter (where ${workers.passportRef} is not null)::int`,
           paypal: sql<number>`count(*) filter (where ${workers.paypalVerified})::int`,
-          any: sql<number>`count(*) filter (where ${workers.concordiumRef} is not null or ${workers.passportRef} is not null or ${workers.paypalVerified} or ${workers.concordiumWalletRef} is not null)::int`,
+          any: sql<number>`count(*) filter (where ${workers.concordiumRef} is not null or ${workers.paypalVerified} or ${workers.concordiumWalletRef} is not null)::int`,
         })
         .from(workers)
         .where(and(eq(workers.testMode, false), sql`${workers.closedAt} is null`, eq(workers.kind, "person")));
@@ -506,7 +504,7 @@ export function accountabilityCommands(db: Database, now: () => Date, options: R
         })
         .from(taskEvents);
       return {
-        workers: { verified: people?.any ?? 0, concordiumId: people?.concordium ?? 0, zkPassport: people?.passport ?? 0, paypalVerified: people?.paypal ?? 0 },
+        workers: { verified: people?.any ?? 0, concordiumId: people?.concordium ?? 0, paypalVerified: people?.paypal ?? 0 },
         agents: { verified: bots?.verified ?? 0, lapsed: bots?.lapsed ?? 0, total: bots?.total ?? 0 },
         tasks: { funded: work?.funded ?? 0, passed: work?.passed ?? 0, failed: work?.failed ?? 0, refusedAtScreening: work?.refused ?? 0 },
         disputes: {

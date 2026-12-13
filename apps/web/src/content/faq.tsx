@@ -25,7 +25,6 @@ export function questions(): FaqSection[] {
   const addons = getAddons();
   const rails = paymentRails();
   const concordiumId = addons.ready("concordium", "id");
-  const passport = addons.ready("zkpassport", "passport");
   const near = rails.includes("near");
   const tokens = rails.includes("concordium");
   const privateReview = addons.ready("near", "privateReview");
@@ -33,7 +32,7 @@ export function questions(): FaqSection[] {
   // PayPal off (a Concordium-only site): the answers tell the Concordium story and never name PayPal.
   const paypal = addons.paypal;
   const self = selfPay();
-  const docChecks = [concordiumId && "Concordium ID", passport && "ZKPassport"].filter(Boolean).join(" or ");
+  const docChecks = concordiumId ? "Concordium ID" : "";
 
   return [
     {

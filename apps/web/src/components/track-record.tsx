@@ -2,7 +2,6 @@ import type { TrackRecord } from "@boreal/desk";
 
 const PROOF: Record<NonNullable<TrackRecord["proof"]>, string> = {
   concordium_id: "Concordium ID",
-  passport: "their passport (ZKPassport)",
   paypal: "a PayPal-verified account",
   concordium_account: "a Concordium account",
   tester: "a tester invite",
