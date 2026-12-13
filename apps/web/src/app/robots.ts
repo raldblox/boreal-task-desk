@@ -6,7 +6,7 @@ import { NETWORK, SITE } from "@/content/agent-guide";
 export default function robots(): MetadataRoute.Robots {
   if (NETWORK === "testnet") return { rules: { userAgent: "*", disallow: "/" } };
   return {
-    rules: { userAgent: "*", allow: "/", disallow: ["/admin", "/me", "/link", "/api/", "/paypal/", "/signin"] },
+    rules: { userAgent: "*", allow: "/", disallow: ["/admin", "/me", "/link", "/api/", "/paypal/", "/signin", "/teams", "/join"] },
     sitemap: `${SITE}/sitemap.xml`,
     host: SITE,
   };

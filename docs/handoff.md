@@ -48,6 +48,13 @@ Notes from the model doing deep technical work, for a cheaper model to carry out
 - **Done looks like:** the alert names the cause in plain words and links to `https://agent-registry.concordium.com` and the badge check; the two actions are a clear primary (check again) and secondary (remove the badge). The LEI shows the company's legal name once saved (GLEIF returns it; today only the confirmation message shows it, and only the LEI is stored).
 - **Must not change:** the actions (`recheckAgentBadge`, `removeAgentBadge`, `setOwnerLei` in `app/owner/actions.ts`) and their confirmations.
 
+### 18. Teams: the board, the team task page, the Team tab and the join page
+
+- **Where:** `apps/web/src/app/teams/[id]/page.tsx` (board, people, projects, the post form), `apps/web/src/app/teams/[id]/tasks/[taskId]/page.tsx` (task, comments, assign, history), `apps/web/src/app/me/team-tab.tsx` (My account → Team), `apps/web/src/app/join/[token]/page.tsx`, `apps/web/src/components/team-forms.tsx`, and the "Your own team" section on `apps/web/src/app/business/page.tsx`.
+- **What's wrong:** it's the working minimum. The board is four plain column boxes with link cards; the people table is wide and scrolls sideways on phones; the post form is a long grid of selects with no preview of the total; the history list prints one line per trail event; the join page is a bare panel; the "Your own team" section on /business has no illustration and reuses the six-box grid.
+- **Done looks like:** a board that reads at a glance on a phone (columns as a horizontal swipe or a filter, money the largest figure on each card, an "assigned to you" highlight), the people table as cards on phones, the post form showing the total with the fee as /post does (`quoteFees`), the history grouped by stage with the hash on hover, a join page that says who invited you and what the team does, and a hand-built SVG for the /business section (a small crew under the night sky, faces abstract). Copy stays concrete and never AI-only.
+- **Must not change:** the actions in `apps/web/src/app/teams/actions.ts` and what they send to the desk, that only owners and managers see the post form, invites and reassign controls, and that a task's history comes from its trail.
+
 ## Done
 
 - 1. Tell the worker who is reviewing, and by when (RS-11): 8dd3302

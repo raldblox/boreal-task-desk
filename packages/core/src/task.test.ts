@@ -94,3 +94,19 @@ describe("fund before screening", () => {
     expect(transition({ status: "posted", disputeUsed: false }, { type: "deadline_passed" }, "system").status).toBe("expired");
   });
 });
+
+describe("team assignment", () => {
+  it("assigns only a screened, open task, and never as a worker or reviewer", () => {
+    expect(transition(at("open"), { type: "assign", workerId: "w" }, "system").status).toBe("claimed");
+    expect(transition(at("open"), { type: "assign", workerId: "w" }, "requester").status).toBe("claimed");
+    expect(() => transition(at("posted"), { type: "assign", workerId: "w" }, "system")).toThrow(TransitionError);
+    expect(() => transition(at("open"), { type: "assign", workerId: "w" }, "worker")).toThrow(TransitionError);
+    expect(() => transition(at("open"), { type: "assign", workerId: "w" }, "reviewer")).toThrow(TransitionError);
+  });
+
+  it("lets the requester take back assigned work only before the result is in", () => {
+    expect(transition(at("claimed"), { type: "unassign" }, "requester").status).toBe("open");
+    expect(() => transition(at("submitted"), { type: "unassign" }, "requester")).toThrow(TransitionError);
+    expect(() => transition(at("claimed"), { type: "unassign" }, "worker")).toThrow(TransitionError);
+  });
+});

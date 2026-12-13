@@ -10,6 +10,7 @@ export const ACCOUNT_TABS = [
   { id: "overview", label: "Overview" },
   { id: "work", label: "My work" },
   { id: "posted", label: "Posted" },
+  { id: "team", label: "Team" },
   { id: "agents", label: "Agents" },
   { id: "payouts", label: "Getting paid" },
   { id: "integrations", label: "Integrations" },

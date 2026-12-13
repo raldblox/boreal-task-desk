@@ -67,6 +67,7 @@ import { issueWorkerKey } from "./keys";
 import { appendEvent } from "./trail";
 import { accountabilityCommands } from "./accountability";
 import { badgeCommands, badgeHolds, badgeStatusOf, lapsedRefusal } from "./badges";
+import { isTeamMember, teamCommands, teamIdsOf } from "./teams";
 
 export type Caller =
   | { role: "requester"; agentId: string }
@@ -242,7 +243,19 @@ export function createDesk({
     return found;
   }
 
-  async function mutate(
+  /**
+   * Applies one transition in one transaction. A team task screened open that was assigned then
+   * goes straight to its assignee, as a second transition (`assign`, by the system).
+   */
+  async function mutate(taskId: string, caller: Caller, event: TaskEvent, options: MutateOptions = {}): Promise<Task> {
+    const moved = await mutateOnce(taskId, caller, event, options);
+    if (event.type === "screen_ok" && moved.teamId && moved.assigneeId && moved.status === "open") {
+      return teams.assignAfterScreening(moved);
+    }
+    return moved;
+  }
+
+  async function mutateOnce(
     taskId: string,
     caller: Caller,
     event: TaskEvent,
@@ -620,6 +633,120 @@ export function createDesk({
     }
   }
 
+  /**
+   * Whether this worker may take this task, by claiming it or by a manager assigning it to them:
+   * the same checks either way (verified, a payout account on the task's rail, proven attributes,
+   * not their own task, test walls). An assignment skips only the one-task-at-a-time limit, which
+   * a team's own work doesn't count against.
+   */
+  async function assertCanTake(tx: Transaction, task: Task, worker: typeof workers.$inferSelect, at: Date, how: "claim" | "assign") {
+    if (task.deadline <= at) throw new DeskError("conflict", "task deadline has passed");
+    if (worker.closedAt) throw new DeskError("not_found", how === "claim" ? "sign in again" : "that person closed their account");
+    if (task.teamId && !(await isTeamMember(tx, task.teamId, worker.id))) {
+      throw new DeskError(how === "claim" ? "not_found" : "forbidden", how === "claim" ? "task not found" : "only the team's members can be assigned its tasks");
+    }
+    if (task.assigneeId && task.assigneeId !== worker.id) throw new DeskError("forbidden", "this task is assigned to someone else on the team");
+    if (worker.kind === "agent") {
+      if (task.fulfillers !== "people_or_agents") throw new DeskError("forbidden", "this task is for verified people only");
+      if (task.paymentRail !== "near") throw new DeskError("forbidden", "agents are paid in USDC on NEAR, and this task pays on another rail");
+    }
+    const mine = (await ownedAgentIds(worker.pseudonym, tx)).has(task.agentId);
+    // Nobody works their own task, posted themselves or by their agent. An owner may still
+    // run their agent's test tasks end to end.
+    if (mine && !task.test) throw new DeskError("forbidden", "you posted this task, so you can't claim it");
+    if (task.test !== worker.testMode && !(task.test && mine)) {
+      throw new DeskError("forbidden", task.test ? "this is a test task" : "test workers can only claim test tasks");
+    }
+    // Testers keep their invite's attributes; every other person proves them with Concordium ID
+    // or ZKPassport. (An agent proved its NEAR account instead, and only takes tasks with no
+    // attributes.)
+    if (worker.kind === "person" && !worker.testMode && !worker.concordiumRef && !worker.passportRef) {
+      if (task.requiredAttributes.length > 0) {
+        throw new DeskError(
+          "forbidden",
+          verification.concordiumId
+            ? "this task needs the Verified by Concordium badge: add Concordium ID on My account"
+            : "this task needs proven attributes, which need the Concordium integration; it isn't on here",
+        );
+      }
+      // A Concordium account counts: the chain only opens accounts on an identity a
+      // regulated identity provider has checked.
+      // (A ZKPassport proof skipped this block: the chip's signature checks the document.)
+      if (requireVerifiedPayPal && !worker.paypalVerified && !worker.concordiumWalletRef) {
+        const others = [
+          ...(verification.concordiumId ? ["add Concordium ID on My account (free)"] : []),
+          ...(verification.zkPassport ? ["prove your passport with ZKPassport on My account (free)"] : []),
+        ];
+        throw new DeskError(
+          "forbidden",
+          others.length
+            ? `only verified people can work here: verify your PayPal account with PayPal and log in again, or ${others.join(", or ")}`
+            : "only verified people can work here: verify your PayPal account with PayPal, then log in with PayPal again",
+        );
+      }
+    }
+    if (!meetsAttributes(task.requiredAttributes, worker.provenAttributes)) {
+      throw new DeskError("forbidden", "you haven't proven the attributes this task requires");
+    }
+    if (task.paymentRail === "paypal" && !worker.paypalEmail) {
+      throw new DeskError("forbidden", "this task pays with PayPal: add your PayPal email on My account first");
+    }
+    if (task.paymentRail === "concordium" && !worker.payoutAddress) {
+      throw new DeskError("forbidden", "this task pays in tokens on Concordium: add your Concordium account on My account first");
+    }
+    if (task.paymentRail === "evm" && !worker.evmAddress) {
+      throw new DeskError("forbidden", "this task pays in USDC to an EVM wallet: connect your wallet on My account first");
+    }
+    if (task.paymentRail === "near" && !worker.nearAccount) {
+      throw new DeskError("forbidden", "this task pays in USDC on NEAR: add your NEAR account on My account first");
+    }
+    // An operator blocked this account (one person working through two): no new claims.
+    if (worker.maxActiveClaims === 0) {
+      throw new DeskError("forbidden", "boreal.work has stopped this account claiming tasks (one account per person). Contact us if you think that's a mistake");
+    }
+    const [active] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(tasks)
+      .where(and(eq(tasks.claimedBy, worker.id), eq(tasks.status, "claimed"), isNull(tasks.teamId)));
+    if (how === "claim" && !task.teamId && (active?.n ?? 0) >= worker.maxActiveClaims) {
+      throw new DeskError("limit", "finish your current task before claiming another");
+    }
+    // Independent checks need different people: anyone who held or handed in another task of
+    // this group, ever, can't take this one.
+    if (task.groupId) {
+      const [seen] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(taskEvents)
+        .innerJoin(tasks, eq(tasks.id, taskEvents.taskId))
+        .where(and(eq(tasks.groupId, task.groupId), sql`${tasks.id} <> ${task.id}`, inArray(taskEvents.type, ["claim", "assign"]), sql`${taskEvents.payload}->>'workerId' = ${worker.id}`));
+      if ((seen?.n ?? 0) > 0) throw new DeskError("forbidden", "you already worked on another copy of this check; it needs a different person");
+    }
+  }
+
+  /** Who holds a task once claimed or assigned. A team's task is theirs until its deadline. */
+  function claimPatch(task: Task, workerId: string, at: Date): TaskPatch {
+    return {
+      claimedBy: workerId,
+      claimedAt: at,
+      // A fresh word each claim, so no photo taken before this one can carry it (R4.3). A remote
+      // result is text or a file from a screen, with no photo for a word to prove fresh.
+      challengeWord: isRemoteTask(task) ? null : challengeWord(randomInt),
+      claimExpiresAt: task.teamId ? task.deadline : new Date(Math.min(at.getTime() + POLICY.claimDurationMs, task.deadline.getTime())),
+      ...(task.teamId ? { assigneeId: workerId } : {}),
+    };
+  }
+
+  /** Clears a claim; a team task's assignee goes with it. */
+  const UNCLAIM: TaskPatch = { claimedBy: null, claimExpiresAt: null, claimedAt: null, challengeWord: null, assigneeId: null };
+
+  const teams = teamCommands(db, now, {
+    mutate,
+    assertCanTake,
+    claimPatch,
+    unclaim: UNCLAIM,
+    postTask: (caller, input, team) => commands.postTask(caller, input, team),
+  });
+
   const commands = {
     ...linkCommands(db, now),
     ...badgeCommands(db, now),
@@ -627,7 +754,7 @@ export function createDesk({
     ...moneyViews(db),
 
     /** post_task: validates, applies the agent's limits and quotes fees. Screening comes next. */
-    async postTask(caller: Caller, input: unknown) {
+    async postTask(caller: Caller, input: unknown, team?: { teamId: string; projectId: string | null; assigneeId: string | null }) {
       requireRole(caller, "requester");
 
       // Flow step 2 comes first: who is asking, before what they ask.
@@ -697,6 +824,7 @@ export function createDesk({
         if (data.independentOf) {
           const [first] = await tx.select().from(tasks).where(eq(tasks.id, data.independentOf)).for("update");
           if (!first || first.agentId !== agent.id) throw new DeskError("not_found", "independentOf: no such task of yours");
+          if ((first.teamId ?? null) !== (team?.teamId ?? null)) throw new DeskError("invalid", "independentOf: an independent check is posted to the same team as the first");
           groupId = first.groupId ?? first.id;
           if (!first.groupId) await tx.update(tasks).set({ groupId }).where(eq(tasks.id, first.id));
           const [members] = await tx.select({ n: sql<number>`count(*)::int` }).from(tasks).where(eq(tasks.groupId, groupId));
@@ -721,6 +849,9 @@ export function createDesk({
             test: agent.testMode,
             reviewMode: data.reviewer,
             fulfillers: data.fulfillers,
+            teamId: team?.teamId ?? null,
+            projectId: team?.projectId ?? null,
+            assigneeId: team?.assigneeId ?? null,
             // A quote until it's funded; screening only starts once the money is held.
             status: "awaiting_funding",
             createdAt: at,
@@ -941,104 +1072,18 @@ export function createDesk({
         // The trail says who did the work: a verified person or an AI agent.
         payload: () => ({ type: "claim", workerId: caller.workerId, fulfiller }),
         async check(tx, task, at) {
-          if (task.deadline <= at) throw new DeskError("conflict", "task deadline has passed");
           const [worker] = await tx.select().from(workers).where(eq(workers.id, caller.workerId));
-          if (!worker || worker.closedAt) throw new DeskError("not_found", "sign in again");
+          if (!worker) throw new DeskError("not_found", "sign in again");
           fulfiller = worker.kind;
-          if (worker.kind === "agent") {
-            if (task.fulfillers !== "people_or_agents") throw new DeskError("forbidden", "this task is for verified people only");
-            if (task.paymentRail !== "near") throw new DeskError("forbidden", "agents are paid in USDC on NEAR, and this task pays on another rail");
-          }
-          const mine = (await ownedAgentIds(worker.pseudonym, tx)).has(task.agentId);
-          // Nobody works their own task, posted themselves or by their agent. An owner may still
-          // run their agent's test tasks end to end.
-          if (mine && !task.test) throw new DeskError("forbidden", "you posted this task, so you can't claim it");
-          if (task.test !== worker.testMode && !(task.test && mine)) {
-            throw new DeskError("forbidden", task.test ? "this is a test task" : "test workers can only claim test tasks");
-          }
-          // Testers keep their invite's attributes; every other person proves them with Concordium ID
-          // or ZKPassport. (An agent proved its NEAR account instead, and only takes tasks with no
-          // attributes.)
-          if (worker.kind === "person" && !worker.testMode && !worker.concordiumRef && !worker.passportRef) {
-            if (task.requiredAttributes.length > 0) {
-              throw new DeskError(
-                "forbidden",
-                verification.concordiumId
-                  ? "this task needs the Verified by Concordium badge: add Concordium ID on My account"
-                  : "this task needs proven attributes, which need the Concordium integration; it isn't on here",
-              );
-            }
-            // A Concordium account counts: the chain only opens accounts on an identity a
-            // regulated identity provider has checked.
-            // (A ZKPassport proof skipped this block: the chip's signature checks the document.)
-            if (requireVerifiedPayPal && !worker.paypalVerified && !worker.concordiumWalletRef) {
-              const others = [
-                ...(verification.concordiumId ? ["add Concordium ID on My account (free)"] : []),
-                ...(verification.zkPassport ? ["prove your passport with ZKPassport on My account (free)"] : []),
-              ];
-              throw new DeskError(
-                "forbidden",
-                others.length
-                  ? `only verified people can work here: verify your PayPal account with PayPal and log in again, or ${others.join(", or ")}`
-                  : "only verified people can work here: verify your PayPal account with PayPal, then log in with PayPal again",
-              );
-            }
-          }
-          if (!meetsAttributes(task.requiredAttributes, worker.provenAttributes)) {
-            throw new DeskError("forbidden", "you haven't proven the attributes this task requires");
-          }
-          if (task.paymentRail === "paypal" && !worker.paypalEmail) {
-            throw new DeskError("forbidden", "this task pays with PayPal: add your PayPal email on My account first");
-          }
-          if (task.paymentRail === "concordium" && !worker.payoutAddress) {
-            throw new DeskError("forbidden", "this task pays in tokens on Concordium: add your Concordium account on My account first");
-          }
-          if (task.paymentRail === "evm" && !worker.evmAddress) {
-            throw new DeskError("forbidden", "this task pays in USDC to an EVM wallet: connect your wallet on My account first");
-          }
-          if (task.paymentRail === "near" && !worker.nearAccount) {
-            throw new DeskError("forbidden", "this task pays in USDC on NEAR: add your NEAR account on My account first");
-          }
-          // An operator blocked this account (one person working through two): no new claims.
-          if (worker.maxActiveClaims === 0) {
-            throw new DeskError("forbidden", "boreal.work has stopped this account claiming tasks (one account per person). Contact us if you think that's a mistake");
-          }
-          const [active] = await tx
-            .select({ n: sql<number>`count(*)::int` })
-            .from(tasks)
-            .where(and(eq(tasks.claimedBy, worker.id), eq(tasks.status, "claimed")));
-          if ((active?.n ?? 0) >= worker.maxActiveClaims) {
-            throw new DeskError("limit", "finish your current task before claiming another");
-          }
-          // Independent checks need different people: anyone who held or handed in another task of
-          // this group, ever, can't take this one.
-          if (task.groupId) {
-            const [seen] = await tx
-              .select({ n: sql<number>`count(*)::int` })
-              .from(taskEvents)
-              .innerJoin(tasks, eq(tasks.id, taskEvents.taskId))
-              .where(and(eq(tasks.groupId, task.groupId), sql`${tasks.id} <> ${task.id}`, eq(taskEvents.type, "claim"), sql`${taskEvents.payload}->>'workerId' = ${worker.id}`));
-            if ((seen?.n ?? 0) > 0) throw new DeskError("forbidden", "you already worked on another copy of this check; it needs a different person");
-          }
+          await assertCanTake(tx, task, worker, at, "claim");
         },
-        patch: (task, at) => ({
-          claimedBy: caller.workerId,
-          claimedAt: at,
-          // A fresh word each claim, so no photo taken before this one can carry it (R4.3). A remote
-          // result is text or a file from a screen, with no photo for a word to prove fresh.
-          challengeWord: isRemoteTask(task) ? null : challengeWord(randomInt),
-          claimExpiresAt: new Date(
-            Math.min(at.getTime() + POLICY.claimDurationMs, task.deadline.getTime()),
-          ),
-        }),
+        patch: (task, at) => claimPatch(task, caller.workerId, at),
       });
     },
 
     async releaseTask(caller: Caller, taskId: string) {
       requireRole(caller, "worker");
-      return mutate(taskId, caller, { type: "release" }, {
-        patch: () => ({ claimedBy: null, claimExpiresAt: null, claimedAt: null, challengeWord: null }),
-      });
+      return mutate(taskId, caller, { type: "release" }, { patch: () => UNCLAIM });
     },
 
     /**
@@ -1242,7 +1287,7 @@ export function createDesk({
       return sweep(
         and(eq(tasks.status, "claimed"), lte(tasks.claimExpiresAt, now())),
         { type: "claim_expired" },
-        () => ({ claimedBy: null, claimExpiresAt: null, claimedAt: null, challengeWord: null }),
+        () => UNCLAIM,
       );
     },
 
@@ -1711,6 +1756,10 @@ export function createDesk({
       if (caller.role === "worker" && task.status !== "open" && task.claimedBy !== caller.workerId) {
         throw new DeskError("not_found", "task not found");
       }
+      // A team's private task is seen only by its members.
+      if (caller.role === "worker" && task.teamId && task.claimedBy !== caller.workerId && !(await isTeamMember(db, task.teamId, caller.workerId))) {
+        throw new DeskError("not_found", "task not found");
+      }
       return (await withAgentBadge([task]))[0]!;
     },
 
@@ -1758,8 +1807,11 @@ export function createDesk({
         .orderBy(desc(tasks.createdAt))
         .limit(100);
       const mine = await ownedAgentIds(worker.pseudonym);
+      const myTeams = await teamIdsOf(db, worker.id);
       return withAgentBadge(open).then((rows) => rows.filter(
         (task) =>
+          // A team's private tasks only for its members.
+          (!task.teamId || myTeams.has(task.teamId)) &&
           // An agent sees only tasks open to agents that pay on its rail (USDC on NEAR).
           (worker.kind === "person" || (task.fulfillers === "people_or_agents" && task.paymentRail === "near")) &&
           (task.test ? worker.testMode || mine.has(task.agentId) : !worker.testMode && !mine.has(task.agentId)) &&
@@ -2011,7 +2063,7 @@ export function createDesk({
 
   // Object.assign is typed for up to three sources, so the read-only views go in as one.
   const owner = ownerCommands(db, now, (caller, taskId, approvalId) => commands.fundTask(caller, taskId, { vault: true }, { rail: "paypal", approvalId }));
-  return Object.assign(commands, { ...adminViews(db, now), ...consoleViews(db, now), ...insightsViews(db), ...owner }, { ...adminCommands(db, now, commands), ...controlCommands(db, now), ...passkeyCommands(db, now), ...accountCommands(db, now), ...contactCommands(db, now), ...alertCommands(db, now), ...trackRecordCommands(db) });
+  return Object.assign(commands, { ...adminViews(db, now), ...consoleViews(db, now), ...insightsViews(db), ...owner, ...teams }, { ...adminCommands(db, now, commands), ...controlCommands(db, now), ...passkeyCommands(db, now), ...accountCommands(db, now), ...contactCommands(db, now), ...alertCommands(db, now), ...trackRecordCommands(db) });
 
   async function sweep(
     where: ReturnType<typeof and>,

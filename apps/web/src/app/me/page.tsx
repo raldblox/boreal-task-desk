@@ -43,6 +43,7 @@ import { kickMonitorSoon } from "@/server/monitor";
 import { paypalAccounts, paypalLoginEnabled } from "@/server/paypal-accounts";
 import { posterFromSession } from "@/server/poster";
 import { workerFromSession } from "@/server/session";
+import { MyTeams } from "./team-tab";
 import { PAY_ASSET, PAYS_IN_CCD } from "@/content/currency";
 
 export const metadata: Metadata = { title: "My account", robots: { index: false, follow: false } };
@@ -1174,6 +1175,12 @@ function TabPanel({ tab }: { tab: AccountTab }) {
       return (
         <Suspense fallback={SECTION_FALLBACK}>
           <PostedTasks />
+        </Suspense>
+      );
+    case "team":
+      return (
+        <Suspense fallback={SECTION_FALLBACK}>
+          <MyTeams />
         </Suspense>
       );
     case "agents":

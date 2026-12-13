@@ -15,6 +15,8 @@ import {
   sql,
   submissions,
   tasks,
+  teamMembers,
+  teams,
   verificationRequests,
   workers,
 } from "@boreal/db";
@@ -153,6 +155,10 @@ export function accountCommands(db: Database, now: () => Date) {
           }
           await tx.update(owners).set({ verifiedRef: closed, updatedAt: at }).where(eq(owners.id, owner.id));
         }
+        // Off every team, and the name each team knew them by is gone. Teams they own close:
+        // nobody can post to or join them, and their history stays for the members.
+        await tx.delete(teamMembers).where(eq(teamMembers.workerId, worker.id));
+        await tx.update(teams).set({ closedAt: at, updatedAt: at }).where(and(eq(teams.ownerId, worker.id), isNull(teams.closedAt)));
         // Job alerts go: the endpoints and the place they chose.
         await deleteWorkerAlerts(tx, worker.id);
         await tx

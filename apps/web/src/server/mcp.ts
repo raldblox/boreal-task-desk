@@ -18,6 +18,7 @@ import { fundTestTask, getDesk, getRails, ownerApprovalFor, paymentRails, pickRa
 import { parseVerifyInput, verifyRecord } from "./accountability";
 import { clientHash } from "./id-app";
 import { kickMonitor, kickMonitorSoon } from "./monitor";
+import { registerTeamTools } from "./mcp-teams";
 import { addonFlags } from "@/server/addons";
 import { PAY_ASSET, PAYS_IN_CCD } from "@/content/currency";
 
@@ -275,6 +276,9 @@ function keyless<A>(run: (args: A, req: Request | undefined) => Promise<unknown>
 
 export function registerTools(server: McpServer): void {
   const desk = getDesk();
+
+  // Teams: the owner's agent manages the owner's own people (server/mcp-teams.ts).
+  registerTeamTools(server, tool);
 
   server.registerTool(
     "request_link",

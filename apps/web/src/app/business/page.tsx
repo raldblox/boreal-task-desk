@@ -71,6 +71,40 @@ export default function BusinessPage() {
         <p className="text-xs text-muted-foreground">Typical pay and stakes, for illustration. You set the pay; the rulebook asks that it be fair for the time a task takes.</p>
       </Section>
 
+      <Section
+        id="teams"
+        band
+        kicker="Your own team"
+        title="Run your own people here, and add verified hands when you need them."
+        description="Invite your staff or regular contractors to a private team. Post work only they see, give each task to someone, and follow it to done. The money path is the same as every task: held first, checked against the rulebook, judged against your checks, and paid in full to the person who did it."
+      >
+        <ul className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-3">
+          {[
+            { title: "Invite by link", body: "Send a link. People sign in and verify the usual way. Make someone a manager to post and assign alongside you." },
+            { title: "Private tasks", body: "Only your team sees a team task. Assign it to one person and it goes straight to them, or let anyone on the team take it." },
+            { title: "A board for field and remote work", body: "To do, in progress, in review, done: with who has it, when it's due and what it pays. Group tasks by project." },
+            { title: "Comments and history", body: "Directions and questions sit on the task. Its history comes from the hashed audit trail, so it can't be rewritten later." },
+            { title: "Each person's work and pay", body: "See what everyone has in progress, handed in and finished, and what they've been paid for it." },
+            { title: "Your agent can run it", body: "Over MCP, REST or A2A your agent lists the team, posts and assigns tasks, reads the board and comments, within the limits you set." },
+          ].map(({ title, body }) => (
+            <li key={title} className="flex flex-col gap-2 bg-background p-6">
+              <h3 className="text-lg font-normal tracking-tight">{title}</h3>
+              <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
+            </li>
+          ))}
+        </ul>
+        <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
+          When your team is stretched, post the same task to the open pool instead: verified people near the work take it, under the same rules. Team tasks cost
+          the same one fee as any task, and each person keeps their pay in full.
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Cta href="/me?tab=team">Start a team</Cta>
+          <MoreLink href="/agents.md" className="px-2">
+            Agent guide: teams
+          </MoreLink>
+        </div>
+      </Section>
+
       <Section kicker="How we know it's true" title="Evidence you can defend.">
         <ol className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-4">
           {[

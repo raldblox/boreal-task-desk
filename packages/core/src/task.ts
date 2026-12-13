@@ -33,6 +33,11 @@ export type TaskEvent =
   | { type: "cancel" }
   | { type: "deadline_passed" }
   | { type: "claim"; workerId: string }
+  // A team task goes to the member it's assigned to instead of waiting for a claim: right after
+  // screening (system), or when a manager assigns it (requester). Never by the AI.
+  | { type: "assign"; workerId: string }
+  // A manager takes an assigned team task back before its result is in; it's open to the team again.
+  | { type: "unassign" }
   | { type: "release" }
   | { type: "claim_expired" }
   | { type: "submit" }
@@ -59,6 +64,8 @@ const TRANSITIONS: Record<TaskEventType, Transition> = {
   cancel: { from: ["awaiting_funding", "posted", "open"], to: "cancelled", by: ["requester"] },
   deadline_passed: { from: ["posted", "open"], to: "expired", by: ["system"] },
   claim: { from: ["open"], to: "claimed", by: ["worker"] },
+  assign: { from: ["open"], to: "claimed", by: ["requester", "system"] },
+  unassign: { from: ["claimed"], to: "open", by: ["requester"] },
   release: { from: ["claimed"], to: "open", by: ["worker"] },
   claim_expired: { from: ["claimed"], to: "open", by: ["system"] },
   submit: { from: ["claimed"], to: "submitted", by: ["worker"] },
