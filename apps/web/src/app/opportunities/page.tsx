@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { DoorMemo } from "@/components/door-memo";
+import { JobAlertsSlot } from "@/components/job-alerts-slot";
 import { Container, Cta, Figure, MoreLink, PageHero, Section } from "@/components/page";
 import { RelatedQuestions } from "@/components/related-questions";
 import { RuleRef } from "@/components/rule-refs";
@@ -118,6 +119,12 @@ export default function OpportunitiesPage() {
           </Suspense>
         }
       />
+
+      <Container className="py-10">
+        <Suspense fallback={null}>
+          <JobAlertsSlot />
+        </Suspense>
+      </Container>
 
       <Section band="line" kicker="How it works" title="Four steps, and the money is already there.">
         <ol className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-4">

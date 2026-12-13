@@ -10,6 +10,7 @@ import { Suspense } from "react";
 
 import { linkConcordium } from "@/app/actions";
 import { disconnectAgentPayPal, recheckAgentBadge, setOwnerLei, removeAgentBadge, revokeAgentKey, setAgentLimits, setAgentPaused } from "@/app/owner/actions";
+import { AccountAlerts } from "@/components/account-alerts";
 import { LoadingPanel } from "@/components/loader";
 import { PayPalLoginButton, PayPalMark } from "@/components/paypal-brand";
 import { CopyBlock } from "@/components/copy-block";
@@ -1160,9 +1161,14 @@ function TabPanel({ tab }: { tab: AccountTab }) {
       );
     case "work":
       return (
-        <Suspense fallback={SECTION_FALLBACK}>
-          <MyTasks />
-        </Suspense>
+        <>
+          <Suspense fallback={SECTION_FALLBACK}>
+            <MyTasks />
+          </Suspense>
+          <Suspense fallback={null}>
+            <AccountAlerts />
+          </Suspense>
+        </>
       );
     case "posted":
       return (

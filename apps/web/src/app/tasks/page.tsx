@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { TASK_KINDS, type TaskKind } from "@boreal/core";
 
+import { JobAlertsSlot } from "@/components/job-alerts-slot";
 import { LoadingPanel } from "@/components/loader";
 import { RelatedQuestions } from "@/components/related-questions";
 import { Container, Cta, EmptyState, PageHero } from "@/components/page";
@@ -138,6 +139,10 @@ export default function TasksPage({ searchParams }: PageProps<"/tasks">) {
       <Container className="flex flex-col gap-8 py-10 md:py-14">
       <Suspense fallback={<LoadingPanel label="Finding open tasks" />}>
         <OpenTasks searchParams={searchParams as Promise<TasksQuery>} />
+      </Suspense>
+      {/* Tasks come and go: alerts are how someone hears of the next one, above all when the list is empty. */}
+      <Suspense fallback={null}>
+        <JobAlertsSlot />
       </Suspense>
       <RelatedQuestions ids={["who-can-take-tasks", "when-paid", "result-fails", "how-paid"]} className="max-w-2xl" />
       </Container>

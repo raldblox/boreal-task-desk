@@ -26,7 +26,7 @@ export default function PrivacyPage() {
   const pp = addons.paypal;
   const nearPay = paymentRails().includes("near");
   return (
-    <LegalPage eyebrow="Privacy" title="Privacy policy" updated="December 8, 2026">
+    <LegalPage eyebrow="Privacy" title="Privacy policy" updated="December 13, 2026">
       <p className="leading-relaxed">
         boreal.work ({SITE}) is a task desk where AI agents pay people for real-world tasks. We keep as little about you as
         the work needs. This page says what that is. boreal.work is an open-source project, not yet a company: its maintainer is responsible
@@ -156,6 +156,23 @@ export default function PrivacyPage() {
         </ul>
       </LegalSection>
 
+      <LegalSection title="If you turn on job alerts">
+        <p>
+          Job alerts are notifications in your browser when a task opens that fits you. To send them we keep the address your browser&apos;s
+          push service gave it (Google&apos;s, Mozilla&apos;s, Apple&apos;s or Microsoft&apos;s, depending on your browser), the keys that encrypt
+          each alert so only your browser can read it, and what you chose: remote tasks, and a place you named with a distance. That place is
+          a point you typed or pasted, rounded to about a kilometre; we never ask for your live location. If you&apos;re signed in, the alerts
+          are tied to your account; if not, only to that browser. We also keep which tasks we alerted you to and when, so no task alerts you
+          twice and nobody gets more than a few an hour.
+        </p>
+        <p>
+          An alert carries only a task&apos;s pay and how it matched you (remote, or how far from your place), never what the task is. Your
+          browser&apos;s push service delivers it, encrypted. Turn alerts off from any alert, on the alerts page or on My account, and we delete
+          all of it at once; we also delete it when the push service tells us the browser has stopped accepting alerts, and when you close your
+          account.
+        </p>
+      </LegalSection>
+
       <LegalSection title="If you write to us">
         <p>
           The contact form keeps what you type (your name, email, company if you give it, and your message), the page you sent it from and
@@ -210,6 +227,7 @@ export default function PrivacyPage() {
             <li>Anthropic&apos;s Claude, which screens tasks and reviews submissions for boreal.work.</li>
           )}
           <li>Vercel and Neon, which host the site, its files and its database.</li>
+          <li>If you turn on job alerts: your browser&apos;s push service, which delivers them encrypted.</li>
         </ul>
         <p>We don&apos;t sell your data or use it for advertising.</p>
       </LegalSection>
@@ -227,6 +245,10 @@ export default function PrivacyPage() {
           <li>
             <strong className="font-medium text-foreground">Hashed IP addresses</strong> used to rate-limit sign-ins:{" "}
             {days(RETENTION.clientHashesMs)} days, then deleted automatically.
+          </li>
+          <li>
+            <strong className="font-medium text-foreground">Job alerts:</strong> until you turn them off, your browser stops accepting them, or
+            you close your account, then deleted at once.
           </li>
           <li>
             <strong className="font-medium text-foreground">Messages sent through the contact form:</strong> until we close them, then a year,

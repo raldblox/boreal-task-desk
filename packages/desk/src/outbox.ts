@@ -149,6 +149,19 @@ export async function drainOutbox(
     pausedRails?: ReadonlySet<PaymentRail | "all">;
   },
 ): Promise<{ sent: number; failed: number; held: number }> {
+  const first = await drainOnce(db, adapters, options);
+  // A job alert fans out into pushes; send them in this same pass rather than at the next tick,
+  // which on a quiet day can be hours away.
+  if (!first.fannedOut) return { sent: first.sent, failed: first.failed, held: first.held };
+  const second = await drainOnce(db, adapters, options);
+  return { sent: first.sent + second.sent, failed: first.failed + second.failed, held: first.held + second.held };
+}
+
+async function drainOnce(
+  db: Database,
+  adapters: OutboxAdapters,
+  options: Parameters<typeof drainOutbox>[2],
+): Promise<{ sent: number; failed: number; held: number; fannedOut: boolean }> {
   const at = options.now();
   const leased = await db.transaction(async (tx) => {
     const due = await tx
@@ -178,6 +191,7 @@ export async function drainOutbox(
   let sent = 0;
   let failed = 0;
   let held = 0;
+  let fannedOut = false;
   const paused = options.pausedRails;
   for (const row of leased) {
     // Money on a paused rail waits, untouched, for the next pass; everything else goes on.
@@ -190,6 +204,7 @@ export async function drainOutbox(
       await send(db, adapters, options.addresses, row, options.now());
       await db.update(outbox).set({ doneAt: options.now(), lastError: null }).where(eq(outbox.id, row.id));
       sent++;
+      if (row.kind === "job_alert") fannedOut = true;
     } catch (error) {
       failed++;
       const attempts = row.attempts + 1;
@@ -204,7 +219,7 @@ export async function drainOutbox(
         .where(eq(outbox.id, row.id));
     }
   }
-  return { sent, failed, held };
+  return { sent, failed, held, fannedOut };
 }
 
 /** Whether sending this row would move money on one of the paused rails. */

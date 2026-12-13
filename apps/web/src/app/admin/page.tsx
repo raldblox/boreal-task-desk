@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { Section, Stat, Table } from "@/components/admin/parts";
 import { AddonsPanel } from "@/components/addons-panel";
+import { JobAlertsPanel } from "@/components/admin/job-alerts-panel";
 import { LoadingPanel } from "@/components/loader";
 import { usd, when } from "@/lib/format";
 import { getAddons } from "@/server/addons";
@@ -142,6 +143,10 @@ async function Overview() {
 
       <Suspense fallback={<p className="text-sm text-muted-foreground">Checking escrow…</p>}>
         <Escrow />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <JobAlertsPanel />
       </Suspense>
 
       <div className="grid gap-8 md:grid-cols-2">

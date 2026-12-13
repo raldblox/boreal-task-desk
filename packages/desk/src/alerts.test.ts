@@ -198,6 +198,14 @@ describe("job alerts: sending", () => {
     expect(sender.sent.map((s) => s.endpoint).sort()).toEqual([sub("ph").endpoint, sub("us").endpoint, sub("visitor").endpoint].sort());
   });
 
+  it("sends the pushes in the same drain that fans them out", async () => {
+    const sender = fakeSender();
+    await desk.saveAlerts(null, sub("a"), remoteOnly);
+    await openTask(remote());
+    await drainOutbox(db, { payments: null, anchor: null, push: sender }, { now: () => clock, addresses: {}, limit: 100 });
+    expect(sender.sent).toHaveLength(1);
+  });
+
   it("sends one alert per task per subscription, however often the fan-out runs", async () => {
     const sender = fakeSender();
     await desk.saveAlerts(null, sub("a"), remoteOnly);
