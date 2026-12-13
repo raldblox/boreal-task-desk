@@ -19,6 +19,7 @@ import {
   workers,
 } from "@boreal/db";
 
+import { deleteWorkerAlerts } from "./alerts";
 import { DeskError } from "./errors";
 
 // Closing an account, and keeping data no longer than the privacy policy says.
@@ -152,6 +153,8 @@ export function accountCommands(db: Database, now: () => Date) {
           }
           await tx.update(owners).set({ verifiedRef: closed, updatedAt: at }).where(eq(owners.id, owner.id));
         }
+        // Job alerts go: the endpoints and the place they chose.
+        await deleteWorkerAlerts(tx, worker.id);
         await tx
           .update(workers)
           .set({

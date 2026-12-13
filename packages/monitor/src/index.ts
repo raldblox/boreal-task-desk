@@ -7,6 +7,7 @@ import { and, type Database, eq, leases, lt } from "@boreal/db";
 import {
   addressesFromEnv,
   createDesk,
+  loadPushSender,
   type DeleteFiles,
   type Desk,
   ledgerEscrowBalance,
@@ -237,7 +238,7 @@ export async function loadMonitor(db: Database, raw: Record<string, string | und
   const near = loadNear(env, { journal: outboxTransferJournal(db) });
   const evm = loadEvm(env, { journal: outboxTransferJournal(db) });
   const { rails, payments } = loadRails(env, concordium, { escrowBalance: (rail) => ledgerEscrowBalance(db, rail), near, evm });
-  const desk = createDesk({ db, concordium, payments, rails, addresses: addressesFromEnv(env), requireBadge: env.REQUIRE_AGENT_BADGE === "1", verification: deskVerification(readAddons(raw)) });
+  const desk = createDesk({ db, concordium, payments, rails, addresses: addressesFromEnv(env), requireBadge: env.REQUIRE_AGENT_BADGE === "1", verification: deskVerification(readAddons(raw)), push: loadPushSender(raw) });
   const reviewer = await loadReviewer(env);
   const market = loadMarketBridge(db, desk, env, { near });
   // Badges are re-checked only where the Concordium add-on is on (addonEnv keeps its settings out otherwise).

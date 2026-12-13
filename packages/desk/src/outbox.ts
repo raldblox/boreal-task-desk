@@ -17,6 +17,7 @@ import {
   workers,
 } from "@boreal/db";
 
+import { fanOutJobAlert, type PushSender, sendPush } from "./alerts";
 import { fundingKey } from "./money";
 
 /** Where payouts go for accounts that aren't stored per person. */
@@ -63,6 +64,8 @@ export interface OutboxAdapters {
   payments: Payments | null;
   rails?: PaymentRails;
   anchor: Anchor | null;
+  /** Sends job alerts; without it, `job_alert` and `push` rows wait. */
+  push?: PushSender | null;
 }
 
 /** The rail a task settles on; tasks funded before rails were recorded count as Concordium. */
@@ -157,6 +160,8 @@ export async function drainOutbox(
           lte(outbox.nextAttemptAt, at),
           // With no anchor configured (PayPal without Concordium), anchors wait rather than fail.
           adapters.anchor ? undefined : ne(outbox.kind, "anchor"),
+          // With no VAPID keys, job alerts wait too.
+          adapters.push ? undefined : sql`${outbox.kind} not in ('job_alert', 'push')`,
         ),
       )
       .orderBy(asc(outbox.id))
@@ -214,7 +219,7 @@ async function movesMoneyOn(db: Database, row: OutboxRow, paused: ReadonlySet<Pa
 
 async function send(
   db: Database,
-  { payments, rails, anchor }: OutboxAdapters,
+  { payments, rails, anchor, push }: OutboxAdapters,
   addresses: PayoutAddresses,
   row: OutboxRow,
   at: Date,
@@ -298,6 +303,14 @@ async function send(
     case "webhook":
       // No webhook subscribers yet; nothing to deliver.
       return;
+    case "job_alert":
+      await fanOutJobAlert(db, (row.payload as { taskId: string }).taskId, at);
+      return;
+    case "push": {
+      if (!push) throw new Error("job alerts are not configured (VAPID keys)");
+      await sendPush(db, push, (row.payload as { deliveryId: number }).deliveryId, at);
+      return;
+    }
   }
 }
 

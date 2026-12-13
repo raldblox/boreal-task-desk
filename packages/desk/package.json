@@ -12,16 +12,19 @@
     "create-agent": "tsx scripts/create-agent.ts",
     "demo": "tsx scripts/demo-flow.ts",
     "seed:local": "tsx scripts/seed-local.ts",
-    "review": "tsx scripts/review.ts"
+    "review": "tsx scripts/review.ts",
+    "vapid-keys": "tsx scripts/vapid-keys.ts"
   },
   "dependencies": {
     "@boreal/brain": "workspace:*",
     "@boreal/concordium": "workspace:*",
     "@boreal/core": "workspace:*",
     "@boreal/db": "workspace:*",
-    "@boreal/files": "workspace:*"
+    "@boreal/files": "workspace:*",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.13"
+    "@electric-sql/pglite": "^0.5.13",
+    "@types/web-push": "^3.6.4"
   }
 }

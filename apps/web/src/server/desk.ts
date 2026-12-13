@@ -11,6 +11,7 @@ import {
   type Desk,
   DeskError,
   ledgerEscrowBalance,
+  loadPushSender,
   outboxTransferJournal,
   taskTotal,
   verifyAgentKey,
@@ -117,6 +118,8 @@ export function getDesk(): Desk {
     requireVerifiedPayPal: true,
     addresses: addressesFromEnv(),
     testInvite: process.env.TEST_WORKER_INVITE,
+    // Job alerts by browser push: on once the VAPID keys are set.
+    push: loadPushSender(),
     network: NETWORK,
   });
   return desk;

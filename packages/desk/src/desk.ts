@@ -46,6 +46,7 @@ import {
 
 import { adminCommands } from "./admin";
 import { contactCommands } from "./contact";
+import { alertCommands, type PushSender, queueJobAlert } from "./alerts";
 import { trackRecordCommands } from "./track-record";
 import { passkeyCommands } from "./passkeys";
 import { controlCommands, railClosed } from "./controls";
@@ -108,6 +109,8 @@ export interface DeskOptions {
   verification?: { concordiumId: boolean; paypal: boolean; zkPassport?: boolean };
   /** The chain this deployment's anchors and records name. Defaults to BOREAL_NETWORK. */
   network?: "testnet" | "mainnet";
+  /** Sends job alerts (Web Push). Without it, alerts wait in the outbox and the opt-in is hidden. */
+  push?: PushSender | null;
 }
 
 /**
@@ -212,6 +215,7 @@ export function createDesk({
   autoScreen = false,
   verification = { concordiumId: true, paypal: false },
   network,
+  push = null,
 }: DeskOptions) {
   // What lifts the unverified caps here, in words for refusals.
   const liftWith = [verification.concordiumId && "Concordium ID", verification.paypal && "a PayPal account PayPal has verified"]
@@ -274,6 +278,8 @@ export function createDesk({
         at,
       });
       await options.after?.(tx, updated!, at);
+      // A task screened open is now visible to workers: tell those who asked, through the outbox.
+      if (task.status === "posted" && next.status === "open") await queueJobAlert(tx, updated!, at);
 
       // Money moves only when a task reaches a final state.
       if (next.status === "final_pass") await settle(tx, updated!, "pass", at);
@@ -1591,7 +1597,7 @@ export function createDesk({
 
     /** Sends due anchors, payouts, refunds, captures and releases. Run by the monitor loop. */
     async drainOutbox(limit?: number, options: { pausedRails?: ReadonlySet<PaymentRail | "all"> } = {}) {
-      return drainOutbox(db, { payments: requirePayments(), rails: allRails, anchor: concordium?.anchor ?? null }, { now, addresses, limit, pausedRails: options.pausedRails });
+      return drainOutbox(db, { payments: requirePayments(), rails: allRails, anchor: concordium?.anchor ?? null, push }, { now, addresses, limit, pausedRails: options.pausedRails });
     },
 
     async reconcileEscrow(rail?: PaymentRail) {
@@ -1997,7 +2003,7 @@ export function createDesk({
 
   // Object.assign is typed for up to three sources, so the read-only views go in as one.
   const owner = ownerCommands(db, now, (caller, taskId, approvalId) => commands.fundTask(caller, taskId, { vault: true }, { rail: "paypal", approvalId }));
-  return Object.assign(commands, { ...adminViews(db, now), ...consoleViews(db, now), ...insightsViews(db), ...owner }, { ...adminCommands(db, now, commands), ...controlCommands(db, now), ...passkeyCommands(db, now), ...accountCommands(db, now), ...contactCommands(db, now), ...trackRecordCommands(db) });
+  return Object.assign(commands, { ...adminViews(db, now), ...consoleViews(db, now), ...insightsViews(db), ...owner }, { ...adminCommands(db, now, commands), ...controlCommands(db, now), ...passkeyCommands(db, now), ...accountCommands(db, now), ...contactCommands(db, now), ...alertCommands(db, now), ...trackRecordCommands(db) });
 
   async function sweep(
     where: ReturnType<typeof and>,
