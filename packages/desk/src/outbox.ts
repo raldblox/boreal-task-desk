@@ -18,6 +18,7 @@ import {
 } from "@boreal/db";
 
 import { fanOutJobAlert, type PushSender, sendPush } from "./alerts";
+import { sendHirePush } from "./hire";
 import { fundingKey } from "./money";
 
 /** Where payouts go for accounts that aren't stored per person. */
@@ -323,7 +324,10 @@ async function send(
       return;
     case "push": {
       if (!push) throw new Error("job alerts are not configured (VAPID keys)");
-      await sendPush(db, push, (row.payload as { deliveryId: number }).deliveryId, at);
+      const payload = row.payload as { deliveryId?: number; hire?: { workerId: string; invite?: string; offer?: string } };
+      // Hire again: an invitation or an offer to one worker, sent to each browser they have alerts on.
+      if (payload.hire) await sendHirePush(db, push, payload.hire, at);
+      else await sendPush(db, push, payload.deliveryId!, at);
       return;
     }
   }

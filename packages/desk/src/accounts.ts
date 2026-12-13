@@ -5,11 +5,13 @@ import {
   type Database,
   eq,
   fundingApprovals,
+  hireInvites,
   inArray,
   isNull,
   ledgerEntries,
   lt,
   ne,
+  or,
   ownerActions,
   owners,
   sql,
@@ -106,6 +108,13 @@ export function accountCommands(db: Database, now: () => Date) {
       if ((held?.n ?? 0) > 0 && running === 0) blockers.push("Money from your finished tasks is still being paid out or released. Wait until it has settled.");
     }
 
+    // Tasks offered to them and paid for: the poster's money waits on their answer.
+    const [offered] = await q
+      .select({ n: sql<number>`count(*)::int` })
+      .from(tasks)
+      .where(and(eq(tasks.offeredTo, worker.id), inArray(tasks.status, ["awaiting_funding", "posted", "open"])));
+    if ((offered?.n ?? 0) > 0) blockers.push("Someone offered you a task. Accept or decline it on My account first, so their money isn't held for nothing.");
+
     const theirAgents = mine.filter((a) => a.kind !== "personal");
     return {
       blockers,
@@ -161,6 +170,11 @@ export function accountCommands(db: Database, now: () => Date) {
         await tx.update(teams).set({ closedAt: at, updatedAt: at }).where(and(eq(teams.ownerId, worker.id), isNull(teams.closedAt)));
         // Job alerts go: the endpoints and the place they chose.
         await deleteWorkerAlerts(tx, worker.id);
+        // Invitations to and from them are void.
+        await tx
+          .update(hireInvites)
+          .set({ status: "withdrawn", decidedAt: at })
+          .where(and(eq(hireInvites.status, "pending"), or(eq(hireInvites.workerId, worker.id), eq(hireInvites.invitedBy, worker.id))));
         await tx
           .update(workers)
           .set({
@@ -177,6 +191,10 @@ export function accountCommands(db: Database, now: () => Date) {
             nearAccount: null,
             evmAddress: null,
             apiKeyHash: null,
+            // The public profile goes, and with it the handle.
+            publicProfile: false,
+            profileHandle: null,
+            hireInvites: false,
             closedAt: at,
             updatedAt: at,
           })

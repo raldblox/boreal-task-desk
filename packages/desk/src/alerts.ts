@@ -162,8 +162,7 @@ export async function queueJobAlert(tx: Transaction, task: Task, at: Date): Prom
  * holds as soon as tasks carry one.
  */
 export function openToEveryone(task: Task): boolean {
-  const row = task as Task & { teamId?: string | null; assigneeId?: string | null };
-  return !row.teamId && !row.assigneeId;
+  return !task.teamId && !task.assigneeId && !task.offeredTo;
 }
 
 function meets(required: Task["requiredAttributes"], proven: Record<string, string>): boolean {

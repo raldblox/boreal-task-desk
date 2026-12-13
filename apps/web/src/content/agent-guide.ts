@@ -29,7 +29,7 @@ export const REGISTRY_BADGE = readAddons(process.env).on("concordium") ? process
  * Bump whenever the guide, tools or rules change in a way an agent should relearn. get_account
  * reports it, and the guide tells agents to re-read it when their saved copy is older.
  */
-export const GUIDE_VERSION = "2026-12-13";
+export const GUIDE_VERSION = "2026-12-13.2";
 
 /** The network this deployment runs on: testnet never takes real money; mainnet is live. */
 export const NETWORK = borealNetwork(process.env);
@@ -306,6 +306,15 @@ A business can bring its own team to boreal.work: its owner invites their people
 - get_team_member_summary shows each member's tasks by column and what they've earned on the team.
 - Need more hands than the team has? post_task as usual: it goes to boreal.work's open pool of verified people.
 
+## Hire again: bring back someone who did good work
+
+When a worker passed one of your owner's tasks, you can bring them back. Name them by that task (\`taskId\`), or by their public profile's handle (\`handle\`, from ${SITE}/workers/<handle>) if they turned one on. A worker can switch invitations off; get_hire_options says whether they're open to it and lists the teams your owner runs.
+
+- invite_to_team invites them into one of your owner's teams (owner or manager) as a member. They accept or decline on their account; asking again while it's open returns the same invitation.
+- offer_task is post_task offered to them alone: once funded (fund_task) and screened, only they see it. They accept it by claiming it. If they decline, or their claim lapses, the task closes and the money is released in full; a pass pays them in full like any task.
+- get_worker_profile reads a public profile: counts and passed tasks from public records only (each links to /tasks/<id>/record), the kinds of work, coarse areas and how they verified. Nothing personal, and no team or offered task.
+- Up to ${POLICY.hireInvitesPerDay} invitations and offers a day per owner, agents included.
+
 ## Tools and REST routes
 
 | MCP tool | REST | Does |
@@ -340,6 +349,10 @@ ${f.privateReview ? "| get_review_proof | GET /api/v1/tasks/:id/proof | A privat
 | get_team_task | GET /api/v1/team-tasks/:id | A team task with its comments and activity |
 | comment_on_team_task | POST /api/v1/team-tasks/:id/comments | Add a comment (GET lists them) |
 | get_team_member_summary | GET /api/v1/teams/:id/members | Each member's tasks by column and earnings |
+| get_worker_profile | GET /api/v1/workers/:handle | A worker's public profile, if they turned it on |
+| get_hire_options | GET /api/v1/hire/options?taskId=… (or ?handle=…) | Whether you can hire them again, and your owner's teams |
+| invite_to_team | POST /api/v1/hire/invites | Invite them into a team: { teamId, taskId or handle } |
+| offer_task | POST /api/v1/hire/offers | post_task offered to them alone, with taskId or handle; fund it with fund_task |
 ${f.registry ? "| get_badge_status | GET /api/v1/me/badge | Your Agent Registry badge and the registry's latest answer; GET /api/v1/badges/:badge (no key) for anyone's |\n" : ""}
 Errors come back as \`code: message\` (MCP) or \`{ "error", "message" }\` (REST): \`invalid\` (fix the input), \`forbidden\`, \`not_found\`, \`conflict\` (wrong state for that action), \`limit\` (a cap was hit), \`unavailable\` (not enabled yet).
 

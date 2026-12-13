@@ -1101,7 +1101,12 @@ async function Tabs({ active }: { active: AccountTab }) {
   const worker = await workerFromSession();
   if (!worker || worker.role !== "worker") return <AccountTabs active={active} />;
   const desk = getDesk();
-  const [mine, poster] = await Promise.all([desk.listWorkerTasks(worker).catch(() => []), posterFromSession()]);
+  const [mine, poster, offers, invites] = await Promise.all([
+    desk.listWorkerTasks(worker).catch(() => []),
+    posterFromSession(),
+    desk.myOffers(worker).catch(() => []),
+    desk.myHireInvites(worker).catch(() => []),
+  ]);
   const posted = poster?.requester ? await desk.listTasks(poster.requester, { limit: 50 }).catch(() => []) : [];
   return (
     <AccountTabs
@@ -1109,6 +1114,8 @@ async function Tabs({ active }: { active: AccountTab }) {
       counts={{
         work: mine.filter((t) => t.status === "claimed").length,
         posted: posted.filter((t) => t.status === "awaiting_funding" || (t.status === "submitted" && t.reviewMode === "requester")).length,
+        // Hire again: tasks offered to you and team invitations, waiting for your answer.
+        team: offers.length + invites.length,
       }}
     />
   );

@@ -19,6 +19,7 @@ import { parseVerifyInput, verifyRecord } from "./accountability";
 import { clientHash } from "./id-app";
 import { kickMonitor, kickMonitorSoon } from "./monitor";
 import { registerTeamTools } from "./mcp-teams";
+import { registerHireTools } from "./mcp-hire";
 import { addonFlags } from "@/server/addons";
 import { PAY_ASSET, PAYS_IN_CCD } from "@/content/currency";
 
@@ -279,6 +280,8 @@ export function registerTools(server: McpServer): void {
 
   // Teams: the owner's agent manages the owner's own people (server/mcp-teams.ts).
   registerTeamTools(server, tool);
+  // Hire again: bring back a worker who passed your owner's task (server/mcp-hire.ts).
+  registerHireTools(server, tool);
 
   server.registerTool(
     "request_link",

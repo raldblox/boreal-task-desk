@@ -71,6 +71,16 @@ describe("transition", () => {
     expect(transition(at("claimed"), { type: "claim_expired" }, "system").status).toBe("open");
   });
 
+  it("closes an offered task when its worker declines it or their claim lapses", () => {
+    for (const from of ["awaiting_funding", "posted", "open", "claimed"] as const) {
+      expect(transition(at(from), { type: "decline_offer" }, "worker").status).toBe("cancelled");
+    }
+    expect(() => transition(at("open"), { type: "decline_offer" }, "requester")).toThrow(/cannot decline_offer/);
+    expect(() => transition(at("submitted"), { type: "decline_offer" }, "worker")).toThrow(TransitionError);
+    expect(transition(at("claimed"), { type: "offer_lapsed" }, "system").status).toBe("cancelled");
+    expect(() => transition(at("claimed"), { type: "offer_lapsed" }, "worker")).toThrow(TransitionError);
+  });
+
   it("refuses moves out of terminal states", () => {
     expect(() => transition(at("final_pass"), { type: "claim", workerId: "w1" }, "worker")).toThrow(
       /not allowed from final_pass/,

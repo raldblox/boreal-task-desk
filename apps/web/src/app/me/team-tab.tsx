@@ -11,6 +11,8 @@ import { money, when } from "@/lib/format";
 import { getDesk } from "@/server/desk";
 import { workerFromSession } from "@/server/session";
 
+import { HireWaiting, ProfileSettings } from "./hire-section";
+
 // My account's Team tab: the teams you're on, the team work given to you, and starting a team.
 
 const ROLE = { owner: "Owner", manager: "Manager", member: "Member" } as const;
@@ -23,6 +25,7 @@ export async function MyTeams() {
   const canStart = Boolean(profile?.hasPayPal);
   return (
     <div className="flex flex-col gap-10">
+      <HireWaiting workerId={worker.workerId} />
       {work.length > 0 && (
         <section className="flex flex-col gap-4">
           <BlockHeading title="Given to you" description="Team tasks assigned to you, soonest due first." />
@@ -101,6 +104,8 @@ export async function MyTeams() {
           </p>
         )}
       </Panel>
+
+      <ProfileSettings workerId={worker.workerId} />
     </div>
   );
 }

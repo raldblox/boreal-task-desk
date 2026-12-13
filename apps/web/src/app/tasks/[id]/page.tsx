@@ -7,6 +7,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { claimTask, disputeVerdict, releaseTask, submitResult } from "@/app/actions";
+import { declineOffer } from "@/app/hire/actions";
+import { TeamActionForm } from "@/components/team-forms";
 import { PointMark } from "@/components/brand";
 import { RelatedQuestions } from "@/components/related-questions";
 import { PrivateReviewNote } from "@/components/private-review";
@@ -308,13 +310,16 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
     if (error instanceof DeskError && error.code === "not_found") notFound();
     throw error;
   }
-  const [submission, verdict, profile, mine, proof] = await Promise.all([
+  const [submission, verdict, profile, mine, proof, myHandle] = await Promise.all([
     desk.getSubmission(worker, id),
     desk.getVerdict(worker, id),
     desk.getWorker(worker),
     desk.findPersonalRequester(worker.workerId),
     desk.getReviewProof(worker, id),
+    // The worker line links to their public profile, if they turned it on.
+    task.claimedBy === worker.workerId ? desk.publicHandleOf(worker.workerId) : Promise.resolve(null),
   ]);
+  const offeredToMe = task.offeredTo === worker.workerId && ["posted", "open", "claimed"].includes(task.status);
   const needsBadge = task.requiredAttributes.length > 0 && !!profile && !profile.testMode && !profile.hasConcordium;
   const needsPayout = !task.test && !canBePaidOn(profile, task.paymentRail);
   const needsVerification =
@@ -334,6 +339,15 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
           <Badge variant={status.tone}>{status.label}</Badge>
         </div>
         <TaskProgress status={task.status} />
+        {offeredToMe && (
+          <div className="flex flex-col gap-3 rounded-xl bg-primary-soft/40 p-4">
+            <p className="text-sm">
+              <span className="font-semibold">Offered to you.</span> A poster you worked for asked you to do this one; nobody else sees it.{" "}
+              {task.status === "claimed" ? "You accepted it." : "Accept it by taking it below."} If you decline, it closes and their money goes back to them.
+            </p>
+            <TeamActionForm action={declineOffer.bind(null, task.id)} label="Decline" variant="outline" confirm="Decline this task? It closes, and the poster's money goes back to them." />
+          </div>
+        )}
         <div className="border-t pt-5">
           <NextStep task={task} worker={worker} needsBadge={needsBadge} needsPayout={needsPayout} needsVerification={needsVerification} postedByMe={mine?.id === task.agentId} reviewBy={reviewBy} />
         </div>
@@ -353,6 +367,7 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
               task.reviewMode === "requester" ? "Reviewed by the requester" : null,
               task.fulfilledBy === "agent" ? "Done by an AI agent" : null,
               task.fulfilledBy === "person" && task.fulfillers === "people_or_agents" ? "Done by a person" : null,
+              task.offeredTo ? "Offered to you alone" : null,
               task.fulfillers === "people_or_agents" && !task.fulfilledBy ? "Open to AI agents" : null,
             ].filter((x): x is string => Boolean(x));
             const needs = [...(task.requiredAttributes.length > 0 ? ["Concordium ID"] : []), ...task.requiredAttributes.map(attributeLabel)];
@@ -370,6 +385,14 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
                     >
                       Agent Registry {task.agentBadge}
                     </a>
+                  </p>
+                )}
+                {myHandle && (
+                  <p>
+                    Done by you ·{" "}
+                    <Link className="underline underline-offset-2" href={`/workers/${myHandle}`}>
+                      your public profile
+                    </Link>
                   </p>
                 )}
                 {needs.length > 0 && (

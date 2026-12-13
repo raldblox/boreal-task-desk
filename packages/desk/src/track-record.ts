@@ -1,7 +1,9 @@
-import { and, type Database, eq, inArray, sql, taskEvents, tasks, workers } from "@boreal/db";
+import { and, type Database, eq, inArray, isNull, sql, taskEvents, tasks, workers } from "@boreal/db";
 
 // A worker's track record, as a requester sees it beside a result: how their past work went, in
 // counts only. Never the pseudonym, never which tasks or for whom. Test tasks are left out.
+// `publicOnly` (for a public profile) also leaves out team tasks and tasks offered to one
+// person, so every count there is backed by a public record.
 
 export interface TrackRecord {
   /** Final verdicts on their results. */
@@ -19,7 +21,8 @@ export interface TrackRecord {
 
 export function trackRecordCommands(db: Database) {
   return {
-    async workerTrackRecord(workerId: string): Promise<TrackRecord | null> {
+    async workerTrackRecord(workerId: string, { publicOnly = false }: { publicOnly?: boolean } = {}): Promise<TrackRecord | null> {
+      const scope = and(eq(tasks.test, false), publicOnly ? and(isNull(tasks.teamId), isNull(tasks.offeredTo)) : undefined);
       const [worker] = await db
         .select({
           createdAt: workers.createdAt,
@@ -37,7 +40,7 @@ export function trackRecordCommands(db: Database) {
           failed: sql<number>`count(*) filter (where ${tasks.status} = 'final_fail')::int`,
         })
         .from(tasks)
-        .where(and(eq(tasks.claimedBy, workerId), eq(tasks.test, false)));
+        .where(and(eq(tasks.claimedBy, workerId), scope));
       // Lapsed and released claims are on the trail, where the claim event names the worker.
       const [trail] = await db
         .select({
@@ -46,7 +49,7 @@ export function trackRecordCommands(db: Database) {
           ))::int`,
         })
         .from(taskEvents)
-        .innerJoin(tasks, and(eq(tasks.id, taskEvents.taskId), eq(tasks.test, false)))
+        .innerJoin(tasks, and(eq(tasks.id, taskEvents.taskId), scope))
         .where(inArray(taskEvents.type, ["claim_expired", "release"]));
       const [panels] = await db
         .select({
@@ -54,7 +57,7 @@ export function trackRecordCommands(db: Database) {
           for: sql<number>`count(*) filter (where ${taskEvents.type} = 'panel_pass' and exists (select 1 from ${taskEvents} v where v.task_id = ${taskEvents.taskId} and v.type = 'verdict_fail'))::int`,
         })
         .from(taskEvents)
-        .innerJoin(tasks, and(eq(tasks.id, taskEvents.taskId), eq(tasks.claimedBy, workerId), eq(tasks.test, false)))
+        .innerJoin(tasks, and(eq(tasks.id, taskEvents.taskId), eq(tasks.claimedBy, workerId), scope))
         .where(inArray(taskEvents.type, ["panel_pass", "panel_fail"]));
       return {
         passed: done?.passed ?? 0,

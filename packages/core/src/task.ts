@@ -40,6 +40,10 @@ export type TaskEvent =
   | { type: "unassign" }
   | { type: "release" }
   | { type: "claim_expired" }
+  // Hire again: a task offered to one worker. They turn it down (before or after accepting it),
+  // or their claim on it runs out: either way it closes and its money is released in full.
+  | { type: "decline_offer" }
+  | { type: "offer_lapsed" }
   | { type: "submit" }
   | { type: "verdict_pass"; ruleIds: string[] }
   | { type: "verdict_fail"; ruleIds: string[] }
@@ -68,6 +72,8 @@ const TRANSITIONS: Record<TaskEventType, Transition> = {
   unassign: { from: ["claimed"], to: "open", by: ["requester"] },
   release: { from: ["claimed"], to: "open", by: ["worker"] },
   claim_expired: { from: ["claimed"], to: "open", by: ["system"] },
+  decline_offer: { from: ["awaiting_funding", "posted", "open", "claimed"], to: "cancelled", by: ["worker"] },
+  offer_lapsed: { from: ["claimed"], to: "cancelled", by: ["system"] },
   submit: { from: ["claimed"], to: "submitted", by: ["worker"] },
   verdict_pass: { from: ["submitted"], to: "passed", by: ["reviewer"] },
   verdict_fail: { from: ["submitted"], to: "failed", by: ["reviewer"] },

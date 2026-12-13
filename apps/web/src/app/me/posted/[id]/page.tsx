@@ -25,6 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { RuleRefs } from "@/components/rule-refs";
 import { CaptureSummary } from "@/components/capture-summary";
 import { TrackRecordLine } from "@/components/track-record";
+import { HireAgain } from "@/components/hire-again";
 import { LoadingPanel } from "@/components/loader";
 import { attributeLabel, money, moneyParts, posterStatus, SHOWS_CCD, usd, when } from "@/lib/format";
 import { gatedEnv } from "@/server/addons";
@@ -306,13 +307,15 @@ async function PostedTask({ params, searchParams }: Props) {
   }
   // Someone is watching their task: move timers and payouts along now.
   after(kickMonitorSoon);
-  const [submission, verdict, query, proof, trackRecord, others] = await Promise.all([
+  const [submission, verdict, query, proof, trackRecord, others, workerHandle] = await Promise.all([
     desk.getSubmission(poster.requester, id),
     desk.getVerdict(poster.requester, id),
     searchParams,
     desk.getReviewProof(poster.requester, id),
     task.claimedBy ? desk.workerTrackRecord(task.claimedBy) : Promise.resolve(null),
     task.groupId ? desk.independentChecks(poster.requester, id) : Promise.resolve([]),
+    // Their public profile, if they turned it on.
+    task.claimedBy ? desk.publicHandleOf(task.claimedBy) : Promise.resolve(null),
   ]);
   const status = posterStatus(task);
   const step = stepOf(task.status);
@@ -449,9 +452,23 @@ async function PostedTask({ params, searchParams }: Props) {
             {submission.text && <p className="whitespace-pre-wrap">{submission.text}</p>}
             <CaptureSummary capture={submission.capture} claimedAt={task.claimedAt} />
             <TrackRecordLine record={trackRecord} />
+            {workerHandle && (
+              <p className="text-sm">
+                <Link className="underline underline-offset-2" href={`/workers/${workerHandle}`}>
+                  Their public profile
+                </Link>{" "}
+                · every figure links to a task record.
+              </p>
+            )}
             <a href={`/api/v1/tasks/${task.id}/evidence`} className="w-fit text-sm font-medium text-primary underline-offset-4 hover:underline">
               Download the evidence pack (JSON)
             </a>
+          </section>
+        )}
+        {task.status === "final_pass" && !task.test && task.claimedBy && (
+          <section className="flex flex-col gap-4 rounded-2xl border bg-card p-5">
+            <h2 className="text-xl font-light tracking-[-0.015em]">Hire them again</h2>
+            <HireAgain target={{ taskId: task.id }} signInNext={`/me/posted/${task.id}`} />
           </section>
         )}
       </div>

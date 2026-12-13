@@ -20,4 +20,5 @@ export { INSIGHTS_MIN_TASKS } from "./insights-views";
 export { type AccountabilityRecord, checkRecord, RECORD_CSV_HEADER, RECORD_NOTICE, RECORD_SCHEMA, recordCsvRow, recordHash, type RecordBody } from "./accountability";
 export { ALERT_LIMITS, type AlertChoice, type AlertNear, type AlertPayload, type AlertView, alertPayload, type BrowserSubscription, type PushSender } from "./alerts";
 export { loadPushSender, type PushSettings, pushSettings } from "./push";
+export { coarseArea, HIRE_LIMITS, profileHandle, type PublicProfile } from "./hire";
 export { BOARD_COLUMNS, type BoardColumn, boardColumn, TEAM_LIMITS, type TeamRole } from "./teams";

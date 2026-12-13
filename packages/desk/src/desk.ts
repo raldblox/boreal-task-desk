@@ -68,6 +68,7 @@ import { appendEvent } from "./trail";
 import { accountabilityCommands } from "./accountability";
 import { badgeCommands, badgeHolds, badgeStatusOf, lapsedRefusal } from "./badges";
 import { isTeamMember, teamCommands, teamIdsOf } from "./teams";
+import { hireCommands, queueHirePush } from "./hire";
 
 export type Caller =
   | { role: "requester"; agentId: string }
@@ -180,6 +181,11 @@ function authorize(caller: Caller, task: Task, event: TaskEvent): void {
   if (caller.role === "requester" && task.agentId !== caller.agentId) {
     throw new DeskError("forbidden", "this task belongs to another agent");
   }
+  // A task offered to one worker: only they can turn it down, whether or not they accepted it.
+  if (event.type === "decline_offer") {
+    if (caller.role !== "worker" || task.offeredTo !== caller.workerId) throw new DeskError("not_found", "task not found");
+    return;
+  }
   if (caller.role === "worker" && event.type !== "claim" && task.claimedBy !== caller.workerId) {
     throw new DeskError("forbidden", "this task is not claimed by you");
   }
@@ -284,13 +290,16 @@ export function createDesk({
       await options.after?.(tx, updated!, at);
       // A task screened open is now visible to workers: tell those who asked, through the outbox.
       if (task.status === "posted" && next.status === "open") await queueJobAlert(tx, updated!, at);
+      // A task offered to one worker tells only them.
+      if (task.status === "posted" && next.status === "open" && updated!.offeredTo) await queueHirePush(tx, updated!.offeredTo, { offer: updated!.id }, at);
 
       // Money moves only when a task reaches a final state.
       if (next.status === "final_pass") await settle(tx, updated!, "pass", at);
       if (next.status === "final_fail") await settle(tx, updated!, "fail", at);
       // Funded tasks only: since funding comes before screening, a refusal or a cancel during
       // screening releases the money in full, like an expiry or a cancel once open.
-      if (next.status === "expired" || next.status === "refused" || (next.status === "cancelled" && (task.status === "open" || task.status === "posted"))) {
+      // An offered task declined or lapsed after it was accepted (claimed) is released in full too.
+      if (next.status === "expired" || next.status === "refused" || (next.status === "cancelled" && (task.status === "open" || task.status === "posted" || task.status === "claimed"))) {
         await settle(tx, updated!, "refund", at);
       }
 
@@ -622,6 +631,8 @@ export function createDesk({
       throw new DeskError(how === "claim" ? "not_found" : "forbidden", how === "claim" ? "task not found" : "only the team's members can be assigned its tasks");
     }
     if (task.assigneeId && task.assigneeId !== worker.id) throw new DeskError("forbidden", "this task is assigned to someone else on the team");
+    // Hire again: a task offered to one person is theirs alone to take.
+    if (task.offeredTo && task.offeredTo !== worker.id) throw new DeskError("not_found", "task not found");
     if (worker.kind === "agent") {
       if (task.fulfillers !== "people_or_agents") throw new DeskError("forbidden", "this task is for verified people only");
       if (task.paymentRail !== "near") throw new DeskError("forbidden", "agents are paid in USDC on NEAR, and this task pays on another rail");
@@ -719,6 +730,12 @@ export function createDesk({
     postTask: (caller, input, team) => commands.postTask(caller, input, team),
   });
 
+  const hire = hireCommands(db, now, {
+    postTask: (caller, input, team, offer) => commands.postTask(caller, input, team, offer),
+    mutate,
+    unclaim: UNCLAIM,
+  });
+
   const commands = {
     ...linkCommands(db, now),
     ...badgeCommands(db, now),
@@ -726,8 +743,15 @@ export function createDesk({
     ...moneyViews(db),
 
     /** post_task: validates, applies the agent's limits and quotes fees. Screening comes next. */
-    async postTask(caller: Caller, input: unknown, team?: { teamId: string; projectId: string | null; assigneeId: string | null }) {
+    async postTask(
+      caller: Caller,
+      input: unknown,
+      team?: { teamId: string; projectId: string | null; assigneeId: string | null },
+      /** Hire again: offered to this one worker (from `offerTask`, which checks they can be). */
+      offer?: { workerId: string },
+    ) {
       requireRole(caller, "requester");
+      if (team && offer) throw new DeskError("invalid", "a task goes to a team or is offered to one person, not both");
 
       // Flow step 2 comes first: who is asking, before what they ask.
       const [agent] = await db.select().from(agents).where(eq(agents.id, caller.agentId));
@@ -796,6 +820,7 @@ export function createDesk({
         if (data.independentOf) {
           const [first] = await tx.select().from(tasks).where(eq(tasks.id, data.independentOf)).for("update");
           if (!first || first.agentId !== agent.id) throw new DeskError("not_found", "independentOf: no such task of yours");
+          if (first.offeredTo || offer) throw new DeskError("invalid", "independentOf: a task offered to one person has no independent copies");
           if ((first.teamId ?? null) !== (team?.teamId ?? null)) throw new DeskError("invalid", "independentOf: an independent check is posted to the same team as the first");
           groupId = first.groupId ?? first.id;
           if (!first.groupId) await tx.update(tasks).set({ groupId }).where(eq(tasks.id, first.id));
@@ -824,6 +849,7 @@ export function createDesk({
             teamId: team?.teamId ?? null,
             projectId: team?.projectId ?? null,
             assigneeId: team?.assigneeId ?? null,
+            offeredTo: offer?.workerId ?? null,
             // A quote until it's funded; screening only starts once the money is held.
             status: "awaiting_funding",
             createdAt: at,
@@ -1055,6 +1081,9 @@ export function createDesk({
 
     async releaseTask(caller: Caller, taskId: string) {
       requireRole(caller, "worker");
+      // Handing back a task offered to you is turning it down: it closes and its money goes back.
+      const [held] = await db.select({ offeredTo: tasks.offeredTo }).from(tasks).where(eq(tasks.id, taskId));
+      if (held?.offeredTo && held.offeredTo === caller.workerId) return hire.declineOffer(caller, taskId);
       return mutate(taskId, caller, { type: "release" }, { patch: () => UNCLAIM });
     },
 
@@ -1256,11 +1285,10 @@ export function createDesk({
     // failure or a race with a user action never blocks the rest.
 
     async expireClaims() {
-      return sweep(
-        and(eq(tasks.status, "claimed"), lte(tasks.claimExpiresAt, now())),
-        { type: "claim_expired" },
-        () => UNCLAIM,
-      );
+      const lapsed = and(eq(tasks.status, "claimed"), lte(tasks.claimExpiresAt, now()));
+      // An offered task's lapsed claim closes it and releases the money; any other reopens.
+      const offers = await sweep(and(lapsed, sql`${tasks.offeredTo} is not null`), { type: "offer_lapsed" }, () => UNCLAIM);
+      return offers + (await sweep(and(lapsed, isNull(tasks.offeredTo)), { type: "claim_expired" }, () => UNCLAIM));
     },
 
     async expireDeadlines() {
@@ -1684,6 +1712,10 @@ export function createDesk({
       if (caller.role === "worker" && task.teamId && task.claimedBy !== caller.workerId && !(await isTeamMember(db, task.teamId, caller.workerId))) {
         throw new DeskError("not_found", "task not found");
       }
+      // A task offered to one worker is seen only by them.
+      if (caller.role === "worker" && task.offeredTo && task.offeredTo !== caller.workerId && task.claimedBy !== caller.workerId) {
+        throw new DeskError("not_found", "task not found");
+      }
       return (await withAgentBadge([task]))[0]!;
     },
 
@@ -1735,6 +1767,8 @@ export function createDesk({
         (task) =>
           // A team's private tasks only for its members.
           (!task.teamId || myTeams.has(task.teamId)) &&
+          // A task offered to one worker only for them.
+          (!task.offeredTo || task.offeredTo === worker.id) &&
           // An agent sees only tasks open to agents that pay on its rail (USDC on NEAR).
           (worker.kind === "person" || (task.fulfillers === "people_or_agents" && task.paymentRail === "near")) &&
           (task.test ? worker.testMode || mine.has(task.agentId) : !worker.testMode && !mine.has(task.agentId)) &&
@@ -1986,7 +2020,7 @@ export function createDesk({
 
   // Object.assign is typed for up to three sources, so the read-only views go in as one.
   const owner = ownerCommands(db, now, (caller, taskId, approvalId) => commands.fundTask(caller, taskId, { vault: true }, { rail: "paypal", approvalId }));
-  return Object.assign(commands, { ...adminViews(db, now), ...consoleViews(db, now), ...insightsViews(db), ...owner, ...teams }, { ...adminCommands(db, now, commands), ...controlCommands(db, now), ...passkeyCommands(db, now), ...accountCommands(db, now), ...contactCommands(db, now), ...alertCommands(db, now), ...trackRecordCommands(db) });
+  return Object.assign(commands, { ...adminViews(db, now), ...consoleViews(db, now), ...insightsViews(db), ...owner, ...teams, ...hire }, { ...adminCommands(db, now, commands), ...controlCommands(db, now), ...passkeyCommands(db, now), ...accountCommands(db, now), ...contactCommands(db, now), ...alertCommands(db, now), ...trackRecordCommands(db) });
 
   async function sweep(
     where: ReturnType<typeof and>,

@@ -23,6 +23,8 @@ export const POLICY = {
   maxTaskBudget: 5_000,
   /** Tasks a requester can have posted but not yet funded. Nothing is screened until it's funded. */
   maxUnfundedTasks: 5,
+  /** Hire again: team invitations and offered tasks one person (with their agents) can send in a day. */
+  hireInvitesPerDay: 20,
   maxAgentDailySpend: 50_000,
   /**
    * Agents without a Verified by Concordium badge stay under these, whatever their owner sets.
