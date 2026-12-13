@@ -330,6 +330,8 @@ export const tasks = pgTable(
      * accept it (a claim) or decline it, and a decline or a lapsed claim releases the money in full.
      */
     offeredTo: uuid("offered_to").references(() => workers.id),
+    /** An offered task's answer window: set when it opens to its worker; unaccepted by then, it closes and the money is released. */
+    offerAnswerBy: timestamp("offer_answer_by", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [

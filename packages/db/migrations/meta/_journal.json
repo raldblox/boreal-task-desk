@@ -267,6 +267,13 @@
       "when": 1797143822538,
       "tag": "0037_hire_again",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797189200574,
+      "tag": "0038_offer_answer_window",
+      "breakpoints": true
     }
   ]
 }

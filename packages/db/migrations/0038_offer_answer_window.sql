@@ -1,0 +1,1 @@
+ALTER TABLE "tasks" ADD COLUMN "offer_answer_by" timestamp with time zone;
