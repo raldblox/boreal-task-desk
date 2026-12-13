@@ -12,6 +12,7 @@ export function workView(task: Task & { requesterKind?: string }) {
     status: task.status,
     description: task.description,
     acceptanceCriteria: task.acceptanceCriteria,
+    kind: task.kind,
     resultFormat: task.resultFormat,
     pay: usd(task.budget),
     paidIn: "USDC on NEAR",

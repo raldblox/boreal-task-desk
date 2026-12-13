@@ -6,10 +6,13 @@ import {
   type CaptureRecord,
   captureFinding,
   challengeWord,
+  isRemoteTask,
+  kindProblem,
   postTaskInput,
   POLICY,
   quoteFees,
   type TaskEvent,
+  type TaskKind,
   type TaskStatus,
   transition,
   TransitionError,
@@ -654,6 +657,8 @@ export function createDesk({
       if (data.requiredAttributes.length > 0 && !verification.concordiumId) {
         throw new DeskError("invalid", "requiredAttributes need the Concordium integration (Concordium ID), which isn't on here; post without them");
       }
+      const kindIssue = kindProblem(data);
+      if (kindIssue) throw new DeskError("invalid", kindIssue);
       // An agent can't prove an attribute, take a photo or go somewhere: those stay with people.
       if (data.fulfillers === "people_or_agents" && (data.requiredAttributes.length > 0 || data.resultFormat !== "text")) {
         throw new DeskError("invalid", "only text tasks with no required attributes can be open to agents; this one stays with verified people");
@@ -710,7 +715,8 @@ export function createDesk({
             reviewFee: quote.reviewFee,
             rulebookVersion: POLICY.rulebookVersion,
             deadline: new Date(data.deadline),
-            place: data.place ?? null,
+            kind: data.kind,
+            place: data.kind === "remote" ? null : (data.place ?? null),
             groupId,
             test: agent.testMode,
             reviewMode: data.reviewer,
@@ -1018,8 +1024,9 @@ export function createDesk({
         patch: (task, at) => ({
           claimedBy: caller.workerId,
           claimedAt: at,
-          // A fresh word each claim, so no photo taken before this one can carry it (R4.3).
-          challengeWord: challengeWord(randomInt),
+          // A fresh word each claim, so no photo taken before this one can carry it (R4.3). A remote
+          // result is text or a file from a screen, with no photo for a word to prove fresh.
+          challengeWord: isRemoteTask(task) ? null : challengeWord(randomInt),
           claimExpiresAt: new Date(
             Math.min(at.getTime() + POLICY.claimDurationMs, task.deadline.getTime()),
           ),
@@ -1738,15 +1745,16 @@ export function createDesk({
      * Open tasks this worker has proven the attributes for, newest first. Without Concordium ID
      * a worker also sees tasks that need it (marked on the card), so they know to add it. Tasks
      * they posted themselves (or their agents did) aren't theirs to claim, so they're left out.
+     * `kind` narrows it to remote tasks (from a screen, anywhere) or in-person ones.
      */
-    async browseOpenTasks(caller: Caller) {
+    async browseOpenTasks(caller: Caller, filter: { kind?: TaskKind } = {}) {
       requireRole(caller, "worker");
       const [worker] = await db.select().from(workers).where(eq(workers.id, caller.workerId));
       if (!worker) throw new DeskError("not_found", "worker not found");
       const open = await db
         .select()
         .from(tasks)
-        .where(and(eq(tasks.status, "open"), gt(tasks.deadline, now())))
+        .where(and(eq(tasks.status, "open"), gt(tasks.deadline, now()), filter.kind ? eq(tasks.kind, filter.kind) : undefined))
         .orderBy(desc(tasks.createdAt))
         .limit(100);
       const mine = await ownedAgentIds(worker.pseudonym);

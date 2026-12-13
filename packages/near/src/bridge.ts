@@ -86,6 +86,8 @@ export function taskFromBrief(brief: string, options: { budget: number; deadline
     description: text,
     acceptanceCriteria: bullets.length > 0 ? bullets : [DEFAULT_CRITERION],
     requiredAttributes: [],
+    // A brief can't say for sure it needs no travel, so it stays in person, as before remote tasks.
+    kind: "in_person",
     resultFormat: PHOTO.test(text) ? "photo" : "text",
     budget: options.budget,
     deadline: options.deadline.toISOString(),

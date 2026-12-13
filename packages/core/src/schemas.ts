@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { taskPlace } from "./capture";
+import { TASK_KINDS } from "./kind";
 import { POLICY } from "./policy";
 
 // Input shapes shared by REST, MCP and A2A, so every surface validates the same way.
@@ -29,7 +30,14 @@ export const postTaskInput = z.object({
     .max(5)
     .default([])
     .describe("What the worker must prove with Concordium ID. Ask only for what the task needs."),
-  resultFormat: z.enum(["text", "photo", "file"]).describe("What the worker submits."),
+  kind: z
+    .enum(TASK_KINDS)
+    .default("in_person")
+    .describe(
+      "Where it's done. in_person (default): somewhere a worker goes; photo results are checked against the place and a challenge word. " +
+        "remote: from a screen, anywhere (judge or compare, check something online, transcribe, categorise, give a human opinion); no place, and the result is text or a file.",
+    ),
+  resultFormat: z.enum(["text", "photo", "file"]).describe("What the worker submits. A remote task takes text or file."),
   budget: z
     .number()
     .int()
@@ -48,7 +56,7 @@ export const postTaskInput = z.object({
   place: taskPlace
     .optional()
     .describe(
-      "Where the task is done, for photo tasks: a label and a point. Photos are then checked against it: the worker's phone reports where each photo was sent from, and anything outside the radius goes to a person before any verdict.",
+      "Where an in-person task is done, for photo tasks: a label and a point. Leave it out for a remote task. Photos are then checked against it: the worker's phone reports where each photo was sent from, and anything outside the radius goes to a person before any verdict.",
     ),
   independentOf: z
     .uuid()

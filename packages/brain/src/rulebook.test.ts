@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { reviewOutcome, screenOutcome } from "./judge";
+import { reviewPrompt, screenPrompt } from "./judge";
 import { RULES, rulebookText, ruleById } from "./rulebook";
 
 const input = { description: "Photograph the shelf price.", acceptanceCriteria: ["Price is readable"], resultFormat: "photo", submission: { text: null, files: [] } };
@@ -36,5 +37,16 @@ describe("rulebook", () => {
   it("never lets a safeguard rule alone fail a result", () => {
     const unmet = [{ criterion: "Price is readable", met: false, evidence: "Tag is blurred." }];
     expect(reviewOutcome({ criteria: unmet, decision: "fail", rule_ids: ["R5.4"], reasoning: "x" }, input, "m")).toMatchObject({ outcome: "needs_human" });
+  });
+
+  it("covers remote tasks: R1.9 at screening, R2.9 as a refusal, R5.9 as a safeguard, and the kind in each prompt", () => {
+    expect(ruleById("R1.9")).toMatchObject({ stage: "screening", severity: "minor" });
+    expect(ruleById("R2.9")).toMatchObject({ stage: "screening", severity: "critical" });
+    expect(ruleById("R5.9")).toMatchObject({ stage: "reviewer", severity: "protective" });
+    const screen = screenPrompt({ description: "Compare A and B.", acceptanceCriteria: ["Names A or B"], requiredAttributes: [], resultFormat: "text", kind: "remote", budgetCents: 150 });
+    expect(screen).toContain('"kind": "remote"');
+    expect(reviewPrompt({ ...input, resultFormat: "text", kind: "remote" })).toContain('"kind": "remote"');
+    const unmet = [{ criterion: "Gives a reason", met: false, evidence: "I disagree with the choice." }];
+    expect(reviewOutcome({ criteria: unmet, decision: "fail", rule_ids: ["R5.9"], reasoning: "x" }, input, "m")).toMatchObject({ outcome: "needs_human" });
   });
 });

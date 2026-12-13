@@ -13,7 +13,7 @@ import { type TeamAgent, teamImagePath } from "./team";
 // requests, and any change (including to its rules) ships with a TEAM_CARD_VERSION bump and a
 // new on-chain hash (docs/registry.md).
 
-export const TEAM_CARD_VERSION = "1.0.0";
+export const TEAM_CARD_VERSION = "1.1.0";
 
 export interface TeamCardInput {
   agent: TeamAgent;

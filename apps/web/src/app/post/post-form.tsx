@@ -76,7 +76,15 @@ export function PostForm({
   const [reviewer, setReviewer] = useState<"requester" | "boreal">("requester");
   const [criteria, setCriteria] = useState("");
   const [description, setDescription] = useState("");
+  const [kind, setKind] = useState<"in_person" | "remote">("in_person");
   const [resultFormat, setResultFormat] = useState("photo");
+  const remote = kind === "remote";
+
+  function chooseKind(next: "in_person" | "remote") {
+    setKind(next);
+    // A remote result can't be a photo: that's evidence of being somewhere.
+    if (next === "remote" && resultFormat === "photo") setResultFormat("text");
+  }
   const [template, setTemplate] = useState<string | null>(null);
 
   function applyTemplate(id: string) {
@@ -85,6 +93,7 @@ export function PostForm({
     setTemplate(id);
     setDescription(t.description);
     setCriteria(t.criteria.join("\n"));
+    setKind(t.kind ?? "in_person");
     setResultFormat(t.resultFormat);
     setBudget(t.pay);
   }
@@ -101,10 +110,34 @@ export function PostForm({
           <span className="text-sm tabular-nums text-primary">1</span>
           The task
         </h2>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-medium">Where it&apos;s done</legend>
+          <input type="hidden" name="kind" value={kind} />
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(
+              [
+                { value: "in_person", title: "In person", hint: "Someone goes there: a shop, a site, an address." },
+                { value: "remote", title: "Remote", hint: "From a screen, anywhere: judge, check online, transcribe, sort." },
+              ] as const
+            ).map((k) => (
+              <button
+                key={k.value}
+                type="button"
+                onClick={() => chooseKind(k.value)}
+                aria-pressed={kind === k.value}
+                className={`flex flex-col gap-0.5 rounded-xl border px-4 py-3 text-left transition-colors ${kind === k.value ? "border-primary bg-primary-soft text-primary-soft-foreground" : "hover:border-foreground/30"}`}
+              >
+                <span className="text-sm font-medium">{k.title}</span>
+                <span className="text-xs text-muted-foreground">{k.hint}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
         <div className="flex flex-col gap-2">
           <p className="text-sm font-medium">Start from a template</p>
           <div className="flex flex-wrap gap-2">
-            {BRIEF_TEMPLATES.map((t) => (
+            {BRIEF_TEMPLATES.filter((t) => (t.kind ?? "in_person") === kind).map((t) => (
               <button
                 key={t.id}
                 type="button"
@@ -116,7 +149,11 @@ export function PostForm({
               </button>
             ))}
           </div>
-          {template && <p className="text-xs text-muted-foreground">Replace the parts in [brackets] with your own, and add the place below.</p>}
+          {template && (
+            <p className="text-xs text-muted-foreground">
+              Replace the parts in [brackets] with your own{remote ? ", and put everything the worker needs to look at in the brief." : ", and add the place below."}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-col gap-2">
@@ -130,9 +167,17 @@ export function PostForm({
             maxLength={4000}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Go to the convenience store at 1234 Main Street and photograph the 500 ml bottled water on the shelf, with its price tag."
+            placeholder={
+              remote
+                ? "Read these two product descriptions (pasted below) and pick the one a first-time buyer would understand faster. Give one reason."
+                : "Go to the convenience store at 1234 Main Street and photograph the 500 ml bottled water on the shelf, with its price tag."
+            }
           />
-          <p className="text-xs text-muted-foreground">Plain words a stranger can follow: the exact place, item and what the result must show.</p>
+          <p className="text-xs text-muted-foreground">
+            {remote
+              ? "Plain words a stranger can follow, with everything to look at in the brief: pasted text or public links. No sign-ins."
+              : "Plain words a stranger can follow: the exact place, item and what the result must show."}
+          </p>
         </div>
 
         <div className="flex flex-col gap-2">
@@ -144,7 +189,7 @@ export function PostForm({
             required
             value={criteria}
             onChange={(e) => setCriteria(e.target.value)}
-            placeholder={"The photo shows the 500 ml bottles on a shelf\nThe price tag is readable"}
+            placeholder={remote ? "The answer names one of the two descriptions\nThe answer gives a reason" : "The photo shows the 500 ml bottles on a shelf\nThe price tag is readable"}
           />
           <p className={`text-xs ${checks > 10 ? "text-destructive" : "text-muted-foreground"}`}>
             One check per line, 1 to 10 ({checks} so far). Each must be something a stranger can verify from the result alone:
@@ -155,12 +200,13 @@ export function PostForm({
         <div className="flex flex-col gap-2">
           <Label htmlFor="resultFormat">What the worker sends back</Label>
           <select id="resultFormat" name="resultFormat" value={resultFormat} onChange={(e) => setResultFormat(e.target.value)} className={selectClass}>
-            <option value="photo">A photo</option>
+            {!remote && <option value="photo">A photo</option>}
             <option value="text">A written answer</option>
             <option value="file">A file (image or PDF)</option>
           </select>
         </div>
 
+        {!remote && (
         <fieldset className="flex flex-col gap-3 rounded-xl border p-4">
           <legend className="px-1 text-sm font-medium">
             Where <span className="font-normal text-muted-foreground">(recommended for photos)</span>
@@ -183,6 +229,7 @@ export function PostForm({
             </div>
           </div>
         </fieldset>
+        )}
       </section>
 
       <Fold

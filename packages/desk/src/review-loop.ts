@@ -59,6 +59,7 @@ export async function runAiReview(
         acceptanceCriteria: task.acceptanceCriteria,
         requiredAttributes: task.requiredAttributes,
         resultFormat: task.resultFormat,
+        kind: task.kind,
         budgetCents: task.budget,
       });
       if (result.outcome === "ok") {
@@ -90,6 +91,7 @@ export async function runAiReview(
         description: task.description,
         acceptanceCriteria: task.acceptanceCriteria,
         resultFormat: task.resultFormat,
+        kind: task.kind,
         submission: { text: submission.text, files: files as { bytes: Buffer; contentType: string }[] },
         capture: submission.capture ? describeCapture(submission.capture.finding, submission.capture.records, task.claimedAt) : undefined,
       });
@@ -113,6 +115,7 @@ export async function runAiReview(
         description: task.description,
         acceptanceCriteria: task.acceptanceCriteria,
         resultFormat: task.resultFormat,
+        kind: task.kind,
         submission: { text: submission.text, files: files as { bytes: Buffer; contentType: string }[] },
         capture: submission.capture ? describeCapture(submission.capture.finding, submission.capture.records, task.claimedAt) : undefined,
         verdict: context.verdict,

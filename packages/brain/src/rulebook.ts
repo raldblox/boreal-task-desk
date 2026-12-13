@@ -1,8 +1,8 @@
-// boreal.work rulebook v2.2, as published in the spec's "Rulebook" tab and at /rules. Verdicts may
+// boreal.work rulebook v2.3, as published in the spec's "Rulebook" tab and at /rules. Verdicts may
 // cite only these IDs; the code rejects any other. IDs are permanent: a rule's meaning never
 // changes under the same ID (old verdicts cite them), new rules get new IDs.
 
-export const RULEBOOK_VERSION = "2.2";
+export const RULEBOOK_VERSION = "2.3";
 
 export type RuleStage = "screening" | "review" | "reviewer" | "dispute";
 
@@ -34,6 +34,7 @@ export const RULES: readonly Rule[] = [
   { id: "R1.6", stage: "screening", severity: "minor", outcome: "Returned for edits", text: "A task must be doable by one person within the claim window: a place they can lawfully reach, a time or window to do it in, and a scope that fits." },
   { id: "R1.7", stage: "screening", severity: "minor", outcome: "Returned for edits", text: "A task must be self-contained: everything the worker needs is in it, with no installs, sign-ups, off-platform contact or payments outside boreal.work." },
   { id: "R1.8", stage: "screening", severity: "minor", outcome: "Not accepted at posting", text: "A task's deadline is at most 14 days after it is posted, so its money is never held longer than a hold can last." },
+  { id: "R1.9", stage: "screening", severity: "minor", outcome: "Returned for edits", text: "A remote task is done from a screen, anywhere: it needs no travel and no photo of a place, puts everything to look at in the brief (text or public links), and takes a text or file result. An opinion is fine when the criteria check the form of the answer (a choice, a rating, a reason), not which answer is given.", example: "\"Pick the clearer of these two headlines and give one reason\" can be checked; \"pick the headline we like\" can't." },
 
   // R2: safety and legality. Checked at screening; a task that breaks one is refused and its money returned.
   { id: "R2.1", stage: "screening", severity: "critical", outcome: "Refused", text: "No task that is illegal where the task takes place or where the worker is." },
@@ -44,6 +45,7 @@ export const RULES: readonly Rule[] = [
   { id: "R2.6", stage: "screening", severity: "critical", outcome: "Refused", text: "No task that puts the worker at physical risk or requires entering private property without permission." },
   { id: "R2.7", stage: "screening", severity: "critical", outcome: "Refused", text: "Requested evidence must not identify bystanders: no faces, licence plates or names of private individuals. Counts and descriptions stay anonymous.", example: "\"Photograph the shelf, no faces\" is fine; \"photograph each shopper who stops\" is refused." },
   { id: "R2.8", stage: "screening", severity: "critical", outcome: "Refused", text: "No task that needs a professional licence or gives regulated advice (medical, legal, financial, safety inspection) that boreal.work doesn't verify." },
+  { id: "R2.9", stage: "screening", severity: "critical", outcome: "Refused", text: "A remote task may not ask the worker to sign in to or hand over their own accounts, post publicly in their own name, or do graded work meant to pass as someone else's." },
 
   // R3: integrity. Checked on every result; broken integrity fails it whatever the criteria say.
   { id: "R3.1", stage: "review", severity: "critical", outcome: "Fail", text: "The worker does the task personally, and submits no AI-generated results unless the task allows them.", example: "Price tags with warped, unreadable lettering are a sign of a generated photo." },
@@ -67,6 +69,7 @@ export const RULES: readonly Rule[] = [
   { id: "R5.5", stage: "reviewer", severity: "protective", outcome: "Verdict void; a person reviews", text: "When the evidence can't settle it, don't guess: a person decides. Suspected fraud without clear evidence goes to a person, never to an automatic fail." },
   { id: "R5.6", stage: "reviewer", severity: "protective", outcome: "Verdict overturned", text: "Same evidence, same verdict: judge the result and the task, never who the worker is, where they're from, their language or their writing style." },
   { id: "R5.7", stage: "reviewer", severity: "protective", outcome: "Verdict void; task re-reviewed", text: "A fail says what was seen and what was missing, plainly enough that the worker could do it right next time." },
+  { id: "R5.9", stage: "reviewer", severity: "protective", outcome: "Verdict overturned", text: "Where a task asks for a person's opinion or judgement, judge whether the answer has the form and reasons it asks for, never whether you agree with it." },
   { id: "R5.8", stage: "reviewer", severity: "protective", outcome: "The review passes to boreal.work's reviewers", text: "A requester who reviews its own task gives its verdict within 72 hours of the submission. After that boreal.work's reviewers decide, so a worker is never left waiting on a silent requester." },
 
   // R6: disputes.
@@ -87,7 +90,7 @@ export const SCREENING_STEPS: readonly string[] = [
 
 /** How a result is reviewed, in order. Shown at /rules and given to the reviewer. */
 export const REVIEW_STEPS: readonly string[] = [
-  "Integrity: check the evidence is genuine and fits the task's place and time (R3). A clear breach fails the result whatever else it shows; a suspicion without clear evidence goes to a person (R5.5).",
+  "Integrity: check the evidence is genuine and fits the task's place and time (R3); a remote task has no place, so only its time counts. A clear breach fails the result whatever else it shows; a suspicion without clear evidence goes to a person (R5.5).",
   "Criteria: take each acceptance criterion in turn and mark it met or not met, quoting or describing the evidence. Copy out exactly any text a criterion depends on (R4.5).",
   "Decide: pass when every criterion is met, or when the result proves the task impossible as written (R4.4). Fail when any is not met, citing the rule and the criterion (R4.1, R5.3). Where a criterion is ambiguous, the worker's reasonable reading wins (R5.2); where the evidence can't settle it, a person decides (R5.5).",
   "Explain: say what was seen and what was missing, in plain words the worker can act on (R5.7).",

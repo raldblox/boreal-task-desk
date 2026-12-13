@@ -1,4 +1,4 @@
-import { POLICY } from "@boreal/core";
+import { isRemoteTask, POLICY } from "@boreal/core";
 import { type Caller, DeskError, type RequesterKind } from "@boreal/desk";
 import type { Task } from "@boreal/db";
 import { ArrowLeft, BadgeCheck } from "lucide-react";
@@ -400,6 +400,16 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
             </Link>{" "}
             · who asked, who was accountable, and how it was checked and paid.
           </p>
+        )}
+
+        {isRemoteTask(task) && (
+          <section className="flex flex-col gap-2">
+            <h2 className="text-xl font-light tracking-[-0.015em]">Where</h2>
+            <p>Remote: done from a screen, anywhere.</p>
+            <p className="text-sm text-muted-foreground">
+              Everything you need is in the brief. Don&apos;t sign in to your own accounts or pay for anything. Send your answer as {task.resultFormat === "file" ? "a file" : "text"}.
+            </p>
+          </section>
         )}
 
         {task.place && (

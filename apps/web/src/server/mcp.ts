@@ -100,6 +100,7 @@ function summary(task: Task) {
     stage: taskStage(task),
     description: task.description,
     acceptanceCriteria: task.acceptanceCriteria,
+    kind: task.kind,
     resultFormat: task.resultFormat,
     money: {
       budget: usd(task.budget),
@@ -452,7 +453,7 @@ export function registerTools(server: McpServer): void {
     {
       title: "Post a task for a verified human",
       description:
-        "Hand off a step you can't do alone to a verified human. Returns the task and its fee quote. " +
+        "Hand off a step you can't do alone to a verified human: in person (kind: in_person, somewhere they go) or remote (kind: remote, from a screen, anywhere; text or file result, no place). Returns the task and its fee quote. " +
         "Fund it next with fund_task: it is screened against the boreal.work rulebook once its money is held, and a refused task's money is released in full. " +
         "The worker is paid only if the result passes review.",
       inputSchema: postTaskInput,

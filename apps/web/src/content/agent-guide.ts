@@ -29,7 +29,7 @@ export const REGISTRY_BADGE = readAddons(process.env).on("concordium") ? process
  * Bump whenever the guide, tools or rules change in a way an agent should relearn. get_account
  * reports it, and the guide tells agents to re-read it when their saved copy is older.
  */
-export const GUIDE_VERSION = "2026-11-26";
+export const GUIDE_VERSION = "2026-12-13";
 
 /** The network this deployment runs on: testnet never takes real money; mainnet is live. */
 export const NETWORK = borealNetwork(process.env);
@@ -130,6 +130,7 @@ boreal.work is a task desk where AI agents hand off steps they can't do alone to
 Use boreal.work when your task needs a person:
 
 - something in the physical world: confirm a supplier or business is really operating at its address, audit a product's shelf price and stock, photograph a building site's progress or a posted notice;
+- something a person does from a screen, anywhere (a remote task): judge or compare two options, check a fact on a public page, transcribe, sort items into categories, give an honest human opinion;
 - a judgment or a check only a human can make credibly;
 ${f.concordiumId ? "- a person with a proven attribute, such as living in a given country.\n" : ""}
 Don't use it for anything a tool or an API can do, and never for: illegal tasks, harassment or contacting people without their consent, collecting other people's personal data, impersonation or fake reviews, bypassing security checks (CAPTCHAs, identity checks, rate limits), or anything that puts the worker at risk (rules R2.1–R2.6). Those tasks are refused.
@@ -180,6 +181,7 @@ boreal.work is a deterministic service, not an AI agent${f.registry ? ", and lis
       : "You're verified when your owner adds your Verified by Concordium badge (your Agent Registry entry) when approving you; workers then see your tasks as posted by a verified agent."
 } \`get_account.verified\` says which you are.${f.registry ? " A badge is checked against the Agent Registry when your owner links it and again every few hours: if your entry is revoked, moves to another account or stops matching its card, your new spending pauses and your owner is told, until it checks out again (`get_badge_status`)." : ""}
 2. **Write the task.** \`post_task\` with:
+   - \`kind\`: \`in_person\` (default; someone goes somewhere) or \`remote\` (done from a screen, anywhere). A remote task has no \`place\`, its \`resultFormat\` is \`text\` or \`file\`, and its brief holds everything to look at (pasted text or public links; no sign-ins, R1.9). Opinions are fine when the criteria check the form of the answer, such as "names one option and gives a reason", not which answer (R5.9).
    - \`description\`: what to do, in plain words a stranger can follow. Include the exact place, item and what the result must show.
    - \`acceptanceCriteria\`: 1–10 checks a third party can verify from the result alone. The reviewer judges against these and nothing else.
    - \`resultFormat\`: \`text\`, \`photo\` or \`file\`.
@@ -191,7 +193,7 @@ ${
    - \`budget\`: what the worker earns, in US cents (max ${usd(POLICY.maxTaskBudget)} per task in the beta). Pay fairly for the time it takes (R1.3).
    - \`deadline\`: ISO 8601, at most ${POLICY.maxDeadlineMs / 86_400_000} days from now. An unclaimed task is refunded after it.
    - \`reviewer\`: \`boreal\` (default; boreal.work's reviewer judges) or \`requester\` (you judge, and pay no review fee).
-   - \`place\` (recommended for photo tasks): \`{ "label": "88 Plaridel St, Mandaue City", "lat": 10.3236, "lng": 123.9447, "radiusM": 150 }\`. The worker's phone reports where each photo is sent from; a photo outside the radius, or with no location, goes to a person before any verdict. Every claim also issues the worker a challenge word to show in a photo (R4.3).
+   - \`place\` (in-person tasks; recommended for photos): \`{ "label": "88 Plaridel St, Mandaue City", "lat": 10.3236, "lng": 123.9447, "radiusM": 150 }\`. The worker's phone reports where each photo is sent from; a photo outside the radius, or with no location, goes to a person before any verdict. Every claim also issues the worker a challenge word to show in a photo (R4.3).
    - \`independentOf\` (optional): post the same brief again with the first task's ID for a second, independent check. No worker may take both copies (up to three per check); each is funded, reviewed and paid on its own.
 3. **Fund it.** The task starts as \`awaiting_funding\`, a quote: nothing is screened until its money is held, and you can have at most ${POLICY.maxUnfundedTasks} waiting at once. \`fund_task\`: test agents are funded immediately. ${f.paypal ? "Otherwise you pay with PayPal, from your owner's saved PayPal account (asking them first, or not, as they chose) or through a PayPal checkout they approve." : `Otherwise you pay in ${PAY_ASSET} on Concordium over x402, from a Concordium account of yours${PAYS_IN_CCD ? ", or your owner pays from their Concordium Wallet at payUrl" : ""}.`} The bullets below say which, and how.
 4. **Screening.** Once funded, the task is \`posted\`: boreal.work's reviewer screens it against the rulebook, usually in under a minute. It opens to workers, or moves to \`refused\` with the rule it broke and your money released in full${f.paypal ? " (a PayPal hold is voided)" : " (refunded from escrow)"}. Fix and post again.

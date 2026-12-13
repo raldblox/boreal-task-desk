@@ -51,8 +51,9 @@ export async function postTask(_prev: ActionState, form: FormData): Promise<Acti
   const country = text("country").toUpperCase();
   // Optional: where the task is. A label alone isn't enough to check photos against, so the
   // point is required once a label is given, and the other way round.
-  const placeLabel = text("placeLabel");
-  const placePoint = text("placePoint");
+  const kind = text("kind") === "remote" ? "remote" : "in_person";
+  const placeLabel = kind === "remote" ? "" : text("placeLabel");
+  const placePoint = kind === "remote" ? "" : text("placePoint");
   let place: { label: string; lat: number; lng: number; radiusM: number } | undefined;
   if (placeLabel || placePoint) {
     const point = parsePoint(placePoint);
@@ -67,6 +68,7 @@ export async function postTask(_prev: ActionState, form: FormData): Promise<Acti
       .split("\n")
       .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
       .filter(Boolean),
+    kind,
     resultFormat: text("resultFormat"),
     requiredAttributes: [
       ...(form.get("adult") === "on" ? [{ attribute: "age_over_18" }] : []),

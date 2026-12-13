@@ -1,6 +1,7 @@
 import type { Task } from "@boreal/db";
 import type { RequesterKind } from "@boreal/desk";
-import { ArrowRight, BadgeCheck, Camera, Clock, FileText, PenLine, Store, UserCheck } from "lucide-react";
+import { isRemoteTask } from "@boreal/core";
+import { ArrowRight, BadgeCheck, Camera, Clock, FileText, MapPin, Monitor, PenLine, Store, UserCheck } from "lucide-react";
 import Link from "next/link";
 
 import { PointMark } from "@/components/brand";
@@ -33,6 +34,7 @@ export function TaskCard({
   showStatus?: boolean;
 }) {
   const status = WORKER_STATUS[task.status];
+  const remote = isRemoteTask(task);
   const format = FORMAT[task.resultFormat];
   const postedBy = task.requesterKind ? POSTED_BY[task.requesterKind] : undefined;
   const needs = [
@@ -59,6 +61,17 @@ export function TaskCard({
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        {remote ? (
+          <Badge className="gap-1 bg-primary-soft text-primary-soft-foreground">
+            <Monitor className="size-3.5" aria-hidden /> Remote
+          </Badge>
+        ) : (
+          task.place && (
+            <span className="flex min-w-0 items-center gap-1.5">
+              <MapPin className="size-4 shrink-0" aria-hidden /> <span className="truncate">{task.place.label}</span>
+            </span>
+          )
+        )}
         <span className="flex items-center gap-1.5">
           <format.icon className="size-4" aria-hidden /> {format.label}
         </span>
