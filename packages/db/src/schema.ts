@@ -61,6 +61,8 @@ export const walletChain = pgEnum("wallet_chain", ["near", "concordium"]);
 export const spendingMode = pgEnum("spending_mode", ["ask", "auto"]);
 export const fundingApprovalStatus = pgEnum("funding_approval_status", ["pending", "approved", "declined", "used"]);
 export const agentLinkStatus = pgEnum("agent_link_status", ["pending", "approved", "denied", "collected"]);
+/** A person's place in a team: its owner (who made it), a manager, or a member. */
+export const teamRole = pgEnum("team_role", ["owner", "manager", "member"]);
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -310,13 +312,114 @@ export const tasks = pgTable(
     /** Failed AI attempts for the current step, and when to try again. */
     aiAttempts: integer("ai_attempts").notNull().default(0),
     aiRetryAt: timestamp("ai_retry_at", { withTimezone: true }),
+    /** A team's private task: only its members see or claim it. Null for tasks open to everyone. */
+    teamId: uuid("team_id").references(() => teams.id),
+    /** The team project it's filed under, if any. */
+    projectId: uuid("project_id").references(() => teamProjects.id),
+    /**
+     * The team member it's assigned to. Once screened it goes straight to them (no open claim);
+     * cleared if they hand it back or a manager takes it off them.
+     */
+    assigneeId: uuid("assignee_id").references(() => workers.id),
     ...timestamps,
   },
   (t) => [
     index("tasks_status_idx").on(t.status),
     index("tasks_agent_idx").on(t.agentId),
     index("tasks_kind_idx").on(t.kind),
+    index("tasks_team_idx").on(t.teamId),
   ],
+);
+
+/**
+ * A business's own people on boreal.work: its owner posts private tasks only its members see,
+ * assigns them, and tracks them. The money path is every task's: held first, screened, reviewed.
+ */
+export const teams = pgTable("teams", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  /** The worker who made the team; a member with the owner role while their account is open. */
+  ownerId: uuid("owner_id")
+    .notNull()
+    .references(() => workers.id),
+  /** Set when its owner closed their account: nobody can post to it or join it any more. */
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  ...timestamps,
+});
+
+export const teamMembers = pgTable(
+  "team_members",
+  {
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => teams.id),
+    workerId: uuid("worker_id")
+      .notNull()
+      .references(() => workers.id),
+    role: teamRole("role").notNull(),
+    /** What the team calls this person; seen only by the team, never on-chain. Deleted when they leave. */
+    displayName: text("display_name").notNull(),
+    joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("team_members_team_worker_idx").on(t.teamId, t.workerId), index("team_members_worker_idx").on(t.workerId)],
+);
+
+/** A link that lets people join a team. Only the token's SHA-256 is stored. */
+export const teamInvites = pgTable(
+  "team_invites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => teams.id),
+    tokenHash: text("token_hash").notNull().unique(),
+    /** The role joining gives: member, or manager (only the owner can invite managers). */
+    role: teamRole("role").notNull(),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => workers.id),
+    uses: integer("uses").notNull().default(0),
+    maxUses: integer("max_uses").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("team_invites_team_idx").on(t.teamId)],
+);
+
+/** Groups a team's tasks, like a site, a client or a week's round. */
+export const teamProjects = pgTable(
+  "team_projects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => teams.id),
+    name: text("name").notNull(),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("team_projects_team_idx").on(t.teamId)],
+);
+
+/**
+ * Notes on a team task from its members or their agents. Kept apart from the hashed trail: they
+ * aren't anchored and don't change the task.
+ */
+export const taskComments = pgTable(
+  "task_comments",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => tasks.id),
+    /** A person on the team, or an agent acting for its owner (one of the two is set). */
+    authorWorkerId: uuid("author_worker_id").references(() => workers.id),
+    authorAgentId: uuid("author_agent_id").references(() => agents.id),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("task_comments_task_idx").on(t.taskId, t.createdAt)],
 );
 
 export const submissions = pgTable(
