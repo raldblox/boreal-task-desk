@@ -235,6 +235,9 @@ export default function BusinessPage() {
         <RelatedQuestions ids={["cost", "when-charged", "contact"]} className="max-w-2xl" />
         <div className="flex flex-wrap items-center gap-3">
           <Cta href="/post">Post a task</Cta>
+          <Cta href="/me?tab=team" variant="outline">
+            Start a team
+          </Cta>
           <MoreLink href="/faq" className="px-2">
             All questions
           </MoreLink>

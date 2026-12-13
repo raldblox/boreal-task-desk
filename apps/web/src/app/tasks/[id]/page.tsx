@@ -200,6 +200,7 @@ function NextStep({
           <p className="text-sm">
             Sometimes it takes up to a day more for boreal.work to send it{task.paymentRail === "paypal" ? ", then PayPal's own delivery time" : ""}.
           </p>
+          <FindAnother />
         </div>
       );
     case "failed":
@@ -229,6 +230,7 @@ function NextStep({
       );
     case "final_pass":
       return (
+        <div className="flex flex-col gap-3">
         <p className="font-medium">
           {task.test
             ? `Paid ${money(task.budget)} in test money.`
@@ -244,6 +246,8 @@ function NextStep({
             </Suspense>
           )}
         </p>
+        <FindAnother />
+        </div>
       );
     case "final_fail":
       return (

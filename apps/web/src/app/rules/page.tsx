@@ -3,6 +3,7 @@ import { Gavel, ScanSearch, Scale, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { NextSteps } from "@/components/next-steps";
 import { RelatedQuestions } from "@/components/related-questions";
 import { Container, PageHero } from "@/components/page";
 
@@ -120,6 +121,13 @@ export default function RulesPage() {
           </section>
         ))}
         <RelatedQuestions ids={["ai-fair", "ai-unsure", "result-fails", "who-decides"]} className="max-w-2xl" />
+        <NextSteps
+          title="Put the rules to work"
+          steps={[
+            { href: "/post", title: "Post a task", description: "Write the checks; the reviewer judges against nothing else." },
+            { href: "/tasks", title: "Find paid work", description: "Every rule on your side holds on every task you claim." },
+          ]}
+        />
       </Container>
     </main>
   );

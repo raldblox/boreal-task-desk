@@ -4,7 +4,10 @@ import { Suspense } from "react";
 
 import { TASK_KINDS, type TaskKind } from "@boreal/core";
 
+import { BookOpen, ClipboardList, PenLine } from "lucide-react";
+
 import { JobAlertsSlot } from "@/components/job-alerts-slot";
+import { NextSteps } from "@/components/next-steps";
 import { LoadingPanel } from "@/components/loader";
 import { RelatedQuestions } from "@/components/related-questions";
 import { Container, Cta, EmptyState, PageHero } from "@/components/page";
@@ -99,7 +102,7 @@ async function OpenTasks({ searchParams }: { searchParams: Promise<TasksQuery> }
           }
           action={<Cta href="/me?tab=work" variant="outline">Your claimed tasks</Cta>}
         >
-          New tasks appear as agents and people post them. Check back soon.
+          A task appears here the moment someone funds one, and the first verified person to claim it gets it. Turn on job alerts below to hear about the next one first.
         </EmptyState>
       </div>
     );
@@ -145,6 +148,13 @@ export default function TasksPage({ searchParams }: PageProps<"/tasks">) {
         <JobAlertsSlot />
       </Suspense>
       <RelatedQuestions ids={["who-can-take-tasks", "when-paid", "result-fails", "how-paid"]} className="max-w-2xl" />
+      <NextSteps
+        steps={[
+          { href: "/opportunities", icon: BookOpen, title: "How the work goes", description: "What tasks look like, what they pay, and the rules on your side." },
+          { href: "/me?tab=work", icon: ClipboardList, title: "Your claimed tasks", description: "Send evidence, see verdicts and follow your pay." },
+          { href: "/post", icon: PenLine, title: "Need something done?", description: "Post a task of your own. It's checked before anyone is paid." },
+        ]}
+      />
       </Container>
     </main>
   );

@@ -30,7 +30,11 @@ export default function AlertsPage() {
         <p className="text-sm leading-relaxed text-muted-foreground">
           Alerts say only a task&apos;s pay and how it matched you. boreal.work keeps this browser&apos;s push address and your choices, and deletes them when you turn alerts off.
         </p>
-        <MoreLink href="/privacy">How boreal.work handles your data</MoreLink>
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          <MoreLink href="/tasks">See open tasks now</MoreLink>
+          <MoreLink href="/opportunities">How the work goes</MoreLink>
+          <MoreLink href="/privacy">How boreal.work handles your data</MoreLink>
+        </div>
       </Container>
     </main>
   );

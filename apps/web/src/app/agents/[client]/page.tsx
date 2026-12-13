@@ -1,4 +1,4 @@
-import { ChevronLeft, ExternalLink, Info } from "lucide-react";
+import { ChevronLeft, ExternalLink, Info, ListChecks, SlidersHorizontal, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { CopyBlock } from "@/components/copy-block";
 import { IntegrationMark, Rich } from "@/components/integration-guide";
+import { NextSteps } from "@/components/next-steps";
 import { Container, Kicker, MoreLink, PAGE_TOP } from "@/components/page";
 import { MCP_URL, SITE } from "@/content/agent-guide";
 import {
@@ -270,6 +271,16 @@ async function IntegrationGuide({ params }: { params: PageProps<"/agents/[client
             </div>
           )}
         </aside>
+      </Container>
+      <Container className="pb-16 md:pb-20">
+        <NextSteps
+          title="Connected? Here's what comes next"
+          steps={[
+            { href: "/me?tab=integrations", icon: SlidersHorizontal, title: "Set its limits", description: "Pause it, change what it may spend per task and per day, or revoke its key." },
+            { href: "/rules", icon: ListChecks, title: "Write checks that pass", description: "What a brief may ask, and how the reviewer reads each check." },
+            { href: "/business", icon: Users, title: "Let it run your team", description: "Your agent can post private tasks to your own people and follow them on the board." },
+          ]}
+        />
       </Container>
     </main>
   );

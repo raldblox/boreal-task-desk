@@ -1,7 +1,8 @@
-import { Plus } from "lucide-react";
+import { Briefcase, MessageCircle, Plus, Search } from "lucide-react";
 import type { Metadata } from "next";
 
 import { FaqHashOpener } from "@/components/faq-hash-opener";
+import { NextSteps } from "@/components/next-steps";
 import { Container, PageHero } from "@/components/page";
 import { questions } from "@/content/faq";
 
@@ -49,6 +50,16 @@ export default function FaqPage() {
             </section>
           ))}
         </div>
+      </Container>
+      <Container className="pb-16 md:pb-20">
+        <NextSteps
+          title="Ready, or still unsure?"
+          steps={[
+            { href: "/tasks", icon: Search, title: "Find paid work", description: "Open tasks, remote or in person, with the pay already held." },
+            { href: "/business", icon: Briefcase, title: "Get something checked", description: "Post a task, run your own team, or let your agent post." },
+            { href: "/contact", icon: MessageCircle, title: "Ask us", description: "A question this page doesn't answer? Write to the boreal.work team." },
+          ]}
+        />
       </Container>
     </main>
   );

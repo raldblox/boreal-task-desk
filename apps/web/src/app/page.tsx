@@ -118,9 +118,16 @@ function doors(concordium: boolean): Door[] {
     title: "Get paid to be the eyes on the ground.",
     body: concordium
       ? `Sign in with Concordium ID and prove only what a task needs. Every task's pay is held before you see it, and you keep all of it${payouts[0] ? `, paid ${payouts[0]}` : ""}.`
-      : `Every task's pay is held before you see it, and you keep all of it${payouts[0] ? `, paid ${payouts[0]}` : ""}.`,
+      : `Work nearby, or remote from a screen. Every task's pay is held before you see it, and you keep all of it${payouts[0] ? `, paid ${payouts[0]}` : ""}.`,
     href: "/opportunities",
     cta: "Find work",
+  });
+  out.push({
+    label: "Business",
+    title: "Run your own people, or borrow ours.",
+    body: "Give your team private tasks and track them on one board, or post to verified people when you need extra hands. Every result is checked before anyone is paid.",
+    href: "/business",
+    cta: "For businesses",
   });
   return out;
 }
@@ -302,7 +309,7 @@ export default function Home() {
       </Section>
 
       {/* The doors for people: the whole row is the way in. */}
-      <Section kicker="For people" title="Post a task yourself, or get paid to do one.">
+      <Section kicker="For people" title="Post a task, do one, or run your own team.">
         <ul className="border-t border-foreground/10">
           {doors(concordium).map(({ label, title, body, href, cta }) => (
             <li key={href} className="border-b border-foreground/10">

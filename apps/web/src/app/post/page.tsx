@@ -127,6 +127,10 @@ export default function PostPage() {
               <RelatedQuestions ids={["need-agent", "cost", "when-charged", "ai-cost", "how-long-open", "cancel"]} bare />
             </Fold>
           </div>
+          <div className="flex flex-col gap-2 border-t pt-4">
+            <MoreLink href="/rules">What a brief may ask</MoreLink>
+            <MoreLink href="/business">For your own team, or many tasks</MoreLink>
+          </div>
         </aside>
       </Container>
     </main>
