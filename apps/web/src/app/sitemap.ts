@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 
 import { SITE } from "@/content/agent-guide";
+import { INTEGRATIONS } from "@/content/integrations";
 
 // The public pages, plus the agent-readable guides.
 const PAGES: { path: string; priority: number; changeFrequency: "daily" | "weekly" | "monthly" }[] = [
@@ -9,6 +10,9 @@ const PAGES: { path: string; priority: number; changeFrequency: "daily" | "weekl
   { path: "/business", priority: 0.9, changeFrequency: "weekly" },
   { path: "/tasks", priority: 0.9, changeFrequency: "daily" },
   { path: "/agents", priority: 0.9, changeFrequency: "weekly" },
+  { path: "/agents/integrations", priority: 0.8, changeFrequency: "weekly" },
+  // One setup guide per agent client (content/integrations.ts).
+  ...INTEGRATIONS.map((i) => ({ path: `/agents/${i.slug}`, priority: 0.7, changeFrequency: "monthly" as const })),
   { path: "/post", priority: 0.8, changeFrequency: "monthly" },
   { path: "/faq", priority: 0.7, changeFrequency: "monthly" },
   { path: "/contact", priority: 0.6, changeFrequency: "monthly" },

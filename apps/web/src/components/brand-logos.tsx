@@ -139,3 +139,40 @@ export function BrandLogo({ brand, className }: { brand: Brand; className?: stri
       );
   }
 }
+
+/* ---------------------------------------------------------------- agent clients */
+
+// The clients on /agents/integrations. One-colour marks come from Simple Icons (CC0), each
+// traced from that brand's own published file (its source is recorded in the Simple Icons data):
+// Cursor (cursor.com/brand), GitHub Copilot (Primer's copilot icon), Google Gemini, Zed
+// (zed-industries/zed assets), n8n (guidelines.n8n.design), LangChain, Cline (cline.bot
+// branding), OpenCode (anomalyco/opencode identity), Windsurf (windsurf.com/brand), Meta.
+// OpenAI's blossom is cropped from openai.com's favicon, Grok's mark from grok.com's favicon,
+// Goose's tile is block/goose's app icon and OpenClaw's lobster is openclaw.ai's favicon.
+
+const mark = (src: string, title: string) =>
+  function Mark({ className, title: label = title }: LogoProps) {
+    return <MaskLogo src={src} ratio={1} title={label} className={cn("size-5", className)} />;
+  };
+
+export const CursorMark = mark("/brands/cursor.svg", "Cursor");
+export const OpenAiMark = mark("/brands/openai.svg", "OpenAI");
+export const GeminiMark = mark("/brands/gemini.svg", "Gemini");
+export const OpenCodeMark = mark("/brands/opencode.svg", "OpenCode");
+export const ClineMark = mark("/brands/cline.svg", "Cline");
+export const WindsurfMark = mark("/brands/windsurf.svg", "Windsurf");
+export const ZedMark = mark("/brands/zed.svg", "Zed");
+export const CopilotMark = mark("/brands/github-copilot.svg", "GitHub Copilot");
+export const GrokMark = mark("/brands/grok.svg", "Grok");
+export const MetaMark = mark("/brands/meta.svg", "Meta");
+export const N8nMark = mark("/brands/n8n.svg", "n8n");
+export const LangChainMark = mark("/brands/langchain.svg", "LangChain");
+
+/** A logo file shown as it is, in its own colours. */
+function FileMark({ src, title, className }: { src: string; title: string; className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element -- a small static SVG; next/image adds nothing here.
+  return <img src={src} alt={title} width={64} height={64} loading="lazy" decoding="async" className={cn("inline-block size-5 shrink-0", className)} />;
+}
+
+export const GooseMark = ({ className, title = "Goose" }: LogoProps) => <FileMark src="/brands/goose.svg" title={title} className={className} />;
+export const OpenClawMark = ({ className, title = "OpenClaw" }: LogoProps) => <FileMark src="/brands/openclaw.svg" title={title} className={className} />;

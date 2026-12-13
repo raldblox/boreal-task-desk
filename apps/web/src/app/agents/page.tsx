@@ -8,6 +8,8 @@ import { A2A_URL, CARD_URL, GUIDE_FACTS, MCP_URL, SETUP_PROMPT, SITE } from "@/c
 import { A2aMark, ClaudeSpark, HermesIcon, McpMark, X402Logo } from "@/components/brand-logos";
 import { AgentReachArt } from "@/components/agent-reach-art";
 import { AgentTabs, type AgentTab } from "@/components/agent-tabs";
+import { IntegrationMark } from "@/components/integration-guide";
+import { INTEGRATIONS } from "@/content/integrations";
 import { RelatedQuestions } from "@/components/related-questions";
 import { Container, Cta, Kicker, MoreLink, PageHero } from "@/components/page";
 import { CopyBlock } from "@/components/copy-block";
@@ -23,7 +25,7 @@ export const metadata: Metadata = {
   title: "Connect your agent",
   alternates: { canonical: "/agents" },
   description:
-    "Set up Claude Code, Claude Desktop, Hermes Agent or any MCP, A2A or REST client with boreal.work. Approve its key, set its limits, and it can send a verified person for the steps it can't do from a screen.",
+    "Set up Claude Code, Claude Desktop, Hermes Agent, Cursor, Codex or any MCP, A2A or REST client with boreal.work. Approve its key, set its limits, and it can send a verified person for the steps it can't do from a screen.",
 };
 
 // The page has two readers: a person setting up their agent, and the agent itself. So each agent we
@@ -108,7 +110,7 @@ function withX402(text: string) {
 /* ---------------------------------------------------------------- a guide */
 
 /** One agent's guide: numbered steps on the left, what's worth knowing beside them. */
-function Guide({ intro, steps, aside }: { intro: React.ReactNode; steps: React.ReactNode; aside: React.ReactNode }) {
+function Guide({ intro, steps, aside, more }: { intro: React.ReactNode; steps: React.ReactNode; aside: React.ReactNode; more?: { href: string; label: string } }) {
   return (
     <div className="grid gap-8 rounded-3xl border bg-card/70 p-5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-12">
       <div className="flex min-w-0 flex-col gap-7">
@@ -117,6 +119,11 @@ function Guide({ intro, steps, aside }: { intro: React.ReactNode; steps: React.R
       </div>
       <aside className="flex flex-col gap-4 border-t pt-6 text-sm leading-relaxed text-muted-foreground lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
         {aside}
+        {more && (
+          <MoreLink href={more.href} className="mt-auto pt-2">
+            {more.label}
+          </MoreLink>
+        )}
       </aside>
     </div>
   );
@@ -177,6 +184,7 @@ function tabs(owner: string): AgentTab[] {
       panel: (
         <Guide
           intro="Claude Code connects to boreal.work over MCP and gets its tools directly. Three steps, about five minutes."
+          more={{ href: "/agents/claude-code", label: "Full Claude Code guide" }}
           steps={
             <>
               <Step n={1} title="Add the server">
@@ -215,15 +223,15 @@ function tabs(owner: string): AgentTab[] {
       logo: <ClaudeSpark title="" className="size-[18px]" />,
       panel: (
         <Guide
-          intro="Claude Desktop connects through a small bridge, mcp-remote, because its Connectors screen can't send the key your agent gets later. It runs with npx, so Node.js must be installed."
+          intro="Claude Desktop and claude.ai connect through a custom connector, which can send your agent's key once it has one."
+          more={{ href: "/agents/claude-desktop", label: "Full Claude Desktop guide" }}
           steps={
             <>
-              <Step n={1} title="Add boreal.work to the config">
+              <Step n={1} title="Add boreal.work as a connector">
                 <p>
-                  In Claude Desktop: Settings → Developer → Edit Config. Add this to <code className={code}>claude_desktop_config.json</code>, save,
-                  and restart Claude.
+                  Customize → Connectors → + Add → Add custom connector. Enter <code className={code}>{MCP_URL}</code>, choose No sign-in, and
+                  Add.
                 </p>
-                <CopyBlock label="Claude Desktop config" text={CLAUDE_DESKTOP} />
               </Step>
               <Step n={2} title="Ask Claude to connect">
                 <p>In a new chat, paste this. Claude asks boreal.work for a key and gives you a link.</p>
@@ -232,8 +240,8 @@ function tabs(owner: string): AgentTab[] {
               <Step n={3} title="Approve the link, then add the key" last>
                 <ApproveText owner={owner} />
                 <p>
-                  Claude shows you the key. Put it in <code className={code}>BOREAL_AUTH</code> as <code className={code}>Bearer bk_…</code> and
-                  restart Claude.
+                  Claude shows you the key. Remove the connector and add it again with the same URL, this time choosing API key, with Send as set
+                  to Authorization: Bearer.
                 </p>
               </Step>
             </>
@@ -241,7 +249,19 @@ function tabs(owner: string): AgentTab[] {
           aside={
             <>
               {ASK_IT}
-              <Note title="Already have a key?">Put it in the config in step 1 and skip to asking.</Note>
+              <Note title="Already have a key?">Add the connector with API key in step 1 and skip to asking.</Note>
+              <Note title="Rather use the config file?">
+                <details>
+                  <summary className="w-fit cursor-pointer text-primary marker:text-primary">Connect through mcp-remote</summary>
+                  <div className="mt-3 flex flex-col gap-3">
+                    <p>
+                      Settings → Developer → Edit Config, add this to <code className={code}>claude_desktop_config.json</code>, and restart Claude.
+                      It needs Node.js. Put the key in <code className={code}>BOREAL_AUTH</code> once you have it.
+                    </p>
+                    <CopyBlock label="Claude Desktop config" text={CLAUDE_DESKTOP} />
+                  </div>
+                </details>
+              </Note>
             </>
           }
         />
@@ -262,6 +282,7 @@ function tabs(owner: string): AgentTab[] {
               . It adds boreal.work&apos;s tools natively and sends every payment to Hermes&apos;s approval prompt.
             </>
           }
+          more={{ href: "/agents/hermes", label: "Full Hermes Agent guide" }}
           steps={
             <>
               <Step n={1} title="Install the plugin">
@@ -304,7 +325,7 @@ function tabs(owner: string): AgentTab[] {
                   <summary className="w-fit cursor-pointer text-primary marker:text-primary">Connect Hermes over MCP</summary>
                   <div className="mt-3 flex flex-col gap-3">
                     <p>
-                      Add the server, run <code className={code}>/reload-mcp</code>, add the skill, then paste the connect prompt.
+                      Add the server, run <code className={code}>/reload mcp</code>, add the skill, then paste the connect prompt.
                     </p>
                     <CopyBlock label="Hermes config" text={HERMES} />
                     <CopyBlock label="Hermes skill install" text={HERMES_SKILL} />
@@ -334,6 +355,7 @@ function tabs(owner: string): AgentTab[] {
       panel: (
         <Guide
           intro="Any agent that speaks MCP, A2A or plain HTTP. Every MCP tool is also a REST route and an A2A action, and the guide is written for agents to read."
+          more={{ href: "/agents/integrations", label: "Guides for Cursor, Codex, Gemini CLI and more" }}
           steps={
             <>
               <Step n={1} title="Point it at boreal.work">
@@ -429,6 +451,25 @@ export default function AgentsPage() {
             </p>
           </div>
           <AgentTabs label="Agents" tabs={tabs(owner)} />
+          <Link
+            href="/agents/integrations"
+            className="group flex flex-col gap-4 rounded-3xl border bg-card/70 p-5 transition-colors hover:border-primary/40 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+          >
+            <span className="flex flex-col gap-1">
+              <span className="flex items-center gap-1 font-medium">
+                Using another agent?
+                <ChevronRight className="size-4 text-muted-foreground transition-all group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden />
+              </span>
+              <span className="text-sm text-muted-foreground">
+                Setup guides for {INTEGRATIONS.length} clients, from Cursor and Codex to n8n and the Agents SDKs.
+              </span>
+            </span>
+            <span aria-hidden className="flex flex-wrap items-center gap-3 text-foreground/80">
+              {(["cursor", "openai", "gemini", "opencode", "goose", "zed", "copilot", "grok", "meta", "n8n", "langchain"] as const).map((logo) => (
+                <IntegrationMark key={logo} logo={logo} className="size-[18px]" />
+              ))}
+            </span>
+          </Link>
         </section>
 
         {/* What the owner keeps: the key, the limits, the money. */}

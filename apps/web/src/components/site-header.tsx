@@ -93,6 +93,7 @@ const FOOTER = [
       { href: "/agents", label: "Connect your agent" },
       { href: "/agents#claude", label: "Claude" },
       { href: "/agents#hermes", label: "Hermes Agent" },
+      { href: "/agents/integrations", label: "All integrations" },
       { href: "/team", label: "Our agents" },
       { href: "/agents.md", label: "Agent guide" },
       { href: "/skill.md", label: "SKILL.md" },
