@@ -36,6 +36,9 @@ export const outboxKind = pgEnum("outbox_kind", [
   "release",
   // A payment provider's report on a transfer (a PayPal webhook), applied to the ledger.
   "reconcile",
+  // Job alerts: a task opened to workers fans out to one `push` per matching subscription.
+  "job_alert",
+  "push",
 ]);
 export const reviewMode = pgEnum("review_mode", ["boreal", "requester"]);
 export const paymentRail = pgEnum("payment_rail", ["concordium", "paypal", "near", "evm"]);
@@ -592,4 +595,52 @@ export const adminActions = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("admin_actions_created_idx").on(t.createdAt)],
+);
+
+/**
+ * Job alerts by browser push (Web Push with VAPID). A signed-in worker's are tied to their account;
+ * a visitor's belong to the browser that made them, which proves it by its endpoint. What's kept:
+ * the push service's endpoint and keys, and the choices made (remote tasks, and a coarse point
+ * the person typed or picked with a distance). Never a live location. Deleted when turned off,
+ * when the push service says the subscription is gone, and when the account closes.
+ */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workerId: uuid("worker_id").references(() => workers.id, { onDelete: "cascade" }),
+    /** The push service's URL for this browser; unguessable, so knowing it is the browser's proof. */
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    /** Alert on remote tasks. */
+    remote: boolean("remote").notNull().default(false),
+    /** Alert on in-person tasks within `radiusKm` of a coarse point (rounded to about a kilometre). */
+    near: jsonb("near").$type<{ label: string; lat: number; lng: number; radiusKm: number }>(),
+    lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("push_subscriptions_worker_idx").on(t.workerId)],
+);
+
+/** One alert per task per subscription: the unique pair is what makes fan-out idempotent. */
+export const pushDeliveries = pgTable(
+  "push_deliveries",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    subscriptionId: uuid("subscription_id")
+      .notNull()
+      .references(() => pushSubscriptions.id, { onDelete: "cascade" }),
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => tasks.id),
+    /** `queued`, `sent`, `capped` (over the hourly cap), or `skipped` (the task closed first). */
+    status: text("status").notNull().default("queued"),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("push_deliveries_pair_idx").on(t.subscriptionId, t.taskId),
+    index("push_deliveries_sent_idx").on(t.subscriptionId, t.sentAt),
+  ],
 );
