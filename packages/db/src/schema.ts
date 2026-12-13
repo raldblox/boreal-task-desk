@@ -12,6 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 export const taskStatus = pgEnum("task_status", TASK_STATUSES);
 export const ownerKind = pgEnum("owner_kind", ["individual", "business"]);
@@ -235,6 +236,15 @@ export const workers = pgTable("workers", {
    * and the pseudonym became `closed:<id>`, so signing in again starts a new, empty account.
    */
   closedAt: timestamp("closed_at", { withTimezone: true }),
+  /**
+   * The worker chose to show a public profile at `/workers/<profileHandle>`: counts and records of
+   * their passed public tasks, nothing personal. Off by default.
+   */
+  publicProfile: boolean("public_profile").notNull().default(false),
+  /** Short handle for the profile, derived from the pseudonym (never the pseudonym itself). Cleared when the account closes. */
+  profileHandle: text("profile_handle").unique(),
+  /** Whether posters they worked for (or who found their profile) may invite them back: to a team, or with a task offered to them. */
+  hireInvites: boolean("hire_invites").notNull().default(true),
   ...timestamps,
 });
 
@@ -315,6 +325,11 @@ export const tasks = pgTable(
      * cleared if they hand it back or a manager takes it off them.
      */
     assigneeId: uuid("assignee_id").references(() => workers.id),
+    /**
+     * Hire again: a private task offered to one worker. Only they see it once it's screened; they
+     * accept it (a claim) or decline it, and a decline or a lapsed claim releases the money in full.
+     */
+    offeredTo: uuid("offered_to").references(() => workers.id),
     ...timestamps,
   },
   (t) => [
@@ -394,6 +409,39 @@ export const teamProjects = pgTable(
     ...timestamps,
   },
   (t) => [index("team_projects_team_idx").on(t.teamId)],
+);
+
+/**
+ * Hire again: a poster invites one worker into one of their teams. The worker accepts (joins as a
+ * member) or declines it on My account. `status`: pending, accepted, declined or withdrawn.
+ */
+export const hireInvites = pgTable(
+  "hire_invites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => teams.id),
+    workerId: uuid("worker_id")
+      .notNull()
+      .references(() => workers.id),
+    /** The person inviting (the team's owner or a manager), and their agent if it sent it. */
+    invitedBy: uuid("invited_by")
+      .notNull()
+      .references(() => workers.id),
+    agentId: uuid("agent_id").references(() => agents.id),
+    /** The passed task it came from, when it came from one. */
+    fromTaskId: uuid("from_task_id").references(() => tasks.id),
+    status: text("status").notNull().default("pending"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("hire_invites_worker_idx").on(t.workerId, t.status),
+    index("hire_invites_by_idx").on(t.invitedBy, t.createdAt),
+    uniqueIndex("hire_invites_pending_idx").on(t.teamId, t.workerId).where(sql`status = 'pending'`),
+  ],
 );
 
 /**
