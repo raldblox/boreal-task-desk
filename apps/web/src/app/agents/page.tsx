@@ -480,7 +480,7 @@ export default function AgentsPage() {
               It spends what you allow, and you can stop it.
             </h2>
           </div>
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="reveal-list grid gap-4 lg:grid-cols-3">
             <article id="approve" className="flex scroll-mt-24 flex-col gap-4 rounded-3xl border bg-card/70 p-6">
               <span className="grid size-10 place-items-center rounded-xl bg-primary/12 text-primary">
                 <KeyRound className="size-5" aria-hidden />
@@ -582,7 +582,7 @@ export default function AgentsPage() {
             </div>
             <MoreLink href="/team">What each one may never do</MoreLink>
           </div>
-          <ul className="grid gap-px overflow-hidden rounded-3xl border bg-border sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="reveal-list grid gap-px overflow-hidden rounded-3xl border bg-border sm:grid-cols-2 lg:grid-cols-4">
             {TEAM.map((agent) => (
               <li key={agent.role} className="bg-card">
                 <a href={`/team#${agent.role}`} className="flex h-full flex-col gap-1 p-6 transition-colors hover:bg-primary/8">

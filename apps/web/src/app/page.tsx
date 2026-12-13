@@ -5,11 +5,13 @@ import { ArrowRight, Banknote, Gavel, Lock, MapPin, PenLine, Scale, ScanSearch, 
 import { A2aMark, ClaudeLogo, HermesIcon, HermesLogo, McpMark } from "@/components/brand-logos";
 import { NightBackdrop } from "@/components/night-backdrop";
 import { ClosingBand } from "@/components/closing-band";
+import { ConstellationMap } from "@/components/constellation-map";
 import { InView } from "@/components/in-view";
-import { Container, Cta, Kicker, MoreLink, Section } from "@/components/page";
+import { Container, Cta, Kicker, MoreLink, Section, SectionHead } from "@/components/page";
 import { PloughArt } from "@/components/plough-art";
 import { RuleRef } from "@/components/rule-refs";
 import { SITE } from "@/content/agent-guide";
+import { WORK_SKY } from "@/content/constellations";
 import { TEAM, type TeamRole } from "@/content/team";
 import { getAddons } from "@/server/addons";
 import { concordiumFirst, payoutWays, postingAnswer } from "@/server/audience";
@@ -252,7 +254,29 @@ export default function Home() {
             </p>
           </div>
           {/* The picture: the Plough, a task's seven stages, pointing to where the pay lands. */}
-          <PloughArt className="rise-in [--i:3] hidden w-full max-w-2xl justify-self-end lg:block lg:-mt-28" />
+          <InView live className="plough-live hidden w-full justify-self-end lg:block lg:w-[112%] lg:-translate-y-28">
+            <PloughArt className="rise-in [--i:3]" />
+          </InView>
+        </Container>
+      </section>
+
+      {/* The work, as a night sky: each figure a kind of task, each bright star an example with its
+          typical pay (components/constellation-map.tsx). */}
+      <section className="scroll-mt-20">
+        <Container>
+          <ConstellationMap
+            sky={WORK_SKY}
+            label="Kinds of paid work, with examples"
+            links={{ Remote: { href: "/tasks?kind=remote", label: "See remote tasks" }, "In person": { href: "/tasks?kind=in_person", label: "See tasks in person" } }}
+            heading={
+              <SectionHead
+                kicker="The work"
+                title="What people get paid to check."
+                description="Each figure is a kind of work, each star a task someone might post: from a screen anywhere, or in person nearby. The pay is held before anyone sees a task."
+                action={<MoreLink href="/opportunities">Find work</MoreLink>}
+              />
+            }
+          />
         </Container>
       </section>
 
@@ -310,7 +334,7 @@ export default function Home() {
 
       {/* The doors for people: the whole row is the way in. */}
       <Section kicker="For people" title="Post a task, do one, or run your own team.">
-        <ul className="border-t border-foreground/10">
+        <ul className="reveal-list border-t border-foreground/10">
           {doors(concordium).map(({ label, title, body, href, cta }) => (
             <li key={href} className="border-b border-foreground/10">
               <a
@@ -374,9 +398,9 @@ export default function Home() {
 
       {/* Guarantees: what holds for every task, enforced in code. Live numbers are on /trust. */}
       <Section band="line" kicker="Guarantees" title="What holds on every task, at any volume." action={<MoreLink href="/trust">See the live numbers</MoreLink>}>
-        <ol className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="reveal-list grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-4">
           {guarantees(addons.on("concordium")).map(({ title, body, rule }, i) => (
-            <li key={title} className="flex flex-col gap-3 bg-background/85 p-6">
+            <li key={title} className="flex flex-col gap-3 bg-background/85 p-6" style={{ "--i": i } as React.CSSProperties}>
               <span className="flex items-center justify-between font-mono text-xs text-muted-foreground">
                 <span className="tabular-nums">0{i + 1}</span>
                 {rule && <RuleRef id={rule} />}

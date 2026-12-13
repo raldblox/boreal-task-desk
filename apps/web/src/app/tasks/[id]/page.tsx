@@ -516,7 +516,10 @@ export default function TaskPage({ params }: PageProps<"/tasks/[id]">) {
         <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-0.5" /> Open tasks
       </Link>
       <Suspense fallback={<LoadingPanel className="h-64" />}>
-        <TaskDetail params={params} />
+        {/* The task rises in as it arrives, once its data is here. */}
+        <div className="rise-in flex flex-col gap-8">
+          <TaskDetail params={params} />
+        </div>
       </Suspense>
       </Container>
     </main>

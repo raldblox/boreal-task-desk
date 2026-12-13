@@ -3,12 +3,13 @@ import { FileCheck2, Gauge, Link2, ScrollText } from "lucide-react";
 import type { Metadata } from "next";
 
 import { DoorMemo } from "@/components/door-memo";
-import { Container, Cta, Fold, LinkTile, MoreLink, PageHero, Section } from "@/components/page";
+import { Container, Cta, Fold, LinkTile, MoreLink, PageHero, Section, SectionHead } from "@/components/page";
 import { RelatedQuestions } from "@/components/related-questions";
 import { RuleRef } from "@/components/rule-refs";
 import { CONTACT } from "@/content/contact";
 import { SERVICE_FEE, SERVICE_FEE_COVERS, SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
-import { USE_CASES } from "@/content/use-cases";
+import { ConstellationMap } from "@/components/constellation-map";
+import { CHECK_SKY } from "@/content/constellations";
 import { getAddons } from "@/server/addons";
 import { postingAnswer } from "@/server/audience";
 import { money, moneyParts } from "@/lib/format";
@@ -55,21 +56,19 @@ export default function BusinessPage() {
         }
       />
 
-      <Section band="line" kicker="Where it pays for itself" title="A few dollars of evidence, ahead of the decisions that cost real money.">
-        <ul className="grid gap-x-12 border-t sm:grid-cols-2">
-          {USE_CASES.map(({ title, body, pay, stake }) => (
-            <li key={title} className="flex items-baseline justify-between gap-6 border-b py-5">
-              <span className="flex flex-col gap-1">
-                <span className="font-medium">{title}</span>
-                <span className="text-sm leading-relaxed text-muted-foreground">{body}</span>
-                <span className="mt-1 font-mono text-[0.7rem] tracking-[0.06em] text-primary/80">{stake}</span>
-              </span>
-              <span className="shrink-0 text-xl font-light tabular-nums text-primary">{moneyParts(pay).main}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="text-xs text-muted-foreground">Typical pay and stakes, for illustration. You set the pay; the rulebook asks that it be fair for the time a task takes.</p>
-      </Section>
+      <section className="scroll-mt-20 border-y">
+        <Container className="flex flex-col gap-6 pb-12 md:pb-16">
+          {/* What can be checked, as a night sky: each figure a kind of check, every star a sample
+              with the decision it protects (components/constellation-map.tsx). */}
+          <ConstellationMap
+            sky={CHECK_SKY}
+            label="What can be checked, with examples"
+            links={{ Remote: { href: "/post", label: "Commission a check like this" }, "In person": { href: "/post", label: "Commission a check like this" } }}
+            heading={<SectionHead kicker="Where it pays for itself" title="A few dollars of evidence, ahead of the decisions that cost real money." />}
+          />
+          <p className="text-xs text-muted-foreground">Typical pay and stakes, for illustration. You set the pay; the rulebook asks that it be fair for the time a task takes.</p>
+        </Container>
+      </section>
 
       <Section
         id="teams"

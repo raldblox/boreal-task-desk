@@ -145,7 +145,11 @@ Plain and direct. Say what happens, who decides and when money moves.
 Things arrive the way the aurora does: rising a little as they brighten. Never bouncing, spinning or flying in. The CSS is in `apps/web/src/app/globals.css`, under "motion".
 
 - **One curve, short times.** `--ease-north` (a long ease-out), 300–700 ms. Animate transform and opacity only.
-- **Arrival.** A page's heading, then its content, a beat apart (`.rise-in`, stagger by `--i`). Lists stagger their items the same way. Section headings rise in as they scroll into view (`.reveal`).
+- **Arrival.** A page's heading, then its content, a beat apart (`.rise-in`, stagger by `--i`). Lists stagger their items the same way (`.stagger`). Section headings rise in as they scroll into view (`.reveal`), and so do the items of a list further down (`.reveal-list`); without scroll timelines they simply stand.
+- **Between pages.** The old page leaves quickly and the new one rises in (`app/template.tsx`, view transitions); a full page load cross-fades. The header holds still.
+- **Hover and press.** Something you can open brightens its hairline; pressing it settles it a touch (`.tile`). Colour and scale only.
+- **The constellation map.** Open work as a night sky (`components/constellation-map.tsx`): each figure a kind of work, every star a sample task with its typical pay, marked "Example". Hover or focus a star and its card opens beside it, tied by a hairline. A slow tour lights each figure's featured star, with a progress line and previous, pause and next. It holds on hover, focus, off screen and in a background tab, and starts paused for people who ask for less motion. On phones the cards are a row you swipe.
+- **The hero's chart.** After the Plough's stars arrive, a light travels the route from Brief to the North Star, each stage flaring as it passes, then rests and goes round again; only while the hero is on screen.
 - **The mark's motions.**
   - The eyebrow needle slides out once.
   - A card's hover is its border brightening. No needle or arrow pops in at its edge.

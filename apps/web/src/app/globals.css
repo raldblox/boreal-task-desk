@@ -359,6 +359,114 @@ body > main {
   }
 }
 
+/* Durations: feedback, a routine change, an arrival. Exits run faster than entrances. */
+:root {
+  --dur-quick: 160ms;
+  --dur-base: 300ms;
+  --dur-arrive: 700ms;
+}
+
+/* A list that arrives as a list: each child rises a beat after the last, without setting --i by
+   hand. Capped at eight steps, so a long list never makes anyone wait. */
+.stagger > :nth-child(2) { --i: 1; }
+.stagger > :nth-child(3) { --i: 2; }
+.stagger > :nth-child(4) { --i: 3; }
+.stagger > :nth-child(5) { --i: 4; }
+.stagger > :nth-child(6) { --i: 5; }
+.stagger > :nth-child(7) { --i: 6; }
+.stagger > :nth-child(n + 8) { --i: 7; }
+@media (prefers-reduced-motion: no-preference) {
+  .stagger > * {
+    animation: rise-in var(--dur-arrive) var(--ease-north) both;
+    animation-delay: calc(var(--stagger-from, 0) * 70ms + var(--i, 0) * 60ms);
+  }
+}
+
+/* The same for a list further down the page: each item rises as it scrolls into view, a little
+   after the one before it. Where scroll timelines aren't supported the items simply stand. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal-list > * {
+      animation: rise-in linear both;
+      animation-timeline: view();
+      animation-range: entry calc(var(--i, 0) * 4%) entry calc(36% + var(--i, 0) * 4%);
+    }
+  }
+}
+
+/* Hover and press, for anything you can open that isn't a button: the hairline brightens and the
+   surface lifts its tint a touch; pressing it settles it, as a button sinks. Colour and scale only,
+   so nothing around it moves. */
+.tile {
+  transition:
+    border-color var(--dur-base) var(--ease-north),
+    background-color var(--dur-base) var(--ease-north),
+    scale var(--dur-quick) var(--ease-north);
+}
+.tile:hover {
+  border-color: color-mix(in oklab, var(--primary) 40%, var(--border));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tile:active {
+    scale: 0.99;
+  }
+}
+
+/* Between pages. A full page load (a plain link) cross-fades; a navigation inside the app
+   (app/template.tsx) lets the old page go quickly and the new one rise in, while the header holds
+   still, so it is clear the content changed, not the whole screen. People who ask for less motion
+   get the instant swap. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+[data-site-header] {
+  view-transition-name: site-header;
+}
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(site-header) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(site-header) {
+  display: none;
+}
+::view-transition-new(site-header) {
+  animation: none;
+}
+::view-transition-old(root) {
+  animation: page-leave 180ms ease-in both;
+}
+::view-transition-new(root) {
+  animation: page-fade 260ms var(--ease-north) both;
+}
+::view-transition-old(.page-out) {
+  animation: page-leave 160ms ease-in both;
+}
+::view-transition-new(.page-in) {
+  animation: page-arrive 420ms var(--ease-north) 100ms both;
+}
+@keyframes page-leave {
+  to { opacity: 0; }
+}
+@keyframes page-fade {
+  from { opacity: 0; }
+}
+@keyframes page-arrive {
+  from { opacity: 0; translate: 0 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}
+
 /* The loader (components/loader.tsx): light runs along the mark's needles, west to east, like
    brightness along an arc. Only each needle's light changes; the mark never moves. */
 .mark-loader path {
@@ -523,9 +631,14 @@ body > main {
 }
 
 /* ------------------------------------------------------------------ the plough
-   The home hero's picture (components/plough-art.tsx): the route between the seven stars comes up a
+   The home hero's picture (components/plough-art.tsx), a star chart. On arrival the route comes up a
    segment at a time, each star brightening as its turn comes, then the dotted pointer leads on to
-   the North Star, which keeps a slow twinkle. Opacity and transform only; still under reduced motion. */
+   the North Star. After that a light travels the route from Brief to the North Star, and each
+   stage's glow flares as the light reaches it (the same round for every star, started when the light
+   gets there: --at, the share of the route already run); then it rests and goes round again. A few
+   of the faint stars twinkle. It only runs while the hero is on screen (data-live, from InView).
+   Opacity, scale and a dash along a path only; still under reduced motion, where the light is
+   hidden. */
 @keyframes plough-light {
   from { opacity: 0; scale: 0.6; }
 }
@@ -534,6 +647,33 @@ body > main {
 }
 @keyframes plough-twinkle {
   50% { opacity: 0.72; }
+}
+@keyframes plough-run {
+  0% { stroke-dashoffset: 5; opacity: 0; }
+  2% { opacity: 1; }
+  70% { opacity: 1; }
+  72%, 100% { stroke-dashoffset: -100; opacity: 0; }
+}
+@keyframes plough-flash {
+  0% { opacity: 0.55; scale: 1; }
+  3% { opacity: 1; scale: 1.35; }
+  14%, 100% { opacity: 0.55; scale: 1; }
+}
+/* Star names keep a dark halo, so they read over the brightest aurora. */
+.plough text,
+.cmap-label {
+  paint-order: stroke;
+  stroke: color-mix(in oklab, var(--background) 80%, transparent);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.plough-flare {
+  opacity: 0.55;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.plough-light {
+  display: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .plough-star,
@@ -548,8 +688,25 @@ body > main {
     animation: plough-fade 600ms var(--ease-north) both;
     animation-delay: calc(500ms + var(--i, 0) * 180ms);
   }
-  .plough-polaris > g {
-    animation: plough-twinkle 4.8s ease-in-out 3s infinite;
+  .plough-light {
+    display: inline;
+  }
+  .plough-trail {
+    stroke-dashoffset: 5;
+    opacity: 0;
+    animation: plough-run 10s linear 2.6s infinite;
+  }
+  .plough-star .plough-flare,
+  .plough-polaris .plough-flare {
+    animation: plough-flash 10s ease-out infinite;
+    animation-delay: calc(2.6s + var(--at, 0) * 7.2s);
+  }
+  .plough-dust-twinkle {
+    animation: plough-twinkle 5s ease-in-out var(--d, 0ms) infinite;
+  }
+  /* Off screen, the loops hold still. */
+  .plough-live:not([data-live]) :is(.plough-trail, .plough-flare, .plough-dust-twinkle) {
+    animation-play-state: paused;
   }
 }
 
@@ -583,5 +740,136 @@ body > main {
   }
   .reach-back {
     animation: reach-travel 3.2s var(--ease-north) 3.4s infinite;
+  }
+}
+
+/* ------------------------------------------------------------------ the constellation map
+   Open work as a night sky (components/constellation-map.tsx). Figures are kinds of work and every
+   star is a sample task. The open star's figure brightens to the brand teal, the others stay faint;
+   a halo comes up around the star and its card opens beside it, tied by a hairline, rising a little
+   from the star's side. When the map first comes on screen the figures draw in one after another.
+   The progress line fills over the dwell and moves the tour on; it holds wherever the tour is held.
+   Opacity, colour and scale only. Less motion: figures stand, nothing twinkles, the card and halo
+   simply appear. */
+@media (min-width: 1024px) {
+  /* The sky takes the screen's remaining height at its own proportions, never cropped. */
+  .cmap-stage {
+    container-type: size;
+  }
+  .cmap-sky {
+    width: min(100cqw, 100cqh * 1200 / 520);
+  }
+}
+.cmap-line {
+  stroke: color-mix(in oklab, var(--foreground) 20%, transparent);
+  transition: stroke 600ms var(--ease-north);
+}
+.cmap-fig[data-on] .cmap-line {
+  stroke: color-mix(in oklab, var(--primary) 70%, transparent);
+}
+.cmap-star > g:last-child {
+  opacity: 0.55;
+  transition: opacity 600ms var(--ease-north);
+}
+.cmap-fig[data-on] .cmap-star > g:last-child {
+  opacity: 0.9;
+}
+.cmap-star[data-lit] > g:last-child {
+  opacity: 1;
+}
+.cmap-label {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  fill: var(--muted-foreground);
+  transition: fill 600ms var(--ease-north);
+}
+.cmap-fig[data-on] .cmap-label {
+  fill: var(--primary);
+}
+.cmap-hit:focus-visible {
+  box-shadow: 0 0 0 2px var(--background), 0 0 0 4px color-mix(in oklab, var(--ring) 70%, transparent);
+}
+/* The card's tie to its star: a hairline from the card's edge, level with the star. */
+.cmap-tie {
+  position: absolute;
+  top: 22px;
+  left: -22px;
+  width: 22px;
+  height: 1px;
+  background: color-mix(in oklab, var(--primary) 55%, transparent);
+}
+.cmap-pop[data-east] .cmap-tie {
+  left: auto;
+  right: -22px;
+}
+.cmap-pop[data-low] .cmap-tie {
+  top: auto;
+  bottom: 22px;
+}
+.cmap-pop .cmap-card {
+  border-color: color-mix(in oklab, var(--primary) 30%, var(--border));
+  box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.6);
+}
+.cmap-card {
+  transition:
+    opacity var(--dur-base) var(--ease-north),
+    border-color var(--dur-base) var(--ease-north);
+}
+/* On phones the neighbouring cards peek in, quieter than the one in the middle. */
+.cmap-track .cmap-card:not([data-active]) {
+  opacity: 0.55;
+}
+.cmap-track .cmap-card[data-active] {
+  border-color: color-mix(in oklab, var(--primary) 35%, var(--border));
+}
+.cmap-progress {
+  scale: 0 1;
+  animation: cmap-progress var(--dwell, 6500ms) linear forwards;
+  animation-play-state: paused;
+}
+.cmap[data-running] .cmap-progress {
+  animation-play-state: running;
+}
+@keyframes cmap-progress {
+  to { scale: 1 1; }
+}
+@keyframes cmap-pop {
+  from { opacity: 0; translate: -8px 4px; scale: 0.98; }
+}
+@keyframes cmap-pop-east {
+  from { opacity: 0; translate: 8px 4px; scale: 0.98; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cmap-track {
+    scroll-behavior: smooth;
+  }
+  .cmap-pop .cmap-card {
+    animation: cmap-pop 360ms var(--ease-north) both;
+  }
+  .cmap-pop[data-east] .cmap-card {
+    animation-name: cmap-pop-east;
+  }
+  .cmap-pop .cmap-tie {
+    animation: plough-fade 360ms var(--ease-north) both;
+  }
+  .cmap-halo {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: plough-light 500ms var(--ease-north) both;
+  }
+  .cmap[data-live] .cmap-twinkle {
+    animation: plough-twinkle 5.5s ease-in-out var(--d, 0ms) infinite;
+  }
+}
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .cmap:not([data-seen]) .cmap-fig {
+    opacity: 0;
+  }
+  .cmap[data-seen] .cmap-fig {
+    animation: plough-fade 900ms var(--ease-north) both;
+    animation-delay: calc(var(--i, 0) * 140ms);
   }
 }

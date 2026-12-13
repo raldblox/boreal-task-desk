@@ -111,12 +111,12 @@ export default function PostPage() {
         }
       />
       <Container className="grid items-start gap-10 py-10 md:py-14 lg:grid-cols-[minmax(0,1fr)_340px] xl:gap-16">
-        <div className="flex min-w-0 flex-col gap-8">
+        <div className="rise-in flex min-w-0 flex-col gap-8 [--i:3]">
           <Suspense fallback={<LoadingPanel className="h-96" />}>
             <Form />
           </Suspense>
         </div>
-        <aside className="flex flex-col gap-6 rounded-2xl border bg-card p-6 lg:sticky lg:top-24">
+        <aside className="rise-in flex flex-col gap-6 rounded-2xl border bg-card p-6 [--i:4] lg:sticky lg:top-24">
           <div className="flex flex-col gap-1">
             <p className="text-xl font-light tracking-tight">{pay ? "What happens next" : "Posting through your agent"}</p>
             <p className="text-sm text-muted-foreground">Who does what, from now until the worker is paid.</p>

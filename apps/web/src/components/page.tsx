@@ -106,20 +106,37 @@ export function Section({
   return (
     <section id={id} className={cn("scroll-mt-20", band && "border-y", band === true && "bg-card/80")}>
       <Container className={cn("flex flex-col gap-8 py-12 md:py-16", className)}>
-        {(title || kicker || action) && (
-          // The heading rises in as it scrolls into view.
-          <div className="reveal flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div className="flex max-w-2xl flex-col gap-3">
-              {kicker && <Kicker>{kicker}</Kicker>}
-              {title && <h2 className="text-3xl font-light tracking-[-0.03em] sm:text-4xl">{title}</h2>}
-              {description && <p className="leading-relaxed text-muted-foreground">{description}</p>}
-            </div>
-            {action && <div className="shrink-0">{action}</div>}
-          </div>
-        )}
+        {(title || kicker || action) && <SectionHead kicker={kicker} title={title} description={description} action={action} />}
         {children}
       </Container>
     </section>
+  );
+}
+
+/** A section's heading row, on its own for sections that lay themselves out (the constellation map). */
+export function SectionHead({
+  kicker,
+  title,
+  description,
+  action,
+  className,
+}: {
+  kicker?: React.ReactNode;
+  title?: React.ReactNode;
+  description?: React.ReactNode;
+  action?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    // The heading rises in as it scrolls into view.
+    <div className={cn("reveal flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between", className)}>
+      <div className="flex max-w-2xl flex-col gap-3">
+        {kicker && <Kicker>{kicker}</Kicker>}
+        {title && <h2 className="text-3xl font-light tracking-[-0.03em] sm:text-4xl">{title}</h2>}
+        {description && <p className="leading-relaxed text-muted-foreground">{description}</p>}
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
+    </div>
   );
 }
 

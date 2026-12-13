@@ -6,13 +6,13 @@ import { Suspense } from "react";
 
 import { DoorMemo } from "@/components/door-memo";
 import { JobAlertsSlot } from "@/components/job-alerts-slot";
-import { Container, Cta, Figure, MoreLink, PageHero, Section } from "@/components/page";
+import { Container, Cta, Figure, MoreLink, PageHero, Section, SectionHead } from "@/components/page";
 import { RelatedQuestions } from "@/components/related-questions";
 import { RuleRef } from "@/components/rule-refs";
-import { REMOTE_USE_CASES, USE_CASES } from "@/content/use-cases";
+import { ConstellationMap } from "@/components/constellation-map";
+import { WORK_SKY } from "@/content/constellations";
 import { orList, payoutWays, verifyWays } from "@/server/audience";
 import { getDesk } from "@/server/desk";
-import { moneyParts } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "Opportunities",
@@ -26,30 +26,17 @@ export const metadata: Metadata = {
 
 const HOURS = (ms: number) => ms / 3_600_000;
 const n = (value: number) => new Intl.NumberFormat("en-US").format(value);
-/** The in-person cases; the human-judgment one is remote work and sits with those. */
-const IN_PERSON_CASES = USE_CASES.filter((c) => c.title !== "A human judgment");
 
-function CaseList({ icon: Icon, heading, note, cases }: { icon: typeof Monitor; heading: string; note: string; cases: readonly { title: string; body: string; pay: number }[] }) {
+function KindNote({ icon: Icon, heading, children }: { icon: typeof Monitor; heading: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-3">
-      <h3 className="flex items-center gap-2.5 text-lg font-normal tracking-tight">
-        <span className="grid size-8 place-items-center rounded-lg bg-primary-soft text-primary-soft-foreground">
-          <Icon className="size-4" aria-hidden />
-        </span>
-        {heading}
-      </h3>
-      <p className="text-sm text-muted-foreground">{note}</p>
-      <ul className="border-t">
-        {cases.map(({ title, body, pay }) => (
-          <li key={title} className="flex items-baseline justify-between gap-6 border-b py-5">
-            <span className="flex flex-col gap-1">
-              <span className="font-medium">{title}</span>
-              <span className="text-sm leading-relaxed text-muted-foreground">{body}</span>
-            </span>
-            <span className="shrink-0 text-xl font-light tabular-nums text-primary">{moneyParts(pay).main}</span>
-          </li>
-        ))}
-      </ul>
+    <div className="flex gap-3">
+      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary-soft-foreground">
+        <Icon className="size-4" aria-hidden />
+      </span>
+      <p className="flex flex-col gap-1">
+        <span className="font-medium">{heading}</span>
+        <span className="text-sm leading-relaxed text-muted-foreground">{children}</span>
+      </p>
     </div>
   );
 }
@@ -127,9 +114,9 @@ export default function OpportunitiesPage() {
       </Container>
 
       <Section band="line" kicker="How it works" title="Four steps, and the money is already there.">
-        <ol className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="reveal-list grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-4">
           {steps.map(({ icon: Icon, title, body }, i) => (
-            <li key={title} className="flex flex-col gap-3 bg-background p-6">
+            <li key={title} className="flex flex-col gap-3 bg-background p-6" style={{ "--i": i } as React.CSSProperties}>
               <span className="flex items-center gap-3">
                 <span className="grid size-10 place-items-center rounded-xl bg-primary-soft text-primary-soft-foreground">
                   <Icon className="size-5" />
@@ -143,23 +130,27 @@ export default function OpportunitiesPage() {
         </ol>
       </Section>
 
-      <Section kicker="The work" title="Two kinds of task." action={<MoreLink href="/tasks">See open tasks</MoreLink>}>
-        <div className="grid gap-12 md:grid-cols-2">
-          <CaseList
-            icon={Monitor}
-            heading="Remote, from a screen"
-            note="Anywhere you have a connection. Everything you need is in the brief: no sign-ins, nothing to install, nothing to buy."
-            cases={REMOTE_USE_CASES}
+      <section className="scroll-mt-20">
+        <Container className="flex flex-col gap-8 pb-12 md:pb-16">
+          {/* The kinds of work as a night sky: remote across the top, in person below, every star a
+              sample with its typical pay (components/constellation-map.tsx). */}
+          <ConstellationMap
+            sky={WORK_SKY}
+            label="Kinds of paid work, with examples"
+            links={{ Remote: { href: "/tasks?kind=remote", label: "See remote tasks" }, "In person": { href: "/tasks?kind=in_person", label: "See tasks in person" } }}
+            heading={<SectionHead kicker="The work" title="Two kinds of task." action={<MoreLink href="/tasks">See open tasks</MoreLink>} />}
           />
-          <CaseList
-            icon={MapPin}
-            heading="In person"
-            note="Somewhere you can reach. Photos are checked against the task's place and a word you get when you claim it."
-            cases={IN_PERSON_CASES}
-          />
-        </div>
-        <p className="text-xs text-muted-foreground">Typical pay, for illustration. Each task shows its own, and the rulebook asks that it be fair for the time it takes.</p>
-      </Section>
+          <div className="grid gap-6 border-t pt-6 md:grid-cols-2 md:gap-12">
+            <KindNote icon={Monitor} heading="Remote, from a screen">
+              Anywhere you have a connection. Everything you need is in the brief: no sign-ins, nothing to install, nothing to buy.
+            </KindNote>
+            <KindNote icon={MapPin} heading="In person">
+              Somewhere you can reach. Photos are checked against the task&apos;s place and a word you get when you claim it.
+            </KindNote>
+          </div>
+          <p className="text-xs text-muted-foreground">Typical pay, for illustration. Each task shows its own, and the rulebook asks that it be fair for the time it takes.</p>
+        </Container>
+      </section>
 
       <Section band="line" kicker="Honestly" title="What to expect.">
         <ul className="grid gap-x-16 border-t md:grid-cols-2">

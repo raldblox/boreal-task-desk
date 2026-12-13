@@ -122,7 +122,7 @@ async function IntegrationGuide({ params }: { params: PageProps<"/agents/[client
 
       <Container className="grid gap-12 pb-20 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-16">
         <div className="flex min-w-0 flex-col gap-14">
-          <div className="grid gap-8 rounded-3xl border bg-card/70 p-5 sm:grid-cols-2 sm:p-8">
+          <div className="rise-in grid gap-8 rounded-3xl border bg-card/70 p-5 [--i:3] sm:grid-cols-2 sm:p-8">
             <div className="flex min-w-0 flex-col gap-3">
               <h2 className="font-medium text-foreground">What you need first</h2>
               <ul className="flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-muted-foreground marker:text-primary">
