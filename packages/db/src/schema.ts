@@ -1,4 +1,4 @@
-import { type CaptureFinding, type CaptureRecord, TASK_STATUSES, type TaskPlace } from "@boreal/core";
+import { type CaptureFinding, type CaptureRecord, TASK_KINDS, TASK_STATUSES, type TaskPlace } from "@boreal/core";
 import {
   bigserial,
   boolean,
@@ -17,6 +17,7 @@ export const taskStatus = pgEnum("task_status", TASK_STATUSES);
 export const ownerKind = pgEnum("owner_kind", ["individual", "business"]);
 export const agentStatus = pgEnum("agent_status", ["active", "frozen"]);
 export const resultFormat = pgEnum("result_format", ["text", "photo", "file"]);
+export const taskKind = pgEnum("task_kind", TASK_KINDS);
 export const ledgerAccount = pgEnum("ledger_account", [
   "requester",
   "escrow",
@@ -282,7 +283,12 @@ export const tasks = pgTable(
     claimedAt: timestamp("claimed_at", { withTimezone: true }),
     /** Issued at each claim; a photo result shows it (R4.3). */
     challengeWord: text("challenge_word"),
-    /** Where the task is done; photos are checked against it. Null when it has no single place. */
+    /**
+     * In person (somewhere a worker goes) or remote (from a screen, anywhere). A remote task has
+     * no place and a text or file result; see `isRemoteTask` in @boreal/core.
+     */
+    kind: taskKind("kind").notNull().default("in_person"),
+    /** Where an in-person task is done; photos are checked against it. Null when it has no single place, and always for a remote task. */
     place: jsonb("place").$type<TaskPlace>(),
     /** Tasks posted together as independent checks of one thing: no worker may take two of them. */
     groupId: uuid("group_id"),
@@ -306,6 +312,7 @@ export const tasks = pgTable(
   (t) => [
     index("tasks_status_idx").on(t.status),
     index("tasks_agent_idx").on(t.agentId),
+    index("tasks_kind_idx").on(t.kind),
   ],
 );
 
