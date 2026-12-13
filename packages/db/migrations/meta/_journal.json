@@ -274,6 +274,13 @@
       "when": 1797189200574,
       "tag": "0038_offer_answer_window",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797189496178,
+      "tag": "0039_agent_team_invites",
+      "breakpoints": true
     }
   ]
 }

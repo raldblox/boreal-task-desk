@@ -125,6 +125,8 @@ export const agents = pgTable("agents", {
   spendingMode: spendingMode("spending_mode").notNull().default("auto"),
   /** Set while the owner has paused the agent: it can read, but not post, fund, accept or review. */
   pausedAt: timestamp("paused_at", { withTimezone: true }),
+  /** The owner let it hand out member invite links to their teams (off until they switch it on). */
+  mayInvite: boolean("may_invite").notNull().default(false),
   /**
    * `personal` is a person's own requester: made the first time they post on the website, owned
    * by them, named after their pseudonym. It never gets a key and isn't listed among their agents.
@@ -371,6 +373,8 @@ export const teamMembers = pgTable(
     /** What the team calls this person; seen only by the team, never on-chain. Deleted when they leave. */
     displayName: text("display_name").notNull(),
     joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+    /** The invite link they joined with, so the team sees who invited whom. */
+    invitedVia: uuid("invited_via").references(() => teamInvites.id),
   },
   (t) => [uniqueIndex("team_members_team_worker_idx").on(t.teamId, t.workerId), index("team_members_worker_idx").on(t.workerId)],
 );
@@ -393,6 +397,11 @@ export const teamInvites = pgTable(
     maxUses: integer("max_uses").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    /** The owner's agent that made the link, for them; null when a person made it on the website. */
+    agentId: uuid("agent_id").references(() => agents.id),
+    /** Who withdrew it: a person, or an agent for its owner. */
+    revokedBy: uuid("revoked_by").references(() => workers.id),
+    revokedByAgentId: uuid("revoked_by_agent_id").references(() => agents.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("team_invites_team_idx").on(t.teamId)],
