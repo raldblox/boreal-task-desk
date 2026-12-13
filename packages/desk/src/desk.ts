@@ -68,7 +68,7 @@ import { appendEvent } from "./trail";
 import { accountabilityCommands } from "./accountability";
 import { badgeCommands, badgeHolds, badgeStatusOf, lapsedRefusal } from "./badges";
 import { isTeamMember, teamCommands, teamIdsOf } from "./teams";
-import { hireCommands, queueHirePush } from "./hire";
+import { HIRE_LIMITS, hireCommands, queueHirePush } from "./hire";
 import { queueWorkPush, workAlertCommands, workEventOf } from "./work-alerts";
 
 export type Caller =
@@ -277,7 +277,15 @@ export function createDesk({
 
       const [updated] = await tx
         .update(tasks)
-        .set({ ...options.patch?.(task, at), ...next, updatedAt: at })
+        .set({
+          ...options.patch?.(task, at),
+          ...next,
+          // An offered task opening to its worker starts their answer window (never past its deadline).
+          ...(task.offeredTo && task.status === "posted" && next.status === "open"
+            ? { offerAnswerBy: new Date(Math.min(at.getTime() + HIRE_LIMITS.answerMs, task.deadline.getTime())) }
+            : {}),
+          updatedAt: at,
+        })
         .where(eq(tasks.id, taskId))
         .returning();
 
@@ -637,6 +645,7 @@ export function createDesk({
     if (task.assigneeId && task.assigneeId !== worker.id) throw new DeskError("forbidden", "this task is assigned to someone else on the team");
     // Hire again: a task offered to one person is theirs alone to take.
     if (task.offeredTo && task.offeredTo !== worker.id) throw new DeskError("not_found", "task not found");
+    if (task.offeredTo && task.offerAnswerBy && task.offerAnswerBy <= at) throw new DeskError("conflict", "the time to accept this offer has passed");
     if (worker.kind === "agent") {
       if (task.fulfillers !== "people_or_agents") throw new DeskError("forbidden", "this task is for verified people only");
       if (task.paymentRail !== "near") throw new DeskError("forbidden", "agents are paid in USDC on NEAR, and this task pays on another rail");
@@ -1292,7 +1301,12 @@ export function createDesk({
       const lapsed = and(eq(tasks.status, "claimed"), lte(tasks.claimExpiresAt, now()));
       // An offered task's lapsed claim closes it and releases the money; any other reopens.
       const offers = await sweep(and(lapsed, sql`${tasks.offeredTo} is not null`), { type: "offer_lapsed" }, () => UNCLAIM);
-      return offers + (await sweep(and(lapsed, isNull(tasks.offeredTo)), { type: "claim_expired" }, () => UNCLAIM));
+      // An offered task nobody accepted within its answer window closes, and its money goes back.
+      const unanswered = await sweep(
+        and(eq(tasks.status, "open"), sql`${tasks.offeredTo} is not null`, lte(tasks.offerAnswerBy, now())),
+        { type: "offer_unanswered" },
+      );
+      return offers + unanswered + (await sweep(and(lapsed, isNull(tasks.offeredTo)), { type: "claim_expired" }, () => UNCLAIM));
     },
 
     async expireDeadlines() {

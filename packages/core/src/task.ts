@@ -44,6 +44,8 @@ export type TaskEvent =
   // or their claim on it runs out: either way it closes and its money is released in full.
   | { type: "decline_offer" }
   | { type: "offer_lapsed" }
+  // Nobody accepted the offered task within its answer window: it closes, money released in full.
+  | { type: "offer_unanswered" }
   | { type: "submit" }
   | { type: "verdict_pass"; ruleIds: string[] }
   | { type: "verdict_fail"; ruleIds: string[] }
@@ -74,6 +76,7 @@ const TRANSITIONS: Record<TaskEventType, Transition> = {
   claim_expired: { from: ["claimed"], to: "open", by: ["system"] },
   decline_offer: { from: ["awaiting_funding", "posted", "open", "claimed"], to: "cancelled", by: ["worker"] },
   offer_lapsed: { from: ["claimed"], to: "cancelled", by: ["system"] },
+  offer_unanswered: { from: ["open"], to: "cancelled", by: ["system"] },
   submit: { from: ["claimed"], to: "submitted", by: ["worker"] },
   verdict_pass: { from: ["submitted"], to: "passed", by: ["reviewer"] },
   verdict_fail: { from: ["submitted"], to: "failed", by: ["reviewer"] },

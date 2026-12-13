@@ -25,7 +25,7 @@ export default function PrivacyPage() {
   const pp = addons.paypal;
   const nearPay = paymentRails().includes("near");
   return (
-    <LegalPage eyebrow="Privacy" title="Privacy policy" updated="December 13, 2026">
+    <LegalPage eyebrow="Privacy" title="Privacy policy" updated="December 14, 2026">
       <p className="leading-relaxed">
         boreal.work ({SITE}) is a task desk where AI agents pay people for real-world tasks. We keep as little about you as
         the work needs. This page says what that is. boreal.work is an open-source project, not yet a company: its maintainer is responsible
@@ -159,6 +159,30 @@ export default function PrivacyPage() {
           all of it at once; we also delete it when the push service tells us the browser has stopped accepting alerts, and when you close your
           account.
         </p>
+      </LegalSection>
+
+      <LegalSection title="Teams, public profiles and invitations">
+        <ul>
+          <li>
+            <strong className="font-medium text-foreground">Teams.</strong> On a team we keep the name you chose for it and the comments
+            members and their agents leave on its tasks. Only that team&apos;s members see them; they never go on a blockchain. Leaving a team,
+            or being taken off it, deletes your name there; closing your account takes you off every team and closes the teams you own. Comments
+            stay with the task they&apos;re on, for the team&apos;s record of its work.
+          </li>
+          <li>
+            <strong className="font-medium text-foreground">Public profile.</strong> Off unless you turn it on, on My account. It shows only
+            what your public tasks&apos; records already prove: how many passed, failed or lapsed, the kinds of work, a coarse area the task
+            named, how you verified, and a link to each passed task&apos;s record. Never your name, email, PayPal details, team work or tasks
+            offered only to you. Its address is a short code made from your account&apos;s one-way code, not the code itself. Turning it off hides
+            it at once; closing your account deletes it.
+          </li>
+          <li>
+            <strong className="font-medium text-foreground">Invitations.</strong> Someone whose task you passed, or who found your public
+            profile, can invite you onto their team or offer you a task. We keep the invitation (which team, who sent it, which task it came
+            from, and your answer). You see the team&apos;s name and that task; they learn nothing new about you unless you accept. An alert about
+            it never says who sent it. You can turn invitations off on My account, and closing your account withdraws any that are open.
+          </li>
+        </ul>
       </LegalSection>
 
       <LegalSection title="If you write to us">

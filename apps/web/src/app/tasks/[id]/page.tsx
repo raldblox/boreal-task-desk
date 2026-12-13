@@ -343,7 +343,12 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
           <div className="flex flex-col gap-3 rounded-xl bg-primary-soft/40 p-4">
             <p className="text-sm">
               <span className="font-semibold">Offered to you.</span> A poster you worked for asked you to do this one; nobody else sees it.{" "}
-              {task.status === "claimed" ? "You accepted it." : "Accept it by taking it below."} If you decline, it closes and their money goes back to them.
+              {task.status === "claimed"
+                ? "You accepted it."
+                : task.offerAnswerBy
+                  ? `Accept it by taking it below, by ${when(task.offerAnswerBy)}; after that it closes.`
+                  : "Accept it by taking it below."}{" "}
+              If you decline, it closes and their money goes back to them.
             </p>
             <TeamActionForm action={declineOffer.bind(null, task.id)} label="Decline" variant="outline" confirm="Decline this task? It closes, and the poster's money goes back to them." />
           </div>

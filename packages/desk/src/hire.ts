@@ -13,6 +13,7 @@ import {
   hireInvites,
   inArray,
   isNull,
+  or,
   outbox,
   owners,
   pushSubscriptions,
@@ -52,6 +53,8 @@ export const HIRE_LIMITS = {
   inviteDays: 14,
   /** Passed tasks listed on a profile. */
   listed: 50,
+  /** How long the worker has to accept an offered task once it opens to them (never past its deadline). */
+  answerMs: 48 * 60 * 60 * 1000,
 } as const;
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -443,7 +446,14 @@ export function hireCommands(db: Database, now: () => Date, deps: HireDeps) {
       return db
         .select()
         .from(tasks)
-        .where(and(eq(tasks.offeredTo, caller.workerId), inArray(tasks.status, ["posted", "open"]), gt(tasks.deadline, now())))
+        .where(
+          and(
+            eq(tasks.offeredTo, caller.workerId),
+            inArray(tasks.status, ["posted", "open"]),
+            gt(tasks.deadline, now()),
+            or(isNull(tasks.offerAnswerBy), gt(tasks.offerAnswerBy, now())),
+          ),
+        )
         .orderBy(asc(tasks.deadline));
     },
 

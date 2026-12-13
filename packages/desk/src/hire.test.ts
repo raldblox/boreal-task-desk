@@ -324,6 +324,43 @@ describe("hire again: a task offered to one worker", () => {
     expect(await fanOutJobAlert(db, task.id, clock)).toBe(0);
   });
 
+  it("gives them 48 hours to accept, then closes and releases the money in full", async () => {
+    const task = await offered();
+    const opened = await fundAndScreen(task.id);
+    expect(opened.offerAnswerBy?.getTime()).toBe(clock.getTime() + HIRE_LIMITS.answerMs);
+    clock = new Date(clock.getTime() + HIRE_LIMITS.answerMs - 60_000);
+    expect(await desk.expireClaims()).toBe(0);
+    expect((await desk.myOffers(worker)).map((t) => t.id)).toEqual([task.id]);
+    clock = new Date(clock.getTime() + 2 * 60_000);
+    // Past the window but before the sweep: too late to accept.
+    await expectDeskError(desk.claimTask(worker, task.id), "conflict");
+    expect(await desk.myOffers(worker)).toEqual([]);
+    expect(await desk.expireClaims()).toBe(1);
+    const [row] = await db.select().from(tasks).where(eq(tasks.id, task.id));
+    expect(row!.status).toBe("cancelled");
+    const ledger = await ledgerFor(task.id);
+    expect(ledger.find((e) => e.toAccount === "requester")?.amount).toBe(quoteFees(task.budget).total);
+    expect(escrowOf(ledger)).toBe(0);
+    expect(await desk.expireClaims()).toBe(0);
+  });
+
+  it("stops the answer window once they accept", async () => {
+    const task = await offered();
+    await fundAndScreen(task.id);
+    await desk.claimTask(worker, task.id);
+    await desk.submitResult(worker, task.id, { text: "Open 9 to 5." });
+    clock = new Date(clock.getTime() + HIRE_LIMITS.answerMs + HOUR);
+    expect(await desk.expireClaims()).toBe(0);
+    const [row] = await db.select().from(tasks).where(eq(tasks.id, task.id));
+    expect(row!.status).toBe("submitted");
+  });
+
+  it("never runs the window past the task's deadline", async () => {
+    const task = await offered({ deadline: new Date(clock.getTime() + 24 * HOUR).toISOString() });
+    const opened = await fundAndScreen(task.id);
+    expect(opened.offerAnswerBy?.getTime()).toBe(clock.getTime() + 24 * HOUR);
+  });
+
   it("can't be closed away while an offer waits on them", async () => {
     const task = await offered();
     await fundAndScreen(task.id);

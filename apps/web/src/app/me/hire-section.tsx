@@ -31,7 +31,10 @@ export async function HireWaiting({ workerId }: { workerId: string }) {
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <p className="line-clamp-1 text-sm">{task.description}</p>
                     <p className="text-xs text-muted-foreground">
-                      Due {when(task.deadline)} · {task.status === "open" ? "Ready to accept" : "Being checked; you can accept it once it's open"}
+                      Due {when(task.deadline)} ·{" "}
+                      {task.status === "open"
+                        ? `Accept by ${when(task.offerAnswerBy ?? task.deadline)}`
+                        : "Being checked; you'll have 48 hours to accept once it's open"}
                     </p>
                   </div>
                   <span className="text-lg font-light tabular-nums">{money(task.budget)}</span>

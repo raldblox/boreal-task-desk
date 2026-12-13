@@ -54,6 +54,7 @@ export function PostForm({
   payHow,
   payHeld,
   feeCovers,
+  independent = true,
 }: {
   action: Action;
   maxTask: number;
@@ -70,6 +71,8 @@ export function PostForm({
   payHeld: string;
   /** What the service fee pays for here. Read on the server: the client can't see the add-on settings. */
   feeCovers: string;
+  /** Offer "send two independent people". Off when the task is offered to one worker. */
+  independent?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
   const [budget, setBudget] = useState("5.00");
@@ -354,6 +357,7 @@ export function PostForm({
           </label>
         </fieldset>
 
+        {independent && (
         <label className="flex gap-3 rounded-xl border p-4 has-checked:border-primary/50 has-checked:bg-primary-soft/30">
           <input type="checkbox" name="independent" className="mt-1" />
           <span className="flex flex-col gap-0.5">
@@ -364,6 +368,7 @@ export function PostForm({
             </span>
           </span>
         </label>
+        )}
 
         <dl className="grid gap-1.5 rounded-xl bg-muted/60 p-4 text-sm" aria-live="polite">
           <div className="flex justify-between">

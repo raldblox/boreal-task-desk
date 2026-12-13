@@ -67,6 +67,7 @@ async function Form({ searchParams }: Props) {
       payHow={pay.how}
       payHeld={pay.held}
       feeCovers={SERVICE_FEE_COVERS}
+      independent={false}
     />
   );
 }
@@ -79,8 +80,8 @@ export default function OfferPage(props: Props) {
         title="Offer a task to someone who did good work"
         lede={
           <>
-            Only they see it once it&apos;s paid for and checked. They accept or decline; if they decline, or their claim runs out, your money is released in full. A
-            pass pays them in full, as on any task.
+            Only they see it once it&apos;s paid for and checked. They have 48 hours to accept; if they don&apos;t, decline, or their claim runs out,
+            your money is released in full. A pass pays them in full, as on any task.
           </>
         }
       />

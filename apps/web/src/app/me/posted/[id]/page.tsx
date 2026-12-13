@@ -465,6 +465,20 @@ async function PostedTask({ params, searchParams }: Props) {
             </a>
           </section>
         )}
+        {task.offeredTo && (
+          <section className="flex flex-col gap-2 rounded-2xl border bg-card p-5">
+            <h2 className="text-xl font-light tracking-[-0.015em]">Offered to one person</h2>
+            <p className="text-sm text-muted-foreground">
+              {task.status === "awaiting_funding" || task.status === "posted"
+                ? "Only the worker you offered it to will see it. Once it's paid for and checked, they have 48 hours to accept it; if they don't, or they decline, your money is released in full."
+                : task.status === "open"
+                  ? `Only they can see it. They have until ${when(task.offerAnswerBy ?? task.deadline)} to accept; if they don't, or they decline, your money is released in full.`
+                  : task.status === "cancelled"
+                    ? "They didn't take it (declined, or the time to accept or do it ran out), so it closed and your money was released."
+                    : "They accepted it."}
+            </p>
+          </section>
+        )}
         {task.status === "final_pass" && !task.test && task.claimedBy && (
           <section className="flex flex-col gap-4 rounded-2xl border bg-card p-5">
             <h2 className="text-xl font-light tracking-[-0.015em]">Hire them again</h2>

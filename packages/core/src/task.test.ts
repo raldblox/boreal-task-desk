@@ -79,6 +79,8 @@ describe("transition", () => {
     expect(() => transition(at("submitted"), { type: "decline_offer" }, "worker")).toThrow(TransitionError);
     expect(transition(at("claimed"), { type: "offer_lapsed" }, "system").status).toBe("cancelled");
     expect(() => transition(at("claimed"), { type: "offer_lapsed" }, "worker")).toThrow(TransitionError);
+    expect(transition(at("open"), { type: "offer_unanswered" }, "system").status).toBe("cancelled");
+    expect(() => transition(at("claimed"), { type: "offer_unanswered" }, "system")).toThrow(TransitionError);
   });
 
   it("refuses moves out of terminal states", () => {
