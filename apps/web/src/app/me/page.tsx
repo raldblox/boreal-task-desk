@@ -9,7 +9,7 @@ import { after } from "next/server";
 import { Suspense } from "react";
 
 import { linkConcordium } from "@/app/actions";
-import { disconnectAgentPayPal, recheckAgentBadge, setOwnerLei, removeAgentBadge, revokeAgentKey, setAgentLimits, setAgentPaused } from "@/app/owner/actions";
+import { disconnectAgentPayPal, recheckAgentBadge, setOwnerLei, removeAgentBadge, revokeAgentKey, setAgentLimits, setAgentMayInvite, setAgentPaused } from "@/app/owner/actions";
 import { AccountAlerts } from "@/components/account-alerts";
 import { LoadingPanel } from "@/components/loader";
 import { PayPalLoginButton, PayPalMark } from "@/components/paypal-brand";
@@ -767,6 +767,7 @@ async function MyAgents() {
                 <p className="min-w-0 flex-1 truncate text-lg font-light tracking-tight">{agent.name}</p>
                 {o && (o.paused ? <Badge variant="destructive">Paused</Badge> : o.hasKey ? <Badge variant="secondary">Active</Badge> : <Badge variant="outline">No key</Badge>)}
                 {o && <Badge variant="outline">{o.spendingMode === "ask" ? "Asks you first" : "Pays on its own"}</Badge>}
+                {o?.mayInvite && <Badge variant="outline">May invite people</Badge>}
                 {agent.badgeVerifiedAt && getAddons().on("concordium") && (o?.badgeLapse ? <Badge variant="destructive">Badge lapsed</Badge> : <Badge>Verified by Concordium</Badge>)}
                 {agent.testMode && <Badge variant="outline">Test money</Badge>}
               </div>
@@ -923,6 +924,17 @@ async function MyAgents() {
                       <LimitFields maxTaskBudget={o.maxTaskBudget} maxDailySpend={o.maxDailySpend} spendingMode={o.spendingMode} paypal={getAddons().paypal} />
                     </OwnerActionForm>
                     <div className="flex flex-col gap-1.5">
+                      <OwnerActionForm
+                        action={setAgentMayInvite.bind(null, o.id, !o.mayInvite)}
+                        label={o.mayInvite ? "Stop it inviting people" : "Let it invite people"}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        {o.mayInvite
+                          ? "It can make member invite links for teams you own or manage, up to " + POLICY.agentTeamInvitesPerDay + " a day, and send them itself. People still sign in and accept."
+                          : "Off: it can't make invite links. On, it can make member links for teams you own or manage and send them itself, by email or chat. Never managers."}
+                      </p>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
                       <OwnerActionForm action={setAgentPaused.bind(null, o.id, !o.paused)} label={o.paused ? "Resume this agent" : "Pause this agent"} />
                       <p className="text-xs text-muted-foreground">
                         {o.paused ? "Resumed, it can post, pay, accept and review again." : "Paused, it can still read and cancel, but can't post, pay, accept or review."}
@@ -966,6 +978,8 @@ const OWNER_ACTION: Record<string, string> = {
   resume: "Resumed it",
   revoke_key: "Revoked its key",
   set_limits: "Changed its limits or mode",
+  allow_invites: "Let it invite people",
+  stop_invites: "Stopped it inviting people",
   disconnect_payment: "Disconnected the saved PayPal account",
   approve_payment: "Approved a payment",
   badge_lapsed: "Its badge stopped checking out in the Agent Registry",

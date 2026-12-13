@@ -102,6 +102,16 @@ export async function setAgentLimits(agentId: string, _prev: OwnerActionState, f
   });
 }
 
+/** Lets the agent hand out member invite links to the owner's teams, or stops it. */
+export async function setAgentMayInvite(agentId: string, mayInvite: boolean, _prev: OwnerActionState, _form: FormData): Promise<OwnerActionState> {
+  return asOwner(async (workerId) => {
+    await getDesk().ownerSetMayInvite(workerId, agentId, mayInvite);
+    return mayInvite
+      ? "It can now make member invite links for teams you own or manage. Each shows on the team page as made by this agent."
+      : "It can no longer make or withdraw invite links. Links it already made still work until you withdraw them on the team page.";
+  });
+}
+
 export async function disconnectAgentPayPal(agentId: string, _prev: OwnerActionState, form: FormData): Promise<OwnerActionState> {
   if (form.get("confirm") !== "on") return { error: "Tick the box to confirm." };
   return asOwner(async (workerId) => {

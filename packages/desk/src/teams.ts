@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import type { TaskEvent, TaskStatus } from "@boreal/core";
+import { POLICY, type TaskEvent, type TaskStatus } from "@boreal/core";
 import {
   agents,
   and,
@@ -8,6 +8,8 @@ import {
   type Database,
   desc,
   eq,
+  gte,
+  hireInvites,
   inArray,
   isNull,
   ledgerEntries,
@@ -80,6 +82,14 @@ export const TEAM_LIMITS = {
   inviteDays: 14,
   inviteUses: 50,
 } as const;
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** How the team sees who made something: an agent by its name, a person by their name on the team. */
+function madeBy(agentName: string | null, personName: string | null): string {
+  if (agentName) return `${agentName} (agent)`;
+  return personName ?? "someone who has left";
+}
 
 type Q = Database | Transaction;
 
@@ -203,6 +213,28 @@ export function teamCommands(db: Database, now: () => Date, deps: TeamDeps) {
   /** Acting on a task's state as its requester: a manager steps in for whoever posted it. */
   const requesterOf = (task: Task): Caller => ({ role: "requester", agentId: task.agentId });
 
+  /**
+   * Who may hand out or withdraw invite links: a person who owns or manages the team, or the
+   * owner's agent (never a person's own requester) acting for such a person, once its owner has
+   * let it invite people. A paused or frozen agent can still list them, but not make or withdraw.
+   */
+  async function inviter(q: Q, caller: Caller, teamId: string, { writes }: { writes: boolean }) {
+    let agent: { id: string; name: string } | null = null;
+    if (caller.role === "requester") {
+      const [row] = await q.select({ id: agents.id, name: agents.name, kind: agents.kind, mayInvite: agents.mayInvite }).from(agents).where(eq(agents.id, caller.agentId));
+      if (!row || row.kind !== "agent") throw new DeskError("forbidden", "only a person on the team, or their agent, can invite people");
+      if (!row.mayInvite) {
+        throw new DeskError("forbidden", "your owner hasn't let you invite people; they can switch on \"may invite people\" for you on My account → Agents");
+      }
+      agent = { id: row.id, name: row.name };
+    } else if (caller.role !== "worker") {
+      throw new DeskError("forbidden", "only a person on the team, or their agent, can invite people");
+    }
+    const me = await seat(q, caller, teamId, { writes, manage: true });
+    const [team] = await q.select({ name: teams.name }).from(teams).where(eq(teams.id, teamId));
+    return { seat: me, agent, teamName: team!.name };
+  }
+
   async function names(q: Q, teamId: string): Promise<Map<string, string>> {
     const rows = await q.select({ workerId: teamMembers.workerId, name: teamMembers.displayName }).from(teamMembers).where(eq(teamMembers.teamId, teamId));
     return new Map(rows.map((r) => [r.workerId, r.name]));
@@ -317,9 +349,13 @@ export function teamCommands(db: Database, now: () => Date, deps: TeamDeps) {
           joinedAt: teamMembers.joinedAt,
           verified: sql<boolean>`(${workers.paypalVerified} or ${workers.concordiumRef} is not null or ${workers.concordiumWalletRef} is not null or ${workers.testMode})`,
           canBePaid: sql<boolean>`${workers.paypalEmail} is not null`,
+          invitedByWorker: teamInvites.createdBy,
+          invitedByAgent: agents.name,
         })
         .from(teamMembers)
         .innerJoin(workers, eq(workers.id, teamMembers.workerId))
+        .leftJoin(teamInvites, eq(teamInvites.id, teamMembers.invitedVia))
+        .leftJoin(agents, eq(agents.id, teamInvites.agentId))
         .where(eq(teamMembers.teamId, teamId))
         .orderBy(sql`case ${teamMembers.role} when 'owner' then 0 when 'manager' then 1 else 2 end`, asc(teamMembers.joinedAt));
       const projects = await db
@@ -332,7 +368,12 @@ export function teamCommands(db: Database, now: () => Date, deps: TeamDeps) {
         name: team!.name,
         closed: me.closed,
         you: { workerId: me.workerId, role: me.role },
-        members: members.map((m) => ({ ...m, ready: m.verified && m.canBePaid })),
+        members: members.map(({ invitedByWorker, invitedByAgent, ...m }) => ({
+          ...m,
+          ready: m.verified && m.canBePaid,
+          /** Who made the link they joined with: "<agent name> (agent)" or a person's name on the team. */
+          invitedBy: invitedByWorker ? madeBy(invitedByAgent, members.find((x) => x.workerId === invitedByWorker)?.name ?? null) : null,
+        })),
         projects,
       };
     },
@@ -346,43 +387,150 @@ export function teamCommands(db: Database, now: () => Date, deps: TeamDeps) {
 
     /**
      * A link to join the team. Shown once: only its hash is kept. The owner can invite managers;
-     * managers invite members. People only: an agent can't hand out seats.
+     * managers invite members. The owner's agent can make member links too, for a team its owner
+     * owns or manages, once the owner has switched on "may invite people" for it; its links count
+     * against a daily limit and the team sees which agent made each one.
      */
     async createTeamInvite(caller: Caller, teamId: string, role: "member" | "manager" = "member") {
-      if (caller.role !== "worker") throw new DeskError("forbidden", "only a person on the team can invite people");
-      const me = await seat(db, caller, teamId, { writes: true, manage: true });
-      if (role === "manager" && me.role !== "owner") throw new DeskError("forbidden", "only the team's owner can invite managers");
       if (role !== "member" && role !== "manager") throw new DeskError("invalid", "role: member or manager");
-      const token = `bt_${randomBytes(24).toString("base64url")}`;
-      const at = now();
-      const expiresAt = new Date(at.getTime() + TEAM_LIMITS.inviteDays * 24 * 60 * 60 * 1000);
-      const [invite] = await db
-        .insert(teamInvites)
-        .values({ teamId, tokenHash: hashToken(token), role, createdBy: me.workerId, maxUses: TEAM_LIMITS.inviteUses, expiresAt, createdAt: at })
-        .returning();
-      return { id: invite!.id, token, role, expiresAt, maxUses: invite!.maxUses };
+      return db.transaction(async (tx) => {
+        const me = await inviter(tx, caller, teamId, { writes: true });
+        if (role === "manager") {
+          if (me.agent) throw new DeskError("forbidden", "an agent can invite members only; your owner invites managers on the website");
+          if (me.seat.role !== "owner") throw new DeskError("forbidden", "only the team's owner can invite managers");
+        }
+        const at = now();
+        if (me.agent) {
+          // Locks the owner's row, so links made at once count against the limit one by one.
+          await tx.select({ id: workers.id }).from(workers).where(eq(workers.id, me.seat.workerId)).for("update");
+          const [made] = await tx
+            .select({ n: sql<number>`count(*)::int` })
+            .from(teamInvites)
+            .where(and(eq(teamInvites.createdBy, me.seat.workerId), sql`${teamInvites.agentId} is not null`, gte(teamInvites.createdAt, new Date(at.getTime() - DAY))));
+          if ((made?.n ?? 0) >= POLICY.agentTeamInvitesPerDay) {
+            throw new DeskError("limit", `your owner's agents can make up to ${POLICY.agentTeamInvitesPerDay} team invite links a day; try again tomorrow`);
+          }
+        }
+        const token = `bt_${randomBytes(24).toString("base64url")}`;
+        const expiresAt = new Date(at.getTime() + TEAM_LIMITS.inviteDays * DAY);
+        const [invite] = await tx
+          .insert(teamInvites)
+          .values({
+            teamId,
+            tokenHash: hashToken(token),
+            role,
+            createdBy: me.seat.workerId,
+            agentId: me.agent?.id ?? null,
+            maxUses: TEAM_LIMITS.inviteUses,
+            expiresAt,
+            createdAt: at,
+          })
+          .returning();
+        return { id: invite!.id, token, role, expiresAt, maxUses: invite!.maxUses, teamName: me.teamName };
+      });
     },
 
-    /** Invites still usable, for the owner and managers. The links themselves aren't kept. */
+    /** Invites still usable, for the owner and managers (and their agent, if it may invite). The links themselves aren't kept. */
     async listTeamInvites(caller: Caller, teamId: string) {
-      await seat(db, caller, teamId, { manage: true });
+      await inviter(db, caller, teamId, { writes: false });
       const at = now();
-      const rows = await db.select().from(teamInvites).where(and(eq(teamInvites.teamId, teamId), isNull(teamInvites.revokedAt))).orderBy(desc(teamInvites.createdAt));
+      const rows = await db
+        .select({ invite: teamInvites, agentName: agents.name, byName: teamMembers.displayName })
+        .from(teamInvites)
+        .leftJoin(agents, eq(agents.id, teamInvites.agentId))
+        .leftJoin(teamMembers, and(eq(teamMembers.teamId, teamInvites.teamId), eq(teamMembers.workerId, teamInvites.createdBy)))
+        .where(and(eq(teamInvites.teamId, teamId), isNull(teamInvites.revokedAt)))
+        .orderBy(desc(teamInvites.createdAt));
       return rows
-        .filter((i) => i.expiresAt > at && i.uses < i.maxUses)
-        .map((i) => ({ id: i.id, role: i.role, uses: i.uses, maxUses: i.maxUses, expiresAt: i.expiresAt, createdAt: i.createdAt }));
+        .filter(({ invite: i }) => i.expiresAt > at && i.uses < i.maxUses)
+        .map(({ invite: i, agentName, byName }) => ({
+          id: i.id,
+          role: i.role,
+          uses: i.uses,
+          maxUses: i.maxUses,
+          expiresAt: i.expiresAt,
+          createdAt: i.createdAt,
+          madeBy: madeBy(agentName, byName),
+        }));
     },
 
+    /** Withdraws a link. The owner and managers can withdraw any; an agent that may invite, member links only. */
     async revokeTeamInvite(caller: Caller, teamId: string, inviteId: string) {
-      if (caller.role !== "worker") throw new DeskError("forbidden", "only a person on the team can manage invites");
-      await seat(db, caller, teamId, { writes: true, manage: true });
+      const me = await inviter(db, caller, teamId, { writes: true });
       if (!/^[0-9a-f-]{36}$/i.test(inviteId)) throw new DeskError("not_found", "invite not found");
       const [revoked] = await db
         .update(teamInvites)
-        .set({ revokedAt: now() })
-        .where(and(eq(teamInvites.id, inviteId), eq(teamInvites.teamId, teamId), isNull(teamInvites.revokedAt)))
+        .set({ revokedAt: now(), revokedBy: me.seat.workerId, revokedByAgentId: me.agent?.id ?? null })
+        .where(
+          and(
+            eq(teamInvites.id, inviteId),
+            eq(teamInvites.teamId, teamId),
+            isNull(teamInvites.revokedAt),
+            ...(me.agent ? [eq(teamInvites.role, "member" as const)] : []),
+          ),
+        )
         .returning({ id: teamInvites.id });
       if (!revoked) throw new DeskError("not_found", "invite not found");
+    },
+
+    /**
+     * Who invited whom, newest first: invite links made and withdrawn, who joined with which link,
+     * and invitations sent to workers hired again. For the owner and managers.
+     */
+    async teamInviteHistory(caller: Caller, teamId: string, limit = 50) {
+      await seat(db, caller, teamId, { manage: true });
+      const who = await names(db, teamId);
+      const links = await db
+        .select({ invite: teamInvites, agentName: agents.name })
+        .from(teamInvites)
+        .leftJoin(agents, eq(agents.id, teamInvites.agentId))
+        .where(eq(teamInvites.teamId, teamId))
+        .orderBy(desc(teamInvites.createdAt))
+        .limit(limit);
+      const revokers = links.some((l) => l.invite.revokedByAgentId)
+        ? new Map(
+            (await db.select({ id: agents.id, name: agents.name }).from(agents).where(inArray(agents.id, links.flatMap((l) => (l.invite.revokedByAgentId ? [l.invite.revokedByAgentId] : [])))))
+              .map((a) => [a.id, a.name]),
+          )
+        : new Map<string, string>();
+      const joined = await db
+        .select({ name: teamMembers.displayName, joinedAt: teamMembers.joinedAt, via: teamMembers.invitedVia })
+        .from(teamMembers)
+        .where(and(eq(teamMembers.teamId, teamId), sql`${teamMembers.invitedVia} is not null`));
+      const hires = await db
+        .select({ invite: hireInvites, agentName: agents.name })
+        .from(hireInvites)
+        .leftJoin(agents, eq(agents.id, hireInvites.agentId))
+        .where(eq(hireInvites.teamId, teamId))
+        .orderBy(desc(hireInvites.createdAt))
+        .limit(limit);
+      const byLink = new Map(links.map((l) => [l.invite.id, l]));
+
+      type Entry = { at: Date; kind: "link_made" | "link_withdrawn" | "joined" | "hire_invited"; by: string; detail: string };
+      const out: Entry[] = [];
+      for (const { invite: i, agentName } of links) {
+        const by = madeBy(agentName, who.get(i.createdBy) ?? null);
+        out.push({ at: i.createdAt, kind: "link_made", by, detail: `a ${i.role} invite link` });
+        if (i.revokedAt) {
+          const revoker = i.revokedByAgentId ? madeBy(revokers.get(i.revokedByAgentId) ?? "an agent", null) : madeBy(null, i.revokedBy ? (who.get(i.revokedBy) ?? null) : null);
+          out.push({ at: i.revokedAt, kind: "link_withdrawn", by: revoker, detail: `a ${i.role} invite link made by ${by}` });
+        }
+      }
+      for (const j of joined) {
+        const link = j.via ? byLink.get(j.via) : undefined;
+        const by = link ? madeBy(link.agentName, who.get(link.invite.createdBy) ?? null) : "an invite link";
+        out.push({ at: j.joinedAt, kind: "joined", by: j.name, detail: `with a link from ${by}` });
+      }
+      for (const { invite: h, agentName } of hires) {
+        const name = who.get(h.workerId);
+        out.push({
+          at: h.createdAt,
+          kind: "hire_invited",
+          by: madeBy(agentName, who.get(h.invitedBy) ?? null),
+          detail: `${name ?? "a worker they hired before"} (${h.status})`,
+        });
+      }
+      return out.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, limit);
     },
 
     /** What an invite link is for, before signing in: the team's name and the role. Nothing else. */
@@ -415,7 +563,7 @@ export function teamCommands(db: Database, now: () => Date, deps: TeamDeps) {
         if (await isTeamMember(tx, team.id, worker.id)) return { teamId: team.id, joined: false };
         const [count] = await tx.select({ n: sql<number>`count(*)::int` }).from(teamMembers).where(eq(teamMembers.teamId, team.id));
         if ((count?.n ?? 0) >= TEAM_LIMITS.members) throw new DeskError("limit", `a team can have up to ${TEAM_LIMITS.members} people`);
-        await tx.insert(teamMembers).values({ teamId: team.id, workerId: worker.id, role: invite.role === "owner" ? "member" : invite.role, displayName: name, joinedAt: at });
+        await tx.insert(teamMembers).values({ teamId: team.id, workerId: worker.id, role: invite.role === "owner" ? "member" : invite.role, displayName: name, joinedAt: at, invitedVia: invite.id });
         await tx.update(teamInvites).set({ uses: invite.uses + 1 }).where(eq(teamInvites.id, invite.id));
         return { teamId: team.id, joined: true };
       });

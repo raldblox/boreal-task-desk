@@ -5,12 +5,15 @@ import { type Caller, taskTotal } from "@boreal/desk";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
+import { SITE } from "@/content/agent-guide";
+
 import { getDesk } from "./desk";
 
 // Team tools: an owner's agent manages the owner's own people on boreal.work. Each is a thin
 // wrapper over the desk's team commands, so MCP, A2A (which runs these same handlers) and REST
-// (/api/v1/teams) behave alike. The agent acts with its owner's role on the team; inviting,
-// removing people and changing roles stay with people on the website.
+// (/api/v1/teams) behave alike. The agent acts with its owner's role on the team. It can hand out
+// member invite links only once its owner has switched on "may invite people" for it; removing
+// people and changing roles stay with people on the website.
 
 type Tool = <A>(run: (caller: Caller, args: A) => Promise<unknown>, options?: { writes?: boolean }) => unknown;
 
@@ -18,6 +21,26 @@ const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const teamId = z.uuid().describe("The team's id, from list_teams.");
 const taskId = z.uuid().describe("The team task's id.");
 const columns = ["todo", "in_progress", "in_review", "done", "closed"] as const;
+
+/**
+ * A new invite link as an agent gets it: the link (shown this once), when it stops working, and a
+ * message ready to paste into an email or chat. boreal.work sends nothing itself.
+ */
+export function inviteForAgent(invite: { id: string; token: string; role: string; expiresAt: Date; maxUses: number; teamName: string }) {
+  const url = `${SITE}/join/${invite.token}`;
+  const until = invite.expiresAt.toISOString().slice(0, 10);
+  return {
+    id: invite.id,
+    url,
+    role: invite.role,
+    expiresAt: invite.expiresAt,
+    maxUses: invite.maxUses,
+    message:
+      `You're invited to join ${invite.teamName} on boreal.work, where the team posts and tracks its work and pays through PayPal. ` +
+      `Open this link, sign in and accept: ${url} (it works until ${until}).`,
+    note: "boreal.work doesn't send this for you: deliver the link yourself. It's shown only now; anyone who has it can join as a member until it expires or is withdrawn.",
+  };
+}
 
 /** A board row with money as dollars, for agents. */
 export function boardRowUsd<T extends { pay: number }>(row: T) {
@@ -176,6 +199,45 @@ export function registerTeamTools(server: McpServer, tool: Tool): void {
       inputSchema: z.object({ taskId, body: z.string().min(1).max(2000) }),
     },
     tool(async (caller, { taskId: id, body }: { taskId: string; body: string }) => desk.addTaskComment(caller, id, body)),
+  );
+
+  register(
+    "create_team_invite",
+    {
+      title: "Make an invite link for your owner's team",
+      description:
+        "A one-time link that lets people join the team as members, with its expiry (14 days, up to 50 people) and a short message " +
+        "to paste into an email or chat. boreal.work sends nothing: you deliver it. Each person still signs in and accepts on the " +
+        "link's page. Needs your owner to have switched on \"may invite people\" for you, and your owner to own or manage the team; " +
+        "members only, never managers, and a daily limit across your owner's agents.",
+      inputSchema: z.object({ teamId }),
+    },
+    tool(async (caller, { teamId: id }: { teamId: string }) => inviteForAgent(await desk.createTeamInvite(caller, id, "member"))),
+  );
+
+  register(
+    "list_team_invites",
+    {
+      title: "List a team's open invite links",
+      description:
+        "The team's invite links still usable: role, uses, expiry and who made each (madeBy). The links themselves aren't kept, so " +
+        "this can't show them again; make a new one instead. Needs \"may invite people\".",
+      inputSchema: z.object({ teamId }),
+    },
+    tool(async (caller, { teamId: id }: { teamId: string }) => desk.listTeamInvites(caller, id), { writes: false }),
+  );
+
+  register(
+    "revoke_team_invite",
+    {
+      title: "Withdraw an invite link",
+      description: "Stops a member invite link from working, at once. People who already joined stay on the team. Needs \"may invite people\".",
+      inputSchema: z.object({ teamId, inviteId: z.uuid().describe("The invite's id, from create_team_invite or list_team_invites.") }),
+    },
+    tool(async (caller, { teamId: id, inviteId }: { teamId: string; inviteId: string }) => {
+      await desk.revokeTeamInvite(caller, id, inviteId);
+      return { revoked: true };
+    }),
   );
 
   register(

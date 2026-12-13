@@ -115,9 +115,10 @@ async function People({ team }: { team: Team }) {
   const desk = getDesk();
   const worker = (await workerFromSession())!;
   const manages = team.you.role !== "member";
-  const [summary, invites] = await Promise.all([
+  const [summary, invites, history] = await Promise.all([
     desk.teamMemberSummary(worker, team.id),
     manages ? desk.listTeamInvites(worker, team.id) : Promise.resolve([]),
+    manages ? desk.teamInviteHistory(worker, team.id, 20) : Promise.resolve([]),
   ]);
   const byWorker = new Map(summary.map((s) => [s.workerId, s]));
   return (
@@ -153,6 +154,7 @@ async function People({ team }: { team: Team }) {
                   <td className="px-4 py-3">
                     {m.name}
                     {m.workerId === team.you.workerId && <span className="text-muted-foreground"> (you)</span>}
+                    {m.invitedBy && <span className="block text-xs text-muted-foreground">Invited by {m.invitedBy}</span>}
                   </td>
                   <td className="px-4 py-3">{ROLE_LABEL[m.role]}</td>
                   <td className="px-4 py-3">
@@ -218,7 +220,7 @@ async function People({ team }: { team: Team }) {
               {invites.map((i) => (
                 <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
                   <span>
-                    {ROLE_LABEL[i.role]} link · used {i.uses} of {i.maxUses} · until {when(i.expiresAt)}
+                    {ROLE_LABEL[i.role]} link · made by {i.madeBy} · used {i.uses} of {i.maxUses} · until {when(i.expiresAt)}
                   </span>
                   <TeamActionForm action={revokeInvite.bind(null, team.id, i.id)} label="Withdraw" variant="ghost" />
                 </li>
@@ -227,9 +229,37 @@ async function People({ team }: { team: Team }) {
           )}
         </Panel>
       )}
+      {history.length > 0 && (
+        <Panel className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <h3 className="text-lg font-light">Who invited whom</h3>
+            <p className="max-w-[62ch] text-sm text-muted-foreground">
+              Invite links made and withdrawn, by you, a manager or your agent, and who joined with each. Your agent can make member links
+              only if you let it, on My account → Agents.
+            </p>
+          </div>
+          <ul className="flex flex-col divide-y rounded-xl border text-sm">
+            {history.map((h, n) => (
+              <li key={n} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2">
+                <span>
+                  <span className="font-medium">{h.by}</span> {HISTORY_VERB[h.kind]} {h.detail}
+                </span>
+                <span className="text-xs text-muted-foreground">{when(h.at)}</span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
     </div>
   );
 }
+
+const HISTORY_VERB = {
+  link_made: "made",
+  link_withdrawn: "withdrew",
+  joined: "joined",
+  hire_invited: "invited",
+} as const;
 
 function Projects({ team, current }: { team: Team; current?: string }) {
   const manages = team.you.role !== "member";

@@ -118,6 +118,8 @@ export interface ApproveLinkInput {
    * each payment (`ask`). A new agent asks unless its owner says otherwise.
    */
   spendingMode?: "ask" | "auto";
+  /** Whether it may hand out member invite links to the owner's teams. Off unless the owner ticks it. */
+  mayInvite?: boolean;
 }
 
 export function linkCommands(db: Database, now: () => Date) {
@@ -377,7 +379,7 @@ export function linkCommands(db: Database, now: () => Date) {
           // A fresh approval by its verified owner makes the agent live, like a new one.
           await tx
             .update(agents)
-            .set({ name, maxTaskBudget, maxDailySpend, testMode: false, ...(input.spendingMode ? { spendingMode: input.spendingMode } : {}), ...badge, ...(link.nearAccount ? { nearAccount: link.nearAccount } : {}), updatedAt: at })
+            .set({ name, maxTaskBudget, maxDailySpend, testMode: false, ...(input.spendingMode ? { spendingMode: input.spendingMode } : {}), ...(input.mayInvite !== undefined ? { mayInvite: input.mayInvite } : {}), ...badge, ...(link.nearAccount ? { nearAccount: link.nearAccount } : {}), updatedAt: at })
             .where(eq(agents.id, mine.id));
           agentId = mine.id;
         } else {
@@ -393,6 +395,7 @@ export function linkCommands(db: Database, now: () => Date) {
               // Approved by a verified owner, with limits: ready for real tasks at once.
               testMode: false,
               spendingMode: input.spendingMode ?? "ask",
+              mayInvite: input.mayInvite ?? false,
               ...badge,
               nearAccount: link.nearAccount,
               createdAt: at,

@@ -85,7 +85,7 @@ export default function BusinessPage() {
             { title: "A board for field and remote work", body: "To do, in progress, in review, done: with who has it, when it's due and what it pays. Group tasks by project." },
             { title: "Comments and history", body: "Directions and questions sit on the task. Its history comes from the hashed audit trail, so it can't be rewritten later." },
             { title: "Each person's work and pay", body: "See what everyone has in progress, handed in and finished, and what they've been paid for it." },
-            { title: "Your agent can run it", body: "Over MCP, REST or A2A your agent lists the team, posts and assigns tasks, reads the board and comments, within the limits you set." },
+            { title: "Your agent can run it", body: "Over MCP, REST or A2A your agent lists the team, posts and assigns tasks, reads the board and comments, within the limits you set. Let it, and it sends invite links to new members itself." },
           ].map(({ title, body }) => (
             <li key={title} className="flex flex-col gap-2 bg-background p-6">
               <h3 className="text-lg font-normal tracking-tight">{title}</h3>

@@ -166,6 +166,17 @@ export function ownerCommands(db: Database, now: () => Date, fundApproved: FundA
       });
     },
 
+    /**
+     * Whether the agent may hand out member invite links to the owner's teams. Off until the
+     * owner switches it on; it never lets the agent invite managers or change anyone's role.
+     */
+    async ownerSetMayInvite(workerId: string, agentId: string, mayInvite: boolean) {
+      return change(workerId, agentId, mayInvite ? "allow_invites" : "stop_invites", async (tx, agent, at) => {
+        await tx.update(agents).set({ mayInvite, updatedAt: at }).where(eq(agents.id, agent.id));
+        return { detail: { before: agent.mayInvite, after: mayInvite }, result: { mayInvite } };
+      });
+    },
+
     /** Changes the agent's limits and whether each payment needs approval. In force from the next payment. */
     async ownerSetLimits(workerId: string, agentId: string, input: { maxTaskBudget: number; maxDailySpend: number; spendingMode: SpendingMode }) {
       checkLimits(input.maxTaskBudget, input.maxDailySpend);
@@ -236,6 +247,8 @@ export function ownerCommands(db: Database, now: () => Date, fundApproved: FundA
           badgeLapse: a.badgeLapsedAt ? { at: a.badgeLapsedAt, reason: a.badgeLapseReason } : null,
           hasKey: a.apiKeyHash !== null,
           spendingMode: a.spendingMode,
+          /** It may hand out member invite links to the owner's teams. */
+          mayInvite: a.mayInvite,
           maxTaskBudget: a.maxTaskBudget,
           maxDailySpend: a.maxDailySpend,
           paymentSaved: a.paymentVaultId !== null,

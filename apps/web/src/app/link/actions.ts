@@ -126,6 +126,7 @@ export async function approveLink(code: string, _prev: LinkActionState, form: Fo
       maxDailySpend: cents(form.get("maxDailySpend")),
       replaceAgentId: replaceAgentId && replaceAgentId !== "new" ? replaceAgentId : undefined,
       spendingMode: form.get("spendingMode") === "auto" ? "auto" : "ask",
+      mayInvite: form.get("mayInvite") === "on",
       badge: await verifyBadge(code, form),
     }));
   } catch (error) {

@@ -331,10 +331,96 @@ describe("tracking", () => {
     await expectDeskError(desk.createTeamProject(ownerAgent, teamId, "Nope"), "forbidden");
   });
 
-  it("lets an agent manage but not hand out seats", async () => {
-    await expectDeskError(desk.createTeamInvite(ownerAgent, teamId), "forbidden");
+  it("lets an agent manage but not remove people", async () => {
     await expectDeskError(desk.removeTeamMember(ownerAgent, teamId, member.workerId), "forbidden");
     expect((await desk.listTeams(ownerAgent)).map((t) => [t.name, t.role])).toEqual([["North Depot", "owner"]]);
+  });
+});
+
+describe("invite links made by the owner's agent", () => {
+  const allow = (agentId: string, on = true) => desk.ownerSetMayInvite(owner.workerId, agentId, on);
+
+  it("are refused until the owner switches on \"may invite people\"", async () => {
+    await expectDeskError(desk.createTeamInvite(ownerAgent, teamId), "forbidden");
+    await expectDeskError(desk.listTeamInvites(ownerAgent, teamId), "forbidden");
+    await allow(ownerAgent.agentId);
+    const invite = await desk.createTeamInvite(ownerAgent, teamId);
+    expect(invite).toMatchObject({ role: "member", teamName: "North Depot" });
+    const newcomer: Caller = { role: "worker", workerId: (await seedPerson("newcomer")).id };
+    expect(await desk.joinTeam(newcomer, invite.token, "Eve")).toEqual({ teamId, joined: true });
+    // Switched off again, it can't make more.
+    await allow(ownerAgent.agentId, false);
+    await expectDeskError(desk.createTeamInvite(ownerAgent, teamId), "forbidden");
+  });
+
+  it("are refused while the agent is paused, though it can still list them", async () => {
+    await allow(ownerAgent.agentId);
+    const invite = await desk.createTeamInvite(ownerAgent, teamId);
+    await desk.ownerSetPaused(owner.workerId, ownerAgent.agentId, true);
+    await expectDeskError(desk.createTeamInvite(ownerAgent, teamId), "forbidden");
+    await expectDeskError(desk.revokeTeamInvite(ownerAgent, teamId, invite.id), "forbidden");
+    expect((await desk.listTeamInvites(ownerAgent, teamId)).map((i) => i.id)).toContain(invite.id);
+  });
+
+  it("are for members only, never managers", async () => {
+    await allow(ownerAgent.agentId);
+    await expectDeskError(desk.createTeamInvite(ownerAgent, teamId, "manager"), "forbidden");
+    // Nor can it withdraw a manager link its owner made.
+    const managerLink = await desk.createTeamInvite(owner, teamId, "manager");
+    await expectDeskError(desk.revokeTeamInvite(ownerAgent, teamId, managerLink.id), "not_found");
+  });
+
+  it("only while its owner owns or manages the team", async () => {
+    const memberWorker = (await db.select().from(workers).where(eq(workers.id, member.workerId)))[0]!;
+    const memberAgent: Caller = { role: "requester", agentId: (await seedAgentFor(memberWorker.pseudonym, "Helper")).id };
+    await desk.ownerSetMayInvite(member.workerId, memberAgent.agentId, true);
+    await expectDeskError(desk.createTeamInvite(memberAgent, teamId), "forbidden");
+    // An agent whose owner isn't on the team can't even see it.
+    await desk.ownerSetMayInvite(outsider.workerId, strangerAgent.agentId, true);
+    await expectDeskError(desk.createTeamInvite(strangerAgent, teamId), "not_found");
+  });
+
+  it("count against a daily limit for all of the owner's agents together", async () => {
+    await allow(ownerAgent.agentId);
+    const ownerWorker = (await db.select().from(workers).where(eq(workers.id, owner.workerId)))[0]!;
+    const [second] = await db
+      .insert(agents)
+      .values({ ownerId: (await db.select().from(agents).where(eq(agents.id, ownerAgent.agentId)))[0]!.ownerId, registryId: `registry-two-${crypto.randomUUID()}`, name: "Second", maxTaskBudget: 5_000, maxDailySpend: 50_000, mayInvite: true })
+      .returning();
+    expect(ownerWorker.id).toBe(owner.workerId);
+    for (let i = 0; i < POLICY.agentTeamInvitesPerDay; i++) {
+      await desk.createTeamInvite(i % 2 ? ownerAgent : { role: "requester", agentId: second!.id }, teamId);
+    }
+    await expectDeskError(desk.createTeamInvite(ownerAgent, teamId), "limit");
+    await expectDeskError(desk.createTeamInvite({ role: "requester", agentId: second!.id }, teamId), "limit");
+    // People on the website aren't held to it.
+    await desk.createTeamInvite(owner, teamId);
+    clock = new Date(clock.getTime() + 24 * HOUR + 1);
+    await desk.createTeamInvite(ownerAgent, teamId);
+  });
+
+  it("can be withdrawn by the owner, and show which agent made them in the team's history", async () => {
+    await allow(ownerAgent.agentId);
+    const used = await desk.createTeamInvite(ownerAgent, teamId);
+    clock = new Date(clock.getTime() + HOUR);
+    const newcomer: Caller = { role: "worker", workerId: (await seedPerson("newcomer")).id };
+    await desk.joinTeam(newcomer, used.token, "Eve");
+    clock = new Date(clock.getTime() + HOUR);
+    const unwanted = await desk.createTeamInvite(ownerAgent, teamId);
+    expect((await desk.listTeamInvites(owner, teamId)).find((i) => i.id === unwanted.id)?.madeBy).toBe("Hermes (agent)");
+    clock = new Date(clock.getTime() + HOUR);
+    await desk.revokeTeamInvite(owner, teamId, unwanted.id);
+    expect(await desk.previewTeamInvite(unwanted.token)).toMatchObject({ usable: false });
+
+    const history = await desk.teamInviteHistory(owner, teamId);
+    expect(history.slice(0, 4).map((h) => [h.kind, h.by, h.detail])).toEqual([
+      ["link_withdrawn", "Ana (owner)", "a member invite link made by Hermes (agent)"],
+      ["link_made", "Hermes (agent)", "a member invite link"],
+      ["joined", "Eve", "with a link from Hermes (agent)"],
+      ["link_made", "Hermes (agent)", "a member invite link"],
+    ]);
+    // Members don't see the history.
+    await expectDeskError(desk.teamInviteHistory(member, teamId), "forbidden");
   });
 });
 

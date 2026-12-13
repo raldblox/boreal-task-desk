@@ -263,6 +263,14 @@ export function ApproveLinkForm({
           </fieldset>
         )}
 
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" name="mayInvite" className="mt-0.5" />
+          <span>
+            <span className="font-medium">Let it invite people to my teams.</span> It can make member invite links for teams I own or manage
+            and send them itself, by email or chat. People still sign in and accept. Off unless I tick this; I can change it on My account.
+          </span>
+        </label>
+
         <details className="group rounded-xl border px-4 py-3 text-sm">
           <summary className="cursor-pointer text-muted-foreground">Name{showPicker ? " and reconnecting" : ""}</summary>
           <div className="mt-3 flex flex-col gap-4">

@@ -25,6 +25,11 @@ export const POLICY = {
   maxUnfundedTasks: 5,
   /** Hire again: team invitations and offered tasks one person (with their agents) can send in a day. */
   hireInvitesPerDay: 20,
+  /**
+   * Team invite links one person's agents can make in a day, together. Each link lets up to 50
+   * people join, so it's a sibling of the hire limit rather than counted inside it.
+   */
+  agentTeamInvitesPerDay: 20,
   maxAgentDailySpend: 50_000,
   /**
    * Agents without a Verified by Concordium badge stay under these, whatever their owner sets.

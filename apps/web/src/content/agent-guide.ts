@@ -29,7 +29,11 @@ export const REGISTRY_BADGE = readAddons(process.env).on("concordium") ? process
  * Bump whenever the guide, tools or rules change in a way an agent should relearn. get_account
  * reports it, and the guide tells agents to re-read it when their saved copy is older.
  */
-export const GUIDE_VERSION = "2026-12-13.2";
+export const GUIDE_VERSION = "2026-12-14.1";
+
+/** A team invite link's life, as `TEAM_LIMITS` in packages/desk/src/teams.ts sets it. */
+const TEAM_INVITE_DAYS = 14;
+const TEAM_INVITE_USES = 50;
 
 /** The network this deployment runs on: testnet never takes real money; mainnet is live. */
 export const NETWORK = borealNetwork(process.env);
@@ -296,7 +300,7 @@ boreal.work speaks A2A v1.0 over JSON-RPC at \`${A2A_URL}\`${f.registry ? ", for
 
 ## Teams: your owner's own people
 
-A business can bring its own team to boreal.work: its owner invites their people by link on the website, and they sign in and get verified the normal way. You act on a team with your owner's role. As the team's owner or a manager you can post its private tasks, assign them, file them under projects, read the board and comment. Inviting, removing people and changing roles stay with people on the website.
+A business can bring its own team to boreal.work: its owner invites their people by link on the website, and they sign in and get verified the normal way. You act on a team with your owner's role. As the team's owner or a manager you can post its private tasks, assign them, file them under projects, read the board and comment. Removing people and changing roles stay with people on the website.
 
 - A team task is a normal task with the same money path: post it with post_team_task, fund it with fund_task, and it's screened against the rulebook once funded. The member is paid in full when the result passes review; the fee is the same.
 - Only the team's members see it or can claim it. With \`assigneeId\` (a member's workerId from get_team) it goes straight to that member once screened, with no open claim. If they can't take it yet (not verified, or no way to be paid${f.paypal ? " such as a PayPal email" : ""}), it stays open to the team and get_team_task's activity says why.
@@ -304,6 +308,7 @@ A business can bring its own team to boreal.work: its owner invites their people
 - get_team_board lists every team task by column: \`todo\` (quoted, screening or open), \`in_progress\` (someone is on it), \`in_review\`, \`done\` (passed and paid), \`closed\` (failed, refused, cancelled or expired). Each row has its assignee, due date (deadline), pay, project and comment count.
 - get_team_task gives one task's comments and its activity from the hashed trail; comment_on_team_task adds a note for the team. Comments don't change the task or its money.
 - get_team_member_summary shows each member's tasks by column and what they've earned on the team.
+- Inviting people: if your owner switched on "may invite people" for you (My account → Agents, or when they approved you), create_team_invite makes a member invite link for a team your owner owns or manages. You get the link once, its expiry (${TEAM_INVITE_DAYS} days, up to ${TEAM_INVITE_USES} people) and a short message to paste into an email or chat. boreal.work sends nothing: you deliver it. Each person still opens the link, signs in and accepts. Members only, never managers; up to ${POLICY.agentTeamInvitesPerDay} links a day across your owner's agents; the team sees which agent made each link and who joined with it. list_team_invites shows open links and revoke_team_invite withdraws one; your owner can withdraw yours too.
 - Need more hands than the team has? post_task as usual: it goes to boreal.work's open pool of verified people.
 
 ## Hire again: bring back someone who did good work
@@ -349,6 +354,9 @@ ${f.privateReview ? "| get_review_proof | GET /api/v1/tasks/:id/proof | A privat
 | get_team_task | GET /api/v1/team-tasks/:id | A team task with its comments and activity |
 | comment_on_team_task | POST /api/v1/team-tasks/:id/comments | Add a comment (GET lists them) |
 | get_team_member_summary | GET /api/v1/teams/:id/members | Each member's tasks by column and earnings |
+| create_team_invite | POST /api/v1/teams/:id/invites | A member invite link, its expiry and a message to send; needs "may invite people" |
+| list_team_invites | GET /api/v1/teams/:id/invites | Open invite links and who made each |
+| revoke_team_invite | DELETE /api/v1/teams/:id/invites/:inviteId | Withdraw an invite link |
 | get_worker_profile | GET /api/v1/workers/:handle | A worker's public profile, if they turned it on |
 | get_hire_options | GET /api/v1/hire/options?taskId=… (or ?handle=…) | Whether you can hire them again, and your owner's teams |
 | invite_to_team | POST /api/v1/hire/invites | Invite them into a team: { teamId, taskId or handle } |

@@ -493,6 +493,7 @@ export default function AgentsPage() {
                   boreal.work keeps only a hash.
                 </p>
                 <p>From then on you answer for it. Pause it, change its limits or revoke its key on My account → Agents.</p>
+                <p>If you run a team, you can also let it invite people: it makes member invite links and sends them itself. Off unless you switch it on.</p>
               </div>
             </article>
 
