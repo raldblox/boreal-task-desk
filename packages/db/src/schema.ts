@@ -237,6 +237,11 @@ export const workers = pgTable("workers", {
    * Set when the person closed their account: every identity, email and payout address is gone,
    * and the pseudonym became `closed:<id>`, so signing in again starts a new, empty account.
    */
+  /**
+   * Kinds of notification about their own work this worker turned off (`verdict`, `dispute`,
+   * `paid`, `assigned`, `hire`), for every browser they have alerts in. Empty: all on.
+   */
+  pushMuted: jsonb("push_muted").$type<string[]>().notNull().default([]),
   closedAt: timestamp("closed_at", { withTimezone: true }),
   /**
    * The worker chose to show a public profile at `/workers/<profileHandle>`: counts and records of
@@ -790,13 +795,18 @@ export const pushDeliveries = pgTable(
     taskId: uuid("task_id")
       .notNull()
       .references(() => tasks.id),
+    /**
+     * What it was about: `job` (a task opened that fits), or a worker's own work (`pass`, `fail`,
+     * `human`, `dispute_pass`, `dispute_fail`, `paid`, `assigned`).
+     */
+    event: text("event").notNull().default("job"),
     /** `queued`, `sent`, `capped` (over the hourly cap), or `skipped` (the task closed first). */
     status: text("status").notNull().default("queued"),
     sentAt: timestamp("sent_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("push_deliveries_pair_idx").on(t.subscriptionId, t.taskId),
+    uniqueIndex("push_deliveries_once_idx").on(t.subscriptionId, t.taskId, t.event),
     index("push_deliveries_sent_idx").on(t.subscriptionId, t.sentAt),
   ],
 );
