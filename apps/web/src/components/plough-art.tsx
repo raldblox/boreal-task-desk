@@ -83,6 +83,14 @@ const TRACE_OF = LINES.map(([a, b]) => {
   const k = TRACE.findIndex(([f, t]) => (f === a && t === b) || (f === b && t === a));
   return { k, flip: TRACE[k][0] === b };
 });
+/** When the trace reaches each star (ms after T.lines); Alcor lights with Mizar, its neighbour. */
+const ARRIVE = [...PLOUGH, ALCOR].map((_, i) => {
+  const star = i === 7 ? 5 : i;
+  if (star === TRACE[0][0]) return 0;
+  return (TRACE.findIndex(([, to]) => to === star) + 1) * TRACE_MS;
+});
+/** How long a star takes to glow up once the trace reaches it. */
+const GLOW_MS = 700;
 const TINT = { warm: "#ffd2a1", white: "#e6eeff", blue: "#c2d4ff" };
 
 /** The steps, one to a star, from the end of the handle (Alkaid) to the lip of the bowl (Dubhe).
@@ -196,7 +204,7 @@ function rest(t: number): View {
 
 // The opening, in milliseconds from its start.
 const T = {
-  light: 200, // the Plough, as the sky shows it, glows up where it is (upper left, on a third)
+  light: 200, // the Plough as the sky shows it; each star glows up as the trace reaches it
   lines: 350, // its lines are traced, one after the next, finishing before the push-in
   frame: 1400, // then the Plough alone is pushed in to the centre of the screen
   frameFor: 1200,
@@ -356,7 +364,7 @@ export function PloughArt({ className = "" }: { className?: string }) {
     if (!root || !box) return;
     const all = <T extends Element>(sel: string, from: ParentNode = root) => Array.from(from.querySelectorAll<T>(sel));
     const starEls = all<SVGGElement>("[data-star]");
-    const glowEls = all<SVGElement>("[data-star] [data-glow]");
+    const glowEls = starEls.map((el) => all<SVGElement>("[data-glow]", el));
     const lineEls = all<SVGLineElement>("[data-line]");
     const dropEls = all<SVGLineElement>("[data-drop]");
     const footEls = all<SVGCircleElement>("[data-foot]");
@@ -454,16 +462,18 @@ export function PloughArt({ className = "" }: { className?: string }) {
         // Light up where it is in the sky, then fly into the model, a beat after the last.
         const sky = intro.plough[i];
         const from = shoot(intro, sky, cam);
-        const lit = lerp(sky.s, Math.max(sky.s * 2.2, 0.32), smooth(clamp((t - T.light) / 900, 0, 1))) * from.z;
+        const lit = lerp(sky.s, Math.max(sky.s * 2.2, 0.32), smooth(clamp((t - T.lines - ARRIVE[i]) / GLOW_MS, 0, 1))) * from.z;
         const go = inOut(clamp((t - T.zoom - i * 50) / 1300, 0, 1));
         const p = fly(from, s, go);
         const scale = lerp(lit, s.scale, go);
         return { x: p.x, y: p.y, scale, r: starR(STARS[i].mag) * scale };
       });
-      // On the opening the halos and spikes come up slowly from nothing, so the first frame is the
-      // sky's own points of light, not a burst.
-      const glow = intro ? String(r3(smooth(clamp((t - T.light) / 1500, 0, 1)))) : "1";
-      glowEls.forEach((el) => el.setAttribute("opacity", glow));
+      // On the opening each star's halo and spikes come up from nothing as the trace reaches it,
+      // so the first frame is the sky's own points of light and the glow follows the pen.
+      glowEls.forEach((els, i) => {
+        const glow = intro ? String(r3(smooth(clamp((t - T.lines - ARRIVE[i]) / GLOW_MS, 0, 1)))) : "1";
+        els.forEach((el) => el.setAttribute("opacity", glow));
+      });
       stars.forEach((s, i) => {
         starEls[i].setAttribute("transform", starAt(s));
         if (i < 7) {
