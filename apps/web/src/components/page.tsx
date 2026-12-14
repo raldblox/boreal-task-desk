@@ -91,10 +91,13 @@ export function Section({
   description,
   action,
   band = false,
+  deck,
   className,
   children,
 }: {
   id?: string;
+  /** A slide of the page's deck (components/page-deck.tsx): fills the screen on desktop. */
+  deck?: string;
   title?: React.ReactNode;
   kicker?: React.ReactNode;
   description?: React.ReactNode;
@@ -104,7 +107,11 @@ export function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} className={cn("scroll-mt-20", band && "border-y", band === true && "bg-card/80")}>
+    <section
+      id={id}
+      data-deck={deck}
+      className={cn("scroll-mt-20", band && "border-y", band === true && "bg-card/80", deck && "deck-slide")}
+    >
       <Container className={cn("flex flex-col gap-8 py-12 md:py-16", className)}>
         {(title || kicker || action) && <SectionHead kicker={kicker} title={title} description={description} action={action} />}
         {children}

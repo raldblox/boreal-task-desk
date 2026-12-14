@@ -8,7 +8,7 @@ import { ClosingBand } from "@/components/closing-band";
 import { ConstellationMap } from "@/components/constellation-map";
 import { InView } from "@/components/in-view";
 import { Container, Cta, Kicker, MoreLink, Section, SectionHead } from "@/components/page";
-import { HeroDeck } from "@/components/hero-deck";
+import { PageDeck, type DeckSlide } from "@/components/page-deck";
 import { Needles, PloughArt } from "@/components/plough-art";
 import { RuleRef } from "@/components/rule-refs";
 import { SITE } from "@/content/agent-guide";
@@ -267,6 +267,17 @@ function guarantees(concordium: boolean) {
 
 /* ---------------------------------------------------------------- page */
 
+/** The home page's slides, in order, with the names the rail shows. */
+const SLIDES: DeckSlide[] = [
+  { id: "hero", label: "Start" },
+  { id: "work", label: "The work" },
+  { id: "agents", label: "Agents" },
+  { id: "people", label: "For people" },
+  { id: "ends", label: "How it ends" },
+  { id: "guarantees", label: "Guarantees" },
+  { id: "finale", label: "Get started" },
+];
+
 export default function Home() {
   const addons = getAddons();
   const concordium = concordiumFirst();
@@ -281,9 +292,9 @@ export default function Home() {
       <NightBackdrop live className="night-hero" />
 
       {/* Hero */}
-      {/* The hero and the work map turn like slides (components/hero-deck.tsx). */}
-      <HeroDeck />
-      <section data-hero="full" className="dark relative isolate flex min-h-[calc(100svh-var(--header-h))] items-center text-foreground">
+      {/* The page turns like a deck of slides, one section to a screen (components/page-deck.tsx). */}
+      <PageDeck slides={SLIDES} />
+      <section data-hero="full" data-deck="hero" className="dark relative isolate flex min-h-[calc(100svh-var(--header-h))] items-center text-foreground">
         <Container className="grid w-full items-center gap-14 py-16 md:py-20 lg:grid-cols-[1.1fr_1fr]">
           <div className="flex flex-col gap-7">
             {/* The words arrive a beat apart, while the aurora comes up behind them. */}
@@ -342,6 +353,7 @@ export default function Home() {
 
       {/* The agents: connect yours, and meet the ones that run the desk. */}
       <Section
+        deck="agents"
         band="line"
         kicker="Agents"
         title="Your agent posts the task. Ours run the desk."
@@ -393,7 +405,7 @@ export default function Home() {
       </Section>
 
       {/* The doors for people: the whole row is the way in. */}
-      <Section kicker="For people" title="Post a task, do one, or run your own team.">
+      <Section deck="people" kicker="For people" title="Post a task, do one, or run your own team.">
         <ul className="reveal-list border-t border-foreground/10">
           {doors(concordium).map(({ label, title, body, href, cta }) => (
             <li key={href} className="border-b border-foreground/10">
@@ -418,6 +430,7 @@ export default function Home() {
 
       {/* How it ends: every way off a task's path, and where the money goes each time. */}
       <Section
+        deck="ends"
         kicker="How it works"
         title="Every way a task can end, settled before it starts."
         action={<MoreLink href="/rules">Read the rulebook</MoreLink>}
@@ -446,6 +459,8 @@ export default function Home() {
         </div>
       </Section>
 
+      {/* One slide for two short sections: the guarantees, then the ways to go deeper. */}
+      <div data-deck="guarantees" className="deck-slide">
       {/* Guarantees: what holds for every task, enforced in code. Live numbers are on /trust. */}
       <Section band="line" kicker="Guarantees" title="What holds on every task, at any volume." action={<MoreLink href="/trust">See the live numbers</MoreLink>}>
         <ol className="reveal-list grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-4">
@@ -483,12 +498,13 @@ export default function Home() {
           ))}
         </ul>
       </Section>
+      </div>
 
       {/* The finale: the page's last screen. Its top is only the sky (the night has looked all
           the way up, and at the very end the aurora breaks out overhead); toward the bottom it
           darkens a little into the footer's shade, which carries it on without a seam, and the
           closing words sit there. */}
-      <section data-finale className="relative flex min-h-[52svh] flex-col justify-end">
+      <section data-finale data-deck="finale" className="relative flex min-h-[52svh] flex-col justify-end lg:min-h-[calc(100svh-var(--header-h))]">
         <div aria-hidden className="finale-shade pointer-events-none absolute inset-0" />
         <Container className="relative pb-12 md:pb-16">
           <ClosingBand />
