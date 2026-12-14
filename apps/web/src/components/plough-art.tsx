@@ -83,7 +83,8 @@ const TINT = { warm: "#ffd2a1", white: "#e6eeff", blue: "#c2d4ff" };
 type Step = { star: number; title: string; line: string; off: V3; ax: number; ay: number };
 const UP: V3 = [0, 5.5, 0];
 const STEPS: Step[] = [
-  { star: 6, title: "Brief", line: "Say what counts as done", off: UP, ax: -50, ay: -100 },
+  // Brief is the star nearest the headline: its card opens up and away to the right.
+  { star: 6, title: "Brief", line: "Say what counts as done", off: [1.5, 5.5, 0], ax: -8, ay: -100 },
   { star: 5, title: "Fund", line: "The pay is held up front", off: UP, ax: -50, ay: -100 },
   { star: 4, title: "Screen", line: "Checked against the rulebook", off: UP, ax: -50, ay: -100 },
   { star: 3, title: "Claim", line: "A verified person takes it", off: UP, ax: -50, ay: -100 },

@@ -595,6 +595,16 @@ body > main {
 .plough-3d[data-dragging] {
   cursor: grabbing;
 }
+/* The hero's cards are frosted glass over the sky: the stars and aurora show through, softened. */
+.plough-card .cmap-card {
+  background: color-mix(in oklab, var(--card) 42%, transparent);
+  border-color: color-mix(in oklab, var(--foreground) 16%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+}
+.plough-card .cmap-card::after {
+  display: none;
+}
 /* One step lit at a time (data-on): its card, its lead, its number; the path to it brightens. */
 .plough-card,
 .plough-lead {
