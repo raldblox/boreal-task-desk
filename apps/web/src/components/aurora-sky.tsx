@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { OPENING_TIME, skyDrift, skyState } from "@/components/aurora-activity";
 import { H as LAND_H, W as LAND_W, Y_LAKE_BOTTOM, Y_WATER } from "@/components/boreal-backdrop";
 import { galaxy } from "@/components/night-stars";
+import { SKY_STIR, type SkyStir } from "@/components/sky-stir";
 
 /*
  * The aurora over the home hero, rendered from the physics rather than drawn, on one WebGL canvas.
@@ -934,6 +935,16 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
       stir = Math.min(1, stir + Math.min(speed * 600, 2) * 0.11);
     };
     window.addEventListener("pointermove", onMove, { passive: true });
+    // The hero's chart asks the sky to stir toward a star when someone points at or focuses it
+    // (components/plough-art.tsx), so the picture and the aurora answer together.
+    const onStir = (e: Event) => {
+      const { x: cx, y: cy, amount } = (e as CustomEvent<SkyStir>).detail;
+      const rect = canvas.getBoundingClientRect();
+      targetX = Math.min(1, Math.max(0, (cx - rect.left) / Math.max(rect.width, 1)));
+      targetY = Math.min(1, Math.max(0, (rect.bottom - cy) / Math.max(rect.height, 1)));
+      stir = Math.min(1, stir + amount);
+    };
+    window.addEventListener(SKY_STIR, onStir);
 
     // Quality at the start: three frames timed through to the GPU's finish (a one-pixel read waits
     // for it). Over ~17 ms, a level down; under ~6 ms, a level up (a level costs about 1.4× the
@@ -1049,6 +1060,7 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
       ro.disconnect();
       pageSize.disconnect();
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener(SKY_STIR, onStir);
       document.removeEventListener("visibilitychange", onHide);
       pause();
     };

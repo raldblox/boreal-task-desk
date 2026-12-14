@@ -482,152 +482,28 @@ body > main {
   .mark-loader path { animation: none; opacity: 1; }
 }
 
-/* ------------------------------------------------------------------ the journey (home, "How it works")
-   Six stops on one track, from posted to paid. Everything follows one number, --p (0 to 5): where
-   the token is. The token (a needle on its side) waits at a stop, then slides to the next; the
-   track fills behind it and each stop lights as it arrives (--on). When the journey comes on screen
-   it sets off from Quote, and once all six are lit it goes round again. Across on wide screens,
-   down on phones. Without @property support, or for less motion, --p rests at 5: all lit, still. */
-@property --p {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 5;
-}
-.journey-rail {
-  position: absolute;
-  pointer-events: none;
-  /* Phones: down the left, from the first stop's centre to the last's (rows are equal). */
-  left: calc(1.25rem + 22px - 1px);
-  top: calc(2rem + 22px);
-  width: 2px;
-  height: calc((100% - 4rem) * 5 / 6);
-}
-.journey-track,
-.journey-fill,
-.journey-runner {
-  position: absolute;
-  inset: 0;
-  border-radius: 9999px;
-}
-.journey-track {
-  background: color-mix(in oklab, var(--primary) 22%, transparent);
-}
-.journey-fill {
-  background: var(--primary);
-  transform-origin: top;
-  scale: 1 calc(var(--p) / 5);
-}
-.journey-runner {
-  translate: 0 calc(var(--p) * 20%);
-}
-.journey-token {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  width: 18px;
-  height: auto;
-  color: var(--primary);
-  translate: -50% -50%;
-  rotate: 90deg;
-}
-.journey-step {
-  --on: clamp(0, (var(--p) - var(--i) + 0.3) * 3, 1);
-  position: relative;
-  display: grid;
-  grid-template-columns: 44px 1fr;
-  gap: 1rem;
-  align-items: start;
-  padding-bottom: 1.75rem;
-}
-.journey-step:last-child {
-  padding-bottom: 0;
-}
-.journey-node {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 9999px;
-  border: 1px solid color-mix(in oklab, var(--primary) 40%, transparent);
-  background: var(--background);
-  color: var(--primary);
-}
-.journey-lit {
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  background: var(--primary);
-  opacity: var(--on);
-  transition: opacity 500ms ease-out;
-}
-.journey-icon {
-  position: relative;
-  color: color-mix(in oklab, var(--primary-foreground) calc(var(--on) * 100%), var(--primary));
-}
-.journey-title {
-  color: color-mix(in oklab, var(--foreground) calc(55% + var(--on) * 45%), var(--muted-foreground));
-}
-@media (min-width: 1024px) {
-  /* Wide: across, through the centres of six equal columns. */
-  .journey-rail {
-    left: calc(1rem + (100% - 2rem) / 12);
-    top: calc(2.5rem + 22px - 1px);
-    width: calc((100% - 2rem) * 5 / 6);
-    height: 2px;
-  }
-  .journey-fill {
-    transform-origin: left;
-    scale: calc(var(--p) / 5) 1;
-  }
-  .journey-runner {
-    translate: calc(var(--p) * 20%) 0;
-  }
-  .journey-token {
-    left: 0;
-    top: 50%;
-    rotate: 0deg;
-  }
-  .journey-step {
-    grid-template-columns: 1fr;
-    justify-items: center;
-    text-align: center;
-    padding: 0 0.75rem;
+/* ------------------------------------------------------------------ how it ends (home, "How it works")
+   Five endings, each with a small star chart of the path: lit up to the stage where the ending
+   leaves it, then a branch down to its own star. The lit part draws in as the card scrolls into
+   view; without scroll timelines (or with less motion) it simply stands drawn. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .ending :is(.ending-lit, .ending-branch) {
+      stroke-dasharray: 1;
+      animation: ending-draw linear both;
+      animation-timeline: view();
+    }
+    .ending .ending-lit {
+      animation-range: entry 10% entry 60%;
+    }
+    .ending .ending-branch {
+      animation-range: entry 45% cover 40%;
+    }
   }
 }
-@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  .journey:not([data-inview]) {
-    --p: 0;
-  }
-  .journey[data-inview] {
-    animation: journey 10s infinite;
-  }
-  .journey[data-inview] .journey-runner,
-  .journey[data-inview] .journey-fill {
-    animation: journey-fade 10s infinite;
-  }
-}
-/* Waits of about a second at each stop, slides of 0.7 s between, a long rest with all six lit. */
-@keyframes journey {
-  0% { --p: 0; }
-  9% { --p: 0; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  16% { --p: 1; }
-  25% { --p: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  32% { --p: 2; }
-  41% { --p: 2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  48% { --p: 3; }
-  57% { --p: 3; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  64% { --p: 4; }
-  73% { --p: 4; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  80% { --p: 5; }
-  100% { --p: 5; }
-}
-/* The token and the filled track fade before the journey starts over, so the reset doesn't jump. */
-@keyframes journey-fade {
-  0%, 94% { opacity: 1; }
-  98% { opacity: 0; }
-  100% { opacity: 0; }
+@keyframes ending-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
 }
 
 /* ------------------------------------------------------------------ the plough
@@ -675,6 +551,39 @@ body > main {
 .plough-light {
   display: none;
 }
+/* The chart as the hero's explainer: the star someone points at flares and its name brightens;
+   the rest of the chart steps back; its card rises in beside it. The hint makes way. */
+.plough-star > :is(circle, g, text),
+.plough-polaris > :is(g, text),
+.plough-seg,
+.plough-pointer,
+.plough-hint {
+  transition: opacity var(--dur-base) var(--ease-north);
+}
+.plough[data-focus] :is(.plough-star, .plough-polaris):not([data-on]) > :is(g, text),
+.plough[data-focus] :is(.plough-seg, .plough-pointer),
+.plough[data-focus] .plough-light {
+  opacity: 0.4;
+}
+.plough[data-focus] .plough-hint {
+  opacity: 0;
+}
+.plough [data-on] .plough-flare {
+  animation: none;
+  opacity: 1;
+  scale: 1.5;
+  transition: scale var(--dur-base) var(--ease-north), opacity var(--dur-base) var(--ease-north);
+}
+.plough [data-on] text {
+  fill: var(--foreground);
+}
+.plough-hit:focus-visible {
+  box-shadow: 0 0 0 2px var(--background), 0 0 0 4px color-mix(in oklab, var(--ring) 70%, transparent);
+}
+.plough-pop {
+  border-color: color-mix(in oklab, var(--primary) 32%, var(--border));
+  box-shadow: 0 24px 48px -20px rgb(0 0 0 / 0.75);
+}
 @media (prefers-reduced-motion: no-preference) {
   .plough-star,
   .plough-polaris {
@@ -703,6 +612,12 @@ body > main {
   }
   .plough-dust-twinkle {
     animation: plough-twinkle 5s ease-in-out var(--d, 0ms) infinite;
+  }
+  .plough-pop {
+    animation: cmap-pop 320ms var(--ease-north) both;
+  }
+  .plough-pop[data-east] {
+    animation-name: cmap-pop-east;
   }
   /* Off screen, the loops hold still. */
   .plough-live:not([data-live]) :is(.plough-trail, .plough-flare, .plough-dust-twinkle) {
@@ -792,31 +707,87 @@ body > main {
 .cmap-hit:focus-visible {
   box-shadow: 0 0 0 2px var(--background), 0 0 0 4px color-mix(in oklab, var(--ring) 70%, transparent);
 }
-/* The card's tie to its star: a hairline from the card's edge, level with the star. */
-.cmap-tie {
+/* Every sample star's soft light: a quiet sign that it opens. It breathes while the map is on
+   screen; the lit star's own halo takes over from it. */
+.cmap-breath {
+  opacity: 0.55;
+}
+.cmap-star[data-lit] .cmap-breath {
+  opacity: 0;
+}
+/* The leader from the star to its card: a ring just outside the star, a hairline to the card's
+   edge and a dot where it lands. Drawn west to east; mirrored for a card on the star's west. */
+.cmap-lead {
   position: absolute;
-  top: 22px;
-  left: -22px;
-  width: 22px;
-  height: 1px;
-  background: color-mix(in oklab, var(--primary) 55%, transparent);
+  top: 0;
+  left: calc(-1 * 60px);
+  overflow: visible;
+  pointer-events: none;
 }
-.cmap-pop[data-east] .cmap-tie {
+.cmap-pop[data-east] .cmap-lead {
   left: auto;
-  right: -22px;
+  right: calc(-1 * 60px);
+  scale: -1 1;
 }
-.cmap-pop[data-low] .cmap-tie {
+.cmap-pop[data-low] .cmap-lead {
   top: auto;
-  bottom: 22px;
+  bottom: 0;
 }
-.cmap-pop .cmap-card {
-  border-color: color-mix(in oklab, var(--primary) 30%, var(--border));
-  box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.6);
+.cmap-lead-ring {
+  fill: none;
+  stroke: color-mix(in oklab, var(--primary) 45%, transparent);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
 }
+.cmap-lead-line {
+  stroke: color-mix(in oklab, var(--primary) 75%, transparent);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+}
+.cmap-lead-dot {
+  fill: var(--primary);
+}
+/* The sample's card: solid night, a star-chart frame. A faint wash of the sky at its top, a
+   hairline of the aurora's green along its top edge, and registration ticks in two corners. */
 .cmap-card {
+  background:
+    linear-gradient(180deg, color-mix(in oklab, var(--primary) 7%, var(--card)) 0%, var(--card) 45%) padding-box,
+    var(--card);
+  border-color: color-mix(in oklab, var(--foreground) 14%, transparent);
   transition:
     opacity var(--dur-base) var(--ease-north),
     border-color var(--dur-base) var(--ease-north);
+}
+.cmap-card::before,
+.cmap-card::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+.cmap-card::before {
+  inset: -1px 1.25rem auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--primary) 80%, transparent), transparent);
+}
+.cmap-card::after {
+  inset: 7px;
+  border-radius: 0.75rem;
+  background:
+    linear-gradient(var(--primary), var(--primary)) top left / 7px 1px no-repeat,
+    linear-gradient(var(--primary), var(--primary)) top left / 1px 7px no-repeat,
+    linear-gradient(var(--primary), var(--primary)) bottom right / 7px 1px no-repeat,
+    linear-gradient(var(--primary), var(--primary)) bottom right / 1px 7px no-repeat;
+  opacity: 0.45;
+}
+.cmap-pop .cmap-card {
+  border-color: color-mix(in oklab, var(--primary) 32%, var(--border));
+  box-shadow: 0 24px 48px -20px rgb(0 0 0 / 0.75);
+}
+.cmap-card[data-open] .cmap-chev {
+  rotate: 180deg;
+}
+.cmap-chev {
+  transition: rotate var(--dur-quick) var(--ease-north);
 }
 /* On phones the neighbouring cards peek in, quieter than the one in the middle. */
 .cmap-track .cmap-card:not([data-active]) {
@@ -832,6 +803,14 @@ body > main {
 }
 .cmap[data-running] .cmap-progress {
   animation-play-state: running;
+}
+@keyframes cmap-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes cmap-breathe {
+  0%, 100% { opacity: 0.3; scale: 0.85; }
+  50% { opacity: 0.85; scale: 1.1; }
 }
 @keyframes cmap-progress {
   to { scale: 1 1; }
@@ -852,8 +831,24 @@ body > main {
   .cmap-pop[data-east] .cmap-card {
     animation-name: cmap-pop-east;
   }
-  .cmap-pop .cmap-tie {
-    animation: plough-fade 360ms var(--ease-north) both;
+  .cmap-pop .cmap-lead-line {
+    stroke-dasharray: 1;
+    animation: cmap-draw 420ms var(--ease-north) both;
+  }
+  .cmap-pop .cmap-lead-ring,
+  .cmap-pop .cmap-lead-dot {
+    animation: plough-fade 420ms var(--ease-north) both;
+  }
+  .cmap-pop .cmap-lead-dot {
+    animation-delay: 300ms;
+  }
+  .cmap-card[data-open] .cmap-more {
+    animation: plough-fade 320ms var(--ease-north) both;
+  }
+  .cmap[data-live] .cmap-breath {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: cmap-breathe 3.6s ease-in-out var(--d, 0ms) infinite;
   }
   .cmap-halo {
     transform-box: fill-box;

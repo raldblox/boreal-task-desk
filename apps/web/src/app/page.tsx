@@ -1,6 +1,6 @@
 import { POLICY } from "@boreal/core";
 import type { Metadata } from "next";
-import { ArrowRight, Banknote, Gavel, Lock, MapPin, PenLine, Scale, ScanSearch, ShieldCheck, Webhook } from "lucide-react";
+import { ArrowRight, Gavel, ScanSearch, ShieldCheck, Webhook } from "lucide-react";
 
 import { A2aMark, ClaudeLogo, HermesIcon, HermesLogo, McpMark } from "@/components/brand-logos";
 import { NightBackdrop } from "@/components/night-backdrop";
@@ -8,7 +8,7 @@ import { ClosingBand } from "@/components/closing-band";
 import { ConstellationMap } from "@/components/constellation-map";
 import { InView } from "@/components/in-view";
 import { Container, Cta, Kicker, MoreLink, Section, SectionHead } from "@/components/page";
-import { PloughArt } from "@/components/plough-art";
+import { Needles, PloughArt, type PloughStage } from "@/components/plough-art";
 import { RuleRef } from "@/components/rule-refs";
 import { SITE } from "@/content/agent-guide";
 import { WORK_SKY } from "@/content/constellations";
@@ -134,48 +134,102 @@ function doors(concordium: boolean): Door[] {
   return out;
 }
 
-/* ---------------------------------------------------------------- how it settles */
+/* ---------------------------------------------------------------- the stages (the hero's chart) */
 
-// Each step names who acts, so the page shows the relationships, not just the order. The bodies
-// are kept to about the same length, so the six read as one even row.
-const STEPS = [
-  {
-    who: "You, or your agent",
-    title: "Brief",
-    icon: PenLine,
-    body: "What to verify, the criteria it must meet, the pay and a deadline.",
-  },
-  {
-    who: "You, or your agent",
-    title: "Fund",
-    icon: Lock,
-    body: "Pay plus one fee, held up front. Nothing is screened before.",
-  },
-  {
-    who: "boreal.work",
-    title: "Screen",
-    icon: ShieldCheck,
-    body: "Checked against the rulebook. A refused brief is released in full.",
-  },
+// What happens at each of the Plough's stars, then at the North Star: the hero's chart opens these
+// on hover or focus (components/plough-art.tsx). Numbers come from POLICY.
+const STAGES: PloughStage[] = [
+  { who: "You, or your agent", body: "Say what to check, what counts as done, the pay and a deadline. Those criteria are fixed from here on." },
+  { who: "You, or your agent", body: "The pay and one fee are held up front. Nothing is screened, by a person or an AI, until the money is held." },
+  { who: "boreal.work", body: "Checked against the public rulebook. A brief that needs work comes back for edits; a refused one is released in full." },
   {
     who: "A verified person",
-    title: "Verify",
-    icon: MapPin,
-    body: `Claimed by one verified person, with ${HOURS(POLICY.claimDurationMs)} hours to return the evidence.`,
+    body: `One verified person claims it and has ${HOURS(POLICY.claimDurationMs)} hours. If they let it go, it opens again for someone else.`,
   },
-  {
-    who: "The reviewer",
-    title: "Verdict",
-    icon: Scale,
-    body: "Judged on the criteria alone. Every fail names the rule it rests on.",
-  },
+  { who: "The verified person", body: "They go and look, or work from a screen, and send back what the task asks for. Photos carry the task's challenge word." },
+  { who: "The reviewer", body: "Each criterion is judged met or not met, on the evidence alone. A fail names the rule it rests on." },
   {
     who: "Settlement",
-    title: "Settle",
-    icon: Banknote,
-    body: `Paid on your pass, or once the ${HOURS(POLICY.objectionWindowMs)}-hour dispute window closes.`,
+    body: `A pass is paid when you accept it, or once the ${HOURS(POLICY.objectionWindowMs)}-hour window to dispute closes. Either side can dispute once.`,
   },
+  { who: "The verified person", body: "They keep all of the pay. Every step leaves a record anyone can check." },
 ];
+
+/* ---------------------------------------------------------------- how it ends */
+
+// "How it works" answers the question the hero's chart doesn't: what happens to the money in each
+// way a task can end. Each ending branches off the path at the stage where it happens (the glyph),
+// and says who gets what. Facts from packages/core (transitions) and packages/desk (money.ts).
+const PATH_STAGES = ["Fund", "Screen", "Claim", "Evidence", "Verdict"] as const;
+
+const ENDINGS = [
+  {
+    at: 1,
+    when: "At screening",
+    title: "The brief breaks a rule",
+    body: "It is refused, and the money is released in full. No worker ever saw it.",
+    tone: "back",
+    rule: null,
+  },
+  {
+    at: 2,
+    when: "By the deadline",
+    title: "Nobody delivers in time",
+    body: "A lapsed claim reopens the task for someone else. At the deadline, everything comes back to you.",
+    tone: "back",
+    rule: null,
+  },
+  {
+    at: 4,
+    when: "At the verdict",
+    title: "It passes",
+    body: `The person is paid all of the pay, when you accept or once the ${HOURS(POLICY.objectionWindowMs)}-hour window closes.`,
+    tone: "paid",
+    rule: "R5.4",
+  },
+  {
+    at: 4,
+    when: "At the verdict",
+    title: "It fails",
+    body: "The fail names the rule and the criterion missed. The pay and the fee come back; only the review is paid for.",
+    tone: "back",
+    rule: "R5.3",
+  },
+  {
+    at: 4,
+    when: `Within ${HOURS(POLICY.objectionWindowMs)} hours`,
+    title: "Someone disputes it",
+    body: "Either side, once. A panel of two decides: the AI votes, and a person has the last word.",
+    tone: "panel",
+    rule: "R6.1",
+  },
+] as const;
+
+/** A small star chart of the path: lit up to where this ending branches off, then down to it. */
+function EndingGlyph({ at, tone, dispute }: { at: number; tone: "back" | "paid" | "panel"; dispute?: boolean }) {
+  const xs = PATH_STAGES.map((_, i) => 14 + i * 43);
+  const bx = xs[at];
+  const ex = dispute ? bx - 30 : Math.min(bx + 30, 214);
+  const ey = 58;
+  return (
+    <svg viewBox="0 0 228 72" className="ending-glyph h-auto w-full max-w-60 overflow-visible" aria-hidden focusable="false">
+      <line x1={xs[0]} y1={20} x2={xs[xs.length - 1]} y2={20} className="stroke-foreground/15" strokeWidth={1} strokeDasharray="1 4" strokeLinecap="round" />
+      <line x1={xs[0]} y1={20} x2={bx} y2={20} className="ending-lit stroke-primary/70" strokeWidth={1.25} strokeLinecap="round" pathLength={1} />
+      <path d={`M${bx} 20 C ${bx} ${ey - 10}, ${ex} ${ey - 18}, ${ex} ${ey}`} className="ending-branch stroke-primary/70" fill="none" strokeWidth={1.25} strokeLinecap="round" pathLength={1} />
+      {xs.map((x, i) => (
+        <g key={i} className={i <= at ? "text-foreground" : "text-foreground/25"}>
+          <Needles x={x} y={20} r={i === at ? 6 : 4} />
+        </g>
+      ))}
+      <g className={tone === "paid" ? "text-primary" : "text-foreground"}>
+        <circle cx={ex} cy={ey} r={11} className="fill-none stroke-current" strokeOpacity={0.35} strokeWidth={0.8} strokeDasharray={tone === "panel" ? "2 3" : undefined} />
+        <Needles x={ex} y={ey} r={7} />
+      </g>
+    </svg>
+  );
+}
+
+const TONE_LABEL = { back: "Money back to you", paid: "Paid to the person", panel: "A person decides" } as const;
 
 /* ---------------------------------------------------------------- guarantees */
 
@@ -255,7 +309,7 @@ export default function Home() {
           </div>
           {/* The picture: the Plough, a task's seven stages, pointing to where the pay lands. */}
           <InView live className="plough-live hidden w-full justify-self-end lg:block lg:w-[112%] lg:-translate-y-28">
-            <PloughArt className="rise-in [--i:3]" />
+            <PloughArt className="rise-in [--i:3]" stages={STAGES} />
           </InView>
         </Container>
       </section>
@@ -356,44 +410,35 @@ export default function Home() {
         </ul>
       </Section>
 
-      {/* How it settles */}
+      {/* How it ends: the hero's chart shows the path; this shows every way off it, and where the
+          money goes each time. */}
       <Section
         kicker="How it works"
-        title="From brief to settlement, in six steps."
+        title="Every way a task can end, settled before it starts."
         action={<MoreLink href="/rules">Read the rulebook</MoreLink>}
       >
-        {/* One journey, from posted to paid: a single track through six stops. When it comes on
-            screen a token (a needle on its side) travels it, lighting each stop as it arrives, then
-            goes round again (globals.css, "the journey"). Across on wide screens, down on phones. */}
-        <InView className="journey relative rounded-3xl border bg-background/45 px-5 py-8 sm:px-8 lg:px-4 lg:py-10" threshold={0.35}>
-          <div aria-hidden className="journey-rail">
-            <span className="journey-track" />
-            <span className="journey-fill" />
-            <span className="journey-runner">
-              <svg viewBox="0 0 17.5 3" className="journey-token" aria-hidden>
-                <path d="M0 1.5L10.5 0L17.5 1.5L10.5 3Z" fill="currentColor" />
-              </svg>
-            </span>
-          </div>
-          <ol className="relative grid auto-rows-fr gap-0 lg:grid-cols-6">
-            {STEPS.map(({ who, title, icon: Icon, body }, i) => (
-              <li key={title} className="journey-step" style={{ "--i": i } as React.CSSProperties}>
-                <span aria-hidden className="journey-node">
-                  <span className="journey-lit" />
-                  <Icon className="journey-icon size-5" />
+        <div className="flex flex-col gap-6">
+          <p className="max-w-[62ch] leading-relaxed text-muted-foreground">
+            The money is held before anyone sees a task, and each ending already says where it goes. Along the top of each: fund, screen,
+            claim, evidence, verdict, and where this ending leaves the path.
+          </p>
+          <ol className="reveal-list grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-5">
+            {ENDINGS.map(({ at, when, title, body, tone, rule }, i) => (
+              <li key={title} className="ending flex flex-col gap-4 bg-background/85 p-5 sm:p-6" style={{ "--i": i } as React.CSSProperties}>
+                <EndingGlyph at={at} tone={tone} dispute={tone === "panel"} />
+                <span className="flex items-center justify-between font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">
+                  {when}
+                  {rule && <RuleRef id={rule} />}
                 </span>
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-medium text-primary">{who}</span>
-                  <h3 className="journey-title flex items-baseline gap-2 text-lg font-normal tracking-tight lg:justify-center">
-                    <span className="text-sm tabular-nums text-muted-foreground">{i + 1}</span>
-                    {title}
-                  </h3>
-                  <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
-                </div>
+                <h3 className="text-lg leading-snug font-normal tracking-tight text-balance">{title}</h3>
+                <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
+                <span className={`mt-auto font-mono text-[11px] tracking-[0.14em] uppercase ${tone === "paid" ? "text-primary" : "text-foreground/80"}`}>
+                  {TONE_LABEL[tone]}
+                </span>
               </li>
             ))}
           </ol>
-        </InView>
+        </div>
       </Section>
 
       {/* Guarantees: what holds for every task, enforced in code. Live numbers are on /trust. */}

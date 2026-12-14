@@ -52,6 +52,8 @@ export type Constellation = Shape & {
   id: string;
   name: string;
   kind: TaskKindLabel;
+  /** The moment someone needs this kind of work, as the card's opening line: "When you can't be there to see it." */
+  when: string;
   /** One per point, in the same order; the first is the figure's featured sample. */
   tasks: MapTask[];
 };
@@ -66,56 +68,56 @@ const inPerson = (title: (typeof USE_CASES)[number]["title"]): MapTask => {
 };
 const t = (title: string, brief: string, pay: number, stake?: string): MapTask => ({ title, brief, pay, stake });
 
-const fig = (shape: ShapeId, id: string, name: string, kind: TaskKindLabel, tasks: MapTask[]): Constellation => {
+const fig = (shape: ShapeId, id: string, name: string, kind: TaskKindLabel, when: string, tasks: MapTask[]): Constellation => {
   const s = SHAPES[shape];
   if (tasks.length !== s.points.length) throw new Error(`constellation ${id}: ${tasks.length} samples for ${s.points.length} stars`);
-  return { ...s, id, name, kind, tasks };
+  return { ...s, id, name, kind, when, tasks };
 };
 
 /** For people looking for work (home, /opportunities): remote work across the top, in person below. */
 export const WORK_SKY: Constellation[] = [
-  fig("a", "judge", "Judge and compare", "Remote", [
+  fig("a", "judge", "Judge and compare", "Remote", "When only a person can say which is better.", [
     remote("Judge or compare"),
     remote("Give a human opinion"),
     t("Pick the most trustworthy photo", "Three photos of one product: which would you trust to buy from, and why.", 150),
     t("Does the translation read naturally", "A short paragraph, read as a native speaker would, with what sounds off.", 200),
     t("Rank five replies", "Five short answers to one question, from clearest to least clear.", 200),
   ]),
-  fig("b", "look-up", "Look it up", "Remote", [
+  fig("b", "look-up", "Look it up", "Remote", "When the answer is out there and nobody has time to find it.", [
     remote("Check something online"),
     t("Copy a returns policy", "The policy exactly as a shop's own page states it, with the link.", 100),
     t("Confirm a registration number", "A company's number, checked against the public register.", 150),
     t("Compare one price on three sites", "The listed price of one item on three named sites, with links.", 150),
     t("Is the event still on", "Whether a public event page still shows the date it was given.", 100),
   ]),
-  fig("c", "transcribe", "Transcribe", "Remote", [
+  fig("c", "transcribe", "Transcribe", "Remote", "When it's written down, just not anywhere you can use it.", [
     remote("Transcribe"),
     t("A handwritten receipt", "Every line typed out as written, totals included.", 200),
     t("A one-minute voice note", "Word for word, with unclear words marked.", 250),
     t("A photographed menu", "Every item and price, in the order printed.", 300),
     t("A scanned form", "The filled-in fields copied into a given template.", 250),
   ]),
-  fig("d", "sort", "Sort", "Remote", [
+  fig("d", "sort", "Sort", "Remote", "When a pile needs a person's eye, one item at a time.", [
     remote("Sort into categories"),
     t("Tag product titles", "Fifty titles, each given one category from a set list.", 300),
     t("Spot the complaints", "Thirty customer messages: mark the ones that complain.", 200),
     t("Is the sign legible", "Forty photos, grouped by whether the sign can be read.", 250),
     t("Flag duplicate addresses", "A list of a hundred addresses, with the repeats marked.", 300),
   ]),
-  fig("e", "places", "Places", "In person", [
+  fig("e", "places", "Places", "In person", "When you can't be there to see it yourself.", [
     inPerson("Supplier existence"),
     inPerson("Hours, permits and signage"),
     t("Open at this address", "Whether the business is trading, with a photo of the entrance.", 400),
     t("Step-free entrance", "Whether there's a working ramp or level way in.", 400),
   ]),
-  fig("f", "shelves", "Shelves", "In person", [
+  fig("f", "shelves", "Shelves", "In person", "When the price online may not be the price on the shelf.", [
     inPerson("Shelf price and stock"),
     t("Is it on the shelf", "A named product: there or not, and how many facings.", 400),
     t("A promotion display", "A photo of the display as it stands today.", 350),
     t("Five staples, one store", "The shelf price of five listed everyday items.", 500),
     t("Is the offer honoured", "Whether the advertised price is charged at the till.", 500),
   ]),
-  fig("g", "sites", "Sites and service", "In person", [
+  fig("g", "sites", "Sites and service", "In person", "When you're paying for work you can't go and see.", [
     inPerson("Construction progress"),
     inPerson("Service levels"),
     t("Equipment installed", "Delivered equipment: fitted, switched on, in photos.", 800),
@@ -127,41 +129,41 @@ export const WORK_SKY: Constellation[] = [
 
 /** For businesses (/business): what can be checked, each with the decision it protects. */
 export const CHECK_SKY: Constellation[] = [
-  fig("a", "judgment", "A person's judgment", "Remote", [
+  fig("a", "judgment", "A person's judgment", "Remote", "When a model's guess isn't good enough to act on.", [
     inPerson("A human judgment"),
     t("Listing matches the photos", "Do the words describe what the pictures show.", 200, "Cuts returns"),
     t("A reply before it's sent", "Is the answer polite, complete and correct.", 150, "Checks a reply before it ships"),
     t("Which draft reads clearer", "Two versions of one message, compared, with reasons.", 150, "Picks a campaign"),
     t("A translated label", "Does it read right to a native speaker.", 200, "Avoids reprinting labels"),
   ]),
-  fig("b", "suppliers", "Suppliers", "In person", [
+  fig("b", "suppliers", "Suppliers", "In person", "Before you pay a supplier you've never met.", [
     inPerson("Supplier existence"),
     t("A signed gate", "The company's name on the premises, photographed.", 500, "Confirms a new vendor"),
     t("Stock as invoiced", "The pallets on site, counted against the invoice.", 800, "Releases a payment"),
     t("A real warehouse", "The address is a working warehouse, not a mailbox.", 600, "Stops a fake-vendor fraud"),
     t("Labels before shipping", "The goods' labels, photographed before they leave.", 500, "Checks an order before it ships"),
   ]),
-  fig("c", "listings", "Listings", "In person", [
+  fig("c", "listings", "Listings", "In person", "When your listings may be out of date.", [
     inPerson("Hours, permits and signage"),
     t("The phone is answered", "The listed number, called in opening hours.", 150, "Cleans a lead list"),
     t("Menu online and on the wall", "Do the two match, item by item.", 250, "Fixes a listing"),
     t("Still trading here", "The business is open at the listed address.", 300, "Removes dead listings"),
     t("Permit on display", "The required permit, posted where it should be.", 300, "Supports a compliance check"),
   ]),
-  fig("d", "service", "Service", "In person", [
+  fig("d", "service", "Service", "In person", "When you can't stand in every branch.", [
     inPerson("Service levels"),
     t("A receipt offered", "A paying visit: was a receipt given unasked.", 500, "Checks a franchise standard"),
     t("Time to a greeting", "From the door to the first word from staff.", 400, "Measures staff cover"),
     t("A clean, stocked restroom", "As a customer finds it, at a set hour.", 400, "Audits a site standard"),
     t("The offer at the till", "Is the advertised price the one charged.", 500, "Tests a promotion"),
   ]),
-  fig("e", "pricing", "Pricing", "In person", [
+  fig("e", "pricing", "Pricing", "In person", "When you price against shelves you can't see.", [
     inPerson("Shelf price and stock"),
     t("Competitor prices", "Five rival products, priced in one store.", 500, "Feeds a price index"),
     t("Where our product sits", "On the shelf or not, and at what height.", 400, "Checks a retail deal"),
     t("A paid display", "The promotion display, up as agreed.", 350, "Verifies paid placement"),
   ]),
-  fig("g", "progress", "Progress", "In person", [
+  fig("g", "progress", "Progress", "In person", "Before you release a payment for work on site.", [
     inPerson("Construction progress"),
     t("Equipment installed", "Fitted and switched on, in photos.", 800, "Releases a final payment"),
     t("Windows on every floor", "Each floor's openings, filled or not.", 800, "Gates a milestone"),

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, ChevronLeft, ChevronRight, MapPin, Monitor, Pause, Play } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, MapPin, Monitor, Pause, Play } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
@@ -13,14 +13,18 @@ import { cn } from "@/lib/utils";
  * Open work as a night sky (globals.css, "the constellation map"). Each figure is a kind of work and
  * every star in it is a sample task of that kind.
  *
- *   - Wide screens: the sky fills the screen. Hover or focus any star and its card opens beside it,
- *     joined by a short hairline; its figure brightens. A slow tour lights each figure's featured
- *     star in turn, with a progress line and previous, pause and next. The stars are one keyboard
- *     stop: arrow keys move between them, Tab goes on to the open card's link.
+ *   - Wide screens: the sky fills the screen. Every sample star glows softly, so it reads as
+ *     something to point at. Hover or focus one and its card opens beside it, joined to the star by
+ *     a leader line; its figure brightens. A tour lights each figure's featured star in turn, with
+ *     a progress line and previous, pause and next. The stars are one keyboard stop: arrow keys
+ *     move between them, Tab goes on to the open card.
  *   - Phones: the sky is a picture above a row of every sample's card that you swipe; the figure of
  *     the card in the middle lights up.
- *   - The tour holds while the pointer or keyboard focus is on the map, off screen and in a
- *     background tab, and starts paused for people who ask for less motion.
+ *   - The tour always plays. It holds only while the pointer rests on a star or its card, while
+ *     keyboard focus is in the map, a few seconds after a swipe, and off screen or in a background
+ *     tab; then it carries on. The pause button is the one way to stop it (WCAG 2.2.2). For people
+ *     who ask for less motion it still moves on, but nothing glides or twinkles.
+ *   - A card opens short: the moment someone needs this, the task and its pay. "Details" expands it.
  *   - The section has fixed proportions from the first paint: nothing shifts.
  */
 
@@ -41,6 +45,9 @@ const DUST = (() => {
 })();
 
 const DWELL_MS = 6500;
+/** How far the card stands from its star, and how far down the card the leader meets it (px). */
+const LEAD = 60;
+const TIE_Y = 30;
 
 const KIND_ICON = { Remote: Monitor, "In person": MapPin } satisfies Record<TaskKindLabel, typeof Monitor>;
 
@@ -69,12 +76,14 @@ export function ConstellationMap({
 
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
+  // The pointer resting on a star or the open card (not just anywhere on this full-screen section).
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [touching, setTouching] = useState(false);
   const [onScreen, setOnScreen] = useState(false);
   const [seen, setSeen] = useState(false);
   const [pageHidden, setPageHidden] = useState(false);
-  const running = !paused && !hovered && !focused && onScreen && !pageHidden;
+  const running = !paused && !hovered && !focused && !touching && onScreen && !pageHidden;
 
   const rootRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -84,12 +93,22 @@ export function ConstellationMap({
   const pending = useRef<number | null>(null);
   const pendingTimer = useRef<number | undefined>(undefined);
   const smooth = useRef(true);
+  const touchTimer = useRef<number | undefined>(undefined);
 
-  // Less motion: start paused, and move the row without gliding.
+  // Less motion: the tour still moves on, but the phone row jumps instead of gliding.
   useEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-    smooth.current = !reduce.matches;
-    if (reduce.matches) setPaused(true);
+    smooth.current = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return () => window.clearTimeout(touchTimer.current);
+  }, []);
+
+  /** A swipe holds the tour; it carries on a few seconds after the finger lifts. */
+  const holdForTouch = useCallback(() => {
+    window.clearTimeout(touchTimer.current);
+    setTouching(true);
+  }, []);
+  const releaseTouch = useCallback(() => {
+    window.clearTimeout(touchTimer.current);
+    touchTimer.current = window.setTimeout(() => setTouching(false), 4000);
   }, []);
 
   // On screen (the tour runs, the stars twinkle) and seen once (the figures draw in).
@@ -167,6 +186,8 @@ export function ConstellationMap({
     };
     const onScrollEnd = () => {
       pending.current = null;
+      // A swipe's momentum has settled: the tour carries on a few seconds later.
+      releaseTouch();
     };
     track.addEventListener("scroll", onScroll, { passive: true });
     track.addEventListener("scrollend", onScrollEnd);
@@ -175,7 +196,7 @@ export function ConstellationMap({
       track.removeEventListener("scrollend", onScrollEnd);
       cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [releaseTouch]);
 
   // The stars are one keyboard stop: arrows move through them in order, Home and End jump.
   const onStarKey = (e: React.KeyboardEvent, i: number) => {
@@ -211,8 +232,6 @@ export function ConstellationMap({
       data-seen={seen || undefined}
       data-live={onScreen || undefined}
       className={cn("cmap flex min-h-[calc(100svh-var(--header-h))] flex-col justify-center gap-6 py-12 lg:h-[calc(100svh-var(--header-h))] lg:gap-4 lg:py-10", className)}
-      onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(true)}
-      onPointerLeave={(e) => e.pointerType === "mouse" && setHovered(false)}
       // Keyboard focus holds the tour; a mouse click on a control doesn't (the pointer already does).
       onFocus={(e) => e.target.matches(":focus-visible") && setFocused(true)}
       onBlur={(e) => {
@@ -230,6 +249,11 @@ export function ConstellationMap({
               <radialGradient id="cmap-glow">
                 <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.5" />
                 <stop offset="55%" stopColor="var(--primary)" stopOpacity="0.1" />
+                <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
+              </radialGradient>
+              <radialGradient id="cmap-soft">
+                <stop offset="0%" stopColor="var(--foreground)" stopOpacity="0.45" />
+                <stop offset="40%" stopColor="var(--primary)" stopOpacity="0.14" />
                 <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
               </radialGradient>
             </defs>
@@ -268,7 +292,9 @@ export function ConstellationMap({
                   {c.points.map(([x, y], pi) => {
                     const lit = on && pi === stop.index;
                     return (
-                      <g key={pi} className="cmap-star" data-lit={lit || undefined}>
+                      <g key={pi} className="cmap-star" data-lit={lit || undefined} style={{ "--d": `${((ci * 7 + pi * 3) % 11) * 410}ms` } as React.CSSProperties}>
+                        {/* Every sample star breathes a soft light: something to point at. */}
+                        <circle cx={x} cy={y} r={pi === 0 ? 20 : 15} fill="url(#cmap-soft)" className="cmap-breath" />
                         {lit && (
                           <g key={`halo-${active}`} className="cmap-halo">
                             <circle cx={x} cy={y} r={36} fill="url(#cmap-glow)" />
@@ -276,7 +302,7 @@ export function ConstellationMap({
                           </g>
                         )}
                         <g className={lit ? "text-primary" : "text-foreground"}>
-                          <Needles x={x} y={y} r={lit ? 10 : pi === 0 ? 8 : 5.5} />
+                          <Needles x={x} y={y} r={lit ? 11 : pi === 0 ? 8.5 : 6.5} />
                         </g>
                       </g>
                     );
@@ -305,7 +331,12 @@ export function ConstellationMap({
                   aria-label={`${s.task.title}. ${c.name}, ${c.kind.toLowerCase()}, ${moneyParts(s.task.pay).main} estimated. Example.`}
                   aria-controls={cardId}
                   aria-current={i === active || undefined}
-                  onPointerEnter={(e) => e.pointerType === "mouse" && setActive(i)}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== "mouse") return;
+                    setActive(i);
+                    setHovered(true);
+                  }}
+                  onPointerLeave={(e) => e.pointerType === "mouse" && setHovered(false)}
                   onFocus={() => setActive(i)}
                   onClick={() => setActive(i)}
                   onKeyDown={(e) => onStarKey(e, i)}
@@ -324,11 +355,18 @@ export function ConstellationMap({
             data-east={east || undefined}
             data-low={low || undefined}
             style={{
-              ...(east ? { right: `calc(${px100(1 - px)}% + 26px)` } : { left: `calc(${px100(px)}% + 26px)` }),
-              ...(low ? { bottom: `calc(${px100(1 - py)}% - 22px)` } : { top: `calc(${px100(py)}% - 22px)` }),
+              ...(east ? { right: `calc(${px100(1 - px)}% + ${LEAD}px)` } : { left: `calc(${px100(px)}% + ${LEAD}px)` }),
+              ...(low ? { bottom: `calc(${px100(1 - py)}% - ${TIE_Y}px)` } : { top: `calc(${px100(py)}% - ${TIE_Y}px)` }),
             }}
+            onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(true)}
+            onPointerLeave={(e) => e.pointerType === "mouse" && setHovered(false)}
           >
-            <span aria-hidden className="cmap-tie" />
+            {/* The leader: from just outside the star's ring to the card's edge, ending in a dot. */}
+            <svg aria-hidden className="cmap-lead" width={LEAD} height={TIE_Y * 2} viewBox={`0 0 ${LEAD} ${TIE_Y * 2}`}>
+              <circle cx={0} cy={TIE_Y} r={19} className="cmap-lead-ring" />
+              <line x1={22} y1={TIE_Y} x2={LEAD} y2={TIE_Y} pathLength={1} className="cmap-lead-line" />
+              <circle cx={LEAD} cy={TIE_Y} r={2.5} className="cmap-lead-dot" />
+            </svg>
             <SampleCard id={cardId} stop={stop} sky={sky} links={links} />
           </div>
         </div>
@@ -337,8 +375,10 @@ export function ConstellationMap({
       {/* Phones: every sample's card in a row you swipe. */}
       <div
         ref={trackRef}
-        className="cmap-track relative -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-5 sm:-mx-8 sm:px-8 lg:hidden"
-        onPointerDown={(e) => e.pointerType === "touch" && setPaused(true)}
+        className="cmap-track relative -mx-5 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto overscroll-x-contain px-5 sm:-mx-8 sm:px-8 lg:hidden"
+        onPointerDown={(e) => e.pointerType !== "mouse" && holdForTouch()}
+        onPointerUp={(e) => e.pointerType !== "mouse" && releaseTouch()}
+        onPointerCancel={releaseTouch}
       >
         {stops.map((s, i) => (
           <SampleCard
@@ -415,10 +455,13 @@ function SampleCard({
   slide?: string;
   className?: string;
 }) {
+  const [open, setOpen] = useState(false);
+  const detailsId = useId();
   const c = sky[stop.constellation];
   const Icon = KIND_ICON[c.kind];
   const link = links[c.kind];
   const pay = moneyParts(stop.task.pay);
+  const offRow = Boolean(slide && !active);
   return (
     <article
       ref={ref}
@@ -427,34 +470,55 @@ function SampleCard({
       aria-roledescription={slide ? "slide" : undefined}
       aria-label={slide}
       data-active={active || undefined}
-      className={cn("cmap-card flex flex-col gap-4 rounded-2xl border bg-card/90 p-5 backdrop-blur-sm", className)}
+      data-open={open || undefined}
+      className={cn("cmap-card relative flex flex-col rounded-2xl border p-5", className)}
     >
-      <div className="flex items-center justify-between gap-3 text-xs">
-        <span className="flex items-center gap-2 font-mono font-medium tracking-[0.12em] text-muted-foreground uppercase">
+      <div className="flex items-center justify-between gap-3 font-mono text-[11px] tracking-[0.14em] uppercase">
+        <span className="flex items-center gap-2 text-muted-foreground">
           <Icon className="size-3.5 text-primary" aria-hidden />
           {c.name}
         </span>
-        <span className="rounded-full border px-2 py-0.5 text-muted-foreground">Example</span>
+        <span className="text-muted-foreground/80">Example</span>
       </div>
-      <div className="flex flex-1 flex-col gap-3">
-        <div className="flex items-start justify-between gap-4">
-          <h3 className="text-lg leading-snug font-normal tracking-tight">{stop.task.title}</h3>
-          <p className="flex shrink-0 items-baseline gap-1.5">
-            <span className="text-2xl font-light tracking-[-0.025em] tabular-nums text-primary">{pay.main}</span>
-            <span className="font-mono text-xs text-muted-foreground">{pay.aside ? `${pay.aside} est.` : "est."}</span>
-          </p>
+      {/* The moment someone needs it, first: that is what the card is for. */}
+      <p className="mt-4 text-[15px] leading-snug text-balance text-foreground">{c.when}</p>
+      <div className="mt-4 flex items-end justify-between gap-4 border-t border-dashed border-foreground/15 pt-4">
+        <h3 className="text-sm leading-snug font-normal text-muted-foreground">{stop.task.title}</h3>
+        <p className="flex shrink-0 items-baseline gap-1.5">
+          <span className="text-2xl leading-none font-light tracking-[-0.025em] tabular-nums text-primary">{pay.main}</span>
+          <span className="font-mono text-[11px] text-muted-foreground">{pay.aside ? `${pay.aside} est.` : "est."}</span>
+        </p>
+      </div>
+      <div id={detailsId} className="cmap-more" hidden={!open}>
+        <div className="flex flex-col gap-3 pt-4">
+          <p className="text-sm leading-relaxed text-foreground/85">{stop.task.brief}</p>
+          {stop.task.stake && (
+            <p className="flex items-baseline gap-2 text-sm text-foreground/85">
+              <span className="font-mono text-[11px] tracking-[0.14em] text-primary uppercase">Protects</span>
+              {stop.task.stake}
+            </p>
+          )}
+          <Link
+            href={link.href}
+            className="group inline-flex w-fit items-center gap-1.5 rounded-sm text-sm font-medium text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+            tabIndex={offRow ? -1 : undefined}
+          >
+            {link.label}
+            <ArrowRight className="size-4 transition-transform duration-300 ease-out group-hover:translate-x-0.5" aria-hidden />
+          </Link>
         </div>
-        <p className="text-sm leading-relaxed text-muted-foreground">{stop.task.brief}</p>
       </div>
-      {stop.task.stake && <p className="border-t pt-3 text-sm text-foreground/85">{stop.task.stake}</p>}
-      <Link
-        href={link.href}
-        className="group inline-flex w-fit items-center gap-1.5 rounded-sm text-sm font-medium text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-        tabIndex={slide && !active ? -1 : undefined}
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={detailsId}
+        tabIndex={offRow ? -1 : undefined}
+        onClick={() => setOpen((o) => !o)}
+        className="mt-3 -mb-1 inline-flex w-fit cursor-pointer items-center gap-1 rounded-sm py-1 font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40"
       >
-        {link.label}
-        <ArrowRight className="size-4 transition-transform duration-300 ease-out group-hover:translate-x-0.5" aria-hidden />
-      </Link>
+        {open ? "Less" : "Details"}
+        <ChevronDown className="cmap-chev size-3.5" aria-hidden />
+      </button>
     </article>
   );
 }
