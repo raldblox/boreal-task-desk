@@ -160,7 +160,7 @@ const STAGES: PloughStage[] = [
 // "How it works" answers the question the hero's chart doesn't: what happens to the money in each
 // way a task can end. Each ending branches off the path at the stage where it happens (the glyph),
 // and says who gets what. Facts from packages/core (transitions) and packages/desk (money.ts).
-const PATH_STAGES = ["Fund", "Screen", "Claim", "Evidence", "Verdict"] as const;
+const PATH_STAGES = ["Fund", "Screen", "Claim", "Proof", "Verdict"] as const;
 
 const ENDINGS = [
   {
@@ -205,30 +205,55 @@ const ENDINGS = [
   },
 ] as const;
 
-/** A small star chart of the path: lit up to where this ending branches off, then down to it. */
+/**
+ * A small star chart of the path, named stage by stage: lit up to where this ending leaves it,
+ * then a branch down to the ending's own star. On screen, a light runs the route from Fund to the
+ * ending and its star flares as it arrives, then the round starts again (globals.css, "how it
+ * ends"); under reduced motion it stands drawn.
+ */
 function EndingGlyph({ at, tone, dispute }: { at: number; tone: "back" | "paid" | "panel"; dispute?: boolean }) {
-  const xs = PATH_STAGES.map((_, i) => 14 + i * 43);
+  const xs = PATH_STAGES.map((_, i) => 18 + i * 46);
   const bx = xs[at];
-  const ex = dispute ? bx - 30 : Math.min(bx + 30, 214);
-  const ey = 58;
+  const ex = dispute ? bx - 34 : bx + 34;
+  const ey = 74;
+  const branch = `M${bx} 22 C ${bx} ${ey - 16}, ${ex} ${ey - 22}, ${ex} ${ey}`;
   return (
-    <svg viewBox="0 0 228 72" className="ending-glyph h-auto w-full max-w-60 overflow-visible" aria-hidden focusable="false">
-      <line x1={xs[0]} y1={20} x2={xs[xs.length - 1]} y2={20} className="stroke-foreground/15" strokeWidth={1} strokeDasharray="1 4" strokeLinecap="round" />
-      <line x1={xs[0]} y1={20} x2={bx} y2={20} className="ending-lit stroke-primary/70" strokeWidth={1.25} strokeLinecap="round" pathLength={1} />
-      <path d={`M${bx} 20 C ${bx} ${ey - 10}, ${ex} ${ey - 18}, ${ex} ${ey}`} className="ending-branch stroke-primary/70" fill="none" strokeWidth={1.25} strokeLinecap="round" pathLength={1} />
+    <svg viewBox="0 0 228 92" className="ending-glyph h-auto w-full max-w-64 overflow-visible" aria-hidden focusable="false">
+      {/* The whole path, faint; the part this ending travels, lit. */}
+      <line x1={xs[0]} y1={22} x2={xs[xs.length - 1]} y2={22} className="stroke-foreground/15" strokeWidth={1} strokeDasharray="1 4" strokeLinecap="round" />
+      <line x1={xs[0]} y1={22} x2={bx} y2={22} className="ending-lit stroke-primary/60" strokeWidth={1.25} strokeLinecap="round" pathLength={1} />
+      <path d={branch} className="ending-branch stroke-primary/60" fill="none" strokeWidth={1.25} strokeLinecap="round" pathLength={1} />
+      {/* The light that runs it. */}
+      <path d={`M${xs[0]} 22 L${bx} 22 C ${bx} ${ey - 16}, ${ex} ${ey - 22}, ${ex} ${ey}`} pathLength={1} className="ending-run stroke-primary" fill="none" strokeWidth={2.5} strokeLinecap="round" />
       {xs.map((x, i) => (
-        <g key={i} className={i <= at ? "text-foreground" : "text-foreground/25"}>
-          <Needles x={x} y={20} r={i === at ? 6 : 4} />
+        <g key={i}>
+          <g className={i <= at ? (i === at ? "text-primary" : "text-foreground") : "text-foreground/25"}>
+            <Needles x={x} y={22} r={i === at ? 6.5 : 4.5} />
+          </g>
+          <text x={x} y={7} textAnchor="middle" className={`font-mono text-[9px] tracking-[0.06em] uppercase ${i === at ? "fill-primary" : i < at ? "fill-muted-foreground" : "fill-muted-foreground/45"}`}>
+            {PATH_STAGES[i]}
+          </text>
         </g>
       ))}
-      <g className={tone === "paid" ? "text-primary" : "text-foreground"}>
-        <circle cx={ex} cy={ey} r={11} className="fill-none stroke-current" strokeOpacity={0.35} strokeWidth={0.8} strokeDasharray={tone === "panel" ? "2 3" : undefined} />
+      <g className={`ending-end ${tone === "paid" ? "text-primary" : "text-foreground"}`}>
+        <circle cx={ex} cy={ey} r={16} className="ending-flare fill-current" opacity={0} />
+        <circle cx={ex} cy={ey} r={11} className="fill-none stroke-current" strokeOpacity={0.4} strokeWidth={0.8} strokeDasharray={tone === "panel" ? "2 3" : undefined} />
         <Needles x={ex} y={ey} r={7} />
       </g>
+      {/* Where the money lands, beside the ending's star. */}
+      <text
+        x={ex < 150 ? ex + 17 : ex - 17}
+        y={ey + 3}
+        textAnchor={ex < 150 ? "start" : "end"}
+        className={`font-mono text-[9px] tracking-[0.06em] uppercase ${tone === "paid" ? "fill-primary" : "fill-foreground/75"}`}
+      >
+        {GLYPH_LABEL[tone]}
+      </text>
     </svg>
   );
 }
 
+const GLYPH_LABEL = { back: "Back to you", paid: "Paid out", panel: "Panel" } as const;
 const TONE_LABEL = { back: "Money back to you", paid: "Paid to the person", panel: "A person decides" } as const;
 
 /* ---------------------------------------------------------------- guarantees */
@@ -419,10 +444,10 @@ export default function Home() {
       >
         <div className="flex flex-col gap-6">
           <p className="max-w-[62ch] leading-relaxed text-muted-foreground">
-            The money is held before anyone sees a task, and each ending already says where it goes. Along the top of each: fund, screen,
-            claim, evidence, verdict, and where this ending leaves the path.
+            The money is held before anyone sees a task, and each ending already says where it goes. Each chart follows a task from
+            funding to the stage where that ending happens, and down to where the money lands.
           </p>
-          <ol className="reveal-list grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-5">
+          <InView as="ol" live className="endings reveal-list grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-5">
             {ENDINGS.map(({ at, when, title, body, tone, rule }, i) => (
               <li key={title} className="ending flex flex-col gap-4 bg-background/85 p-5 sm:p-6" style={{ "--i": i } as React.CSSProperties}>
                 <EndingGlyph at={at} tone={tone} dispute={tone === "panel"} />
@@ -437,7 +462,7 @@ export default function Home() {
                 </span>
               </li>
             ))}
-          </ol>
+          </InView>
         </div>
       </Section>
 

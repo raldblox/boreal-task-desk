@@ -150,14 +150,25 @@ export function PloughArt({ className = "", stages }: { className?: string; stag
             <stop offset="45%" stopColor="var(--primary)" stopOpacity="0.14" />
             <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
           </radialGradient>
+          {/* The chart's own sky fades out well inside the picture's edges, so its glow, circles
+              and stars never stop at a straight line against the aurora behind. */}
+          <radialGradient id="plough-vignette" cx="0.56" cy="0.46" r="0.56">
+            <stop offset="0%" stopColor="#fff" />
+            <stop offset="62%" stopColor="#fff" />
+            <stop offset="100%" stopColor="#000" />
+          </radialGradient>
+          <mask id="plough-sky-mask" maskUnits="userSpaceOnUse" x={-40} y={-40} width={640} height={500}>
+            <rect x={-40} y={-40} width={640} height={500} fill="url(#plough-vignette)" />
+          </mask>
           <radialGradient id="plough-white">
             <stop offset="0%" stopColor="var(--foreground)" stopOpacity="0.5" />
             <stop offset="100%" stopColor="var(--foreground)" stopOpacity="0" />
           </radialGradient>
         </defs>
 
+        <g mask="url(#plough-sky-mask)">
         {/* The sky's glow, deepest behind the bowl. */}
-        <ellipse cx={300} cy={220} rx={300} ry={210} fill="url(#plough-nebula)" />
+        <ellipse cx={300} cy={220} rx={280} ry={200} fill="url(#plough-nebula)" />
 
         {/* Circles of the sky turning about the North Star, and the field of stars. */}
         <g className="plough-chart text-foreground" fill="none" stroke="currentColor" strokeWidth={0.6}>
@@ -179,6 +190,7 @@ export function PloughArt({ className = "", stages }: { className?: string; stag
               style={d.twinkle ? css({ "--d": `${d.d}ms` }) : undefined}
             />
           ))}
+        </g>
         </g>
 
         {/* The pointers: from the bowl's lip on to the North Star. */}
@@ -222,10 +234,6 @@ export function PloughArt({ className = "", stages }: { className?: string; stag
         {STARS.map((star, i) => (
           <g key={star.label} className="plough-star" data-on={active === i || undefined} style={css({ "--i": i, "--at": AT[i] })}>
             <circle cx={star.x} cy={star.y} r={26} fill="url(#plough-glow)" className="plough-flare" />
-            <g className="text-foreground" stroke="currentColor" strokeWidth={0.6} strokeOpacity={0.3}>
-              <line x1={star.x} y1={star.y - 22} x2={star.x} y2={star.y + 22} />
-              <line x1={star.x - 16} y1={star.y} x2={star.x + 16} y2={star.y} />
-            </g>
             <circle cx={star.x} cy={star.y} r={7} fill="url(#plough-white)" />
             <g className="text-foreground">
               <Needles x={star.x} y={star.y} r={10} />

@@ -501,6 +501,53 @@ body > main {
     }
   }
 }
+/* The light that runs each route, and its ending's flare as it arrives. A round is 5 s: the light
+   runs for the first 55%, the star flares, then a rest; each card starts a beat after the one
+   before. It only runs while the list is on screen (data-live). Without motion it isn't drawn. */
+.ending-run {
+  display: none;
+}
+.ending-end {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ending-run {
+    display: inline;
+    stroke-dasharray: 0.12 2;
+    stroke-dashoffset: 0.12;
+    opacity: 0;
+    animation: ending-run 5s linear infinite;
+    animation-delay: calc(0.6s + var(--i, 0) * 0.45s);
+  }
+  .ending-flare {
+    animation: ending-flare 5s ease-out infinite;
+    animation-delay: calc(0.6s + var(--i, 0) * 0.45s);
+  }
+  .ending-end {
+    animation: ending-arrive 5s var(--ease-north) infinite;
+    animation-delay: calc(0.6s + var(--i, 0) * 0.45s);
+  }
+  .endings:not([data-live]) :is(.ending-run, .ending-flare, .ending-end) {
+    animation-play-state: paused;
+  }
+}
+@keyframes ending-run {
+  0% { stroke-dashoffset: 0.12; opacity: 0; }
+  3% { opacity: 1; }
+  55% { stroke-dashoffset: -1; opacity: 1; }
+  58%, 100% { stroke-dashoffset: -1; opacity: 0; }
+}
+@keyframes ending-flare {
+  0%, 52% { opacity: 0; }
+  58% { opacity: 0.22; }
+  85%, 100% { opacity: 0; }
+}
+@keyframes ending-arrive {
+  0%, 53% { scale: 1; }
+  59% { scale: 1.25; }
+  72%, 100% { scale: 1; }
+}
 @keyframes ending-draw {
   from { stroke-dashoffset: 1; }
   to { stroke-dashoffset: 0; }
@@ -535,12 +582,13 @@ body > main {
   3% { opacity: 1; scale: 1.35; }
   14%, 100% { opacity: 0.55; scale: 1; }
 }
-/* Star names keep a dark halo, so they read over the brightest aurora. */
+/* Star names keep a soft dark halo, so they read over the brightest aurora without cutting a
+   hard dark shape out of it. */
 .plough text,
 .cmap-label {
   paint-order: stroke;
-  stroke: color-mix(in oklab, var(--background) 80%, transparent);
-  stroke-width: 3px;
+  stroke: color-mix(in oklab, var(--background) 45%, transparent);
+  stroke-width: 2px;
   stroke-linejoin: round;
 }
 .plough-flare {

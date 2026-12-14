@@ -34,33 +34,42 @@ export function integrations(): Integration[] {
   return out;
 }
 
-/** A quiet row of the integrations that are on, each as its own logo: "Powered by PayPal · NEAR AI · Concordium". */
+/**
+ * The integrations that are on, as a short list under a "Powered by" label: one row each, the
+ * provider's logo in a badge of one size, then what it does here ("Sign-in, payment holds and
+ * payouts"). Badges share a width so the descriptions line up.
+ */
 export function PoweredBy({ className = "" }: { className?: string }) {
   const items = integrations();
   if (!items.length) return null;
   return (
-    <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground ${className}`}>
-      <span>Powered by</span>
-      {items.map(({ name, does, logo }) => (
-        <span
-          key={name}
-          title={`${name}: ${does}`}
-          // PayPal's colour logo is made for light grounds: its pill uses PayPal's own button grey.
-          className={`inline-flex items-center gap-1.5 h-7 rounded-full border px-3 font-medium ${logo === "paypal" ? "border-transparent bg-[#eeeeee]" : "bg-card text-foreground"}`}
-        >
-          {logo === "paypal" && <PayPalLogo className="h-3.5 w-auto" />}
-          {logo === "near-ai" && <NearAiLogo className="h-[11px] text-foreground" />}
-          {/* Concordium's letters are two thirds of its file's height (the O ring is taller): 16px matches NEAR AI's 11px letters. */}
-          {logo === "concordium" && <ConcordiumWordmark className="h-4 text-foreground" />}
-          {logo === "near" && (
-            <>
-              <NearLogo className="size-3" />
-              {name}
-            </>
-          )}
-          <span className="sr-only">: {does}</span>
-        </span>
-      ))}
+    <div className={`flex flex-col gap-2.5 ${className}`}>
+      <p className="font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">Powered by</p>
+      <ul className="flex flex-col gap-2">
+        {items.map(({ name, does, logo }) => (
+          <li key={name} className="flex items-center gap-3">
+            <span
+              // PayPal's colour logo is made for light grounds: its badge uses PayPal's own button grey.
+              className={`inline-flex h-7 w-[7.25rem] shrink-0 items-center justify-center gap-1.5 rounded-md border text-xs font-medium ${logo === "paypal" ? "border-transparent bg-[#eeeeee] text-black" : "bg-background/60 text-foreground"}`}
+            >
+              {logo === "paypal" && <PayPalLogo className="h-3.5 w-auto" />}
+              {logo === "near-ai" && <NearAiLogo className="h-[11px] text-foreground" />}
+              {/* Concordium's letters are two thirds of its file's height (the O ring is taller). */}
+              {logo === "concordium" && <ConcordiumWordmark className="h-3.5 text-foreground" />}
+              {logo === "near" && (
+                <>
+                  <NearLogo className="size-3" />
+                  {name}
+                </>
+              )}
+            </span>
+            <span className="text-xs leading-snug text-muted-foreground">
+              <span className="sr-only">{name}: </span>
+              {does[0].toUpperCase() + does.slice(1)}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
