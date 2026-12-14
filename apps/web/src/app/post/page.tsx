@@ -124,7 +124,7 @@ export default function PostPage() {
           {pay ? <PostingGuide steps={selfSteps()} current="describe" /> : <PostingGuide steps={agentSteps()} current="link" here="Start here" />}
           <div className="border-t">
             <Fold summary="Questions about posting" hint="6">
-              <RelatedQuestions ids={["need-agent", "cost", "when-charged", "ai-cost", "how-long-open", "cancel"]} bare />
+              <RelatedQuestions ids={["how-post", "cost", "when-charged", "need-agent", "how-long-open", "cancel"]} bare />
             </Fold>
           </div>
           <div className="flex flex-col gap-2 border-t pt-4">

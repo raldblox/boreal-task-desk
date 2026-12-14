@@ -147,7 +147,7 @@ export default function TasksPage({ searchParams }: PageProps<"/tasks">) {
       <Suspense fallback={null}>
         <JobAlertsSlot />
       </Suspense>
-      <RelatedQuestions ids={["who-can-take-tasks", "when-paid", "result-fails", "how-paid"]} className="max-w-2xl" />
+      <RelatedQuestions ids={["how-start", "who-can-take-tasks", "remote-or-in-person", "when-paid", "result-fails"]} className="max-w-2xl" />
       <NextSteps
         steps={[
           { href: "/opportunities", icon: BookOpen, title: "How the work goes", description: "What tasks look like, what they pay, and the rules on your side." },

@@ -488,7 +488,7 @@ export default function Home() {
           {[
             { href: "/features", title: "Features", body: "Everything that exists today." },
             { href: "/rules", title: "Rulebook", body: "The rules every verdict cites." },
-            { href: "/faq", title: "FAQ", body: "Money, review, privacy and agents." },
+            { href: "/faq", title: "FAQ", body: "New here? Plain answers to every question." },
             { href: "/roadmap", title: "Roadmap", body: "What comes next, not built yet." },
           ].map(({ href, title, body }) => (
             <li key={href} className="border-b sm:[&:nth-child(odd)]:border-r lg:border-r lg:last:border-r-0">

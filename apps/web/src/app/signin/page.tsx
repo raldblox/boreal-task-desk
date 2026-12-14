@@ -203,7 +203,7 @@ export default function SignInPage({ searchParams }: { searchParams: Promise<{ n
       <Suspense fallback={<LoadingPanel className="h-64" />}>
         <SignInCard searchParams={searchParams} />
       </Suspense>
-      <RelatedQuestions ids={["who-can-take-tasks", "what-you-keep", "no-concordium-id", "contact"]} className="max-w-2xl md:col-span-2" />
+      <RelatedQuestions ids={["need-tech", "who-can-take-tasks", "what-you-keep", "no-concordium-id", "contact"]} className="max-w-2xl md:col-span-2" />
     </main>
   );
 }

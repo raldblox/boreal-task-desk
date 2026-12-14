@@ -231,7 +231,7 @@ export default function BusinessPage() {
       </Section>
 
       <Container className="flex flex-col gap-10 py-12 md:py-16">
-        <RelatedQuestions ids={["cost", "when-charged", "contact"]} className="max-w-2xl" />
+        <RelatedQuestions ids={["how-post", "cost", "when-charged", "teams", "hire-again", "contact"]} className="max-w-2xl" />
         <div className="flex flex-wrap items-center gap-3">
           <Cta href="/post">Post a task</Cta>
           <Cta href="/me?tab=team" variant="outline">

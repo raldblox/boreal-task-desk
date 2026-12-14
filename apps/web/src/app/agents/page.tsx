@@ -608,7 +608,7 @@ export default function AgentsPage() {
           <CopyBlock label="setup prompt" text={SETUP_PROMPT} />
         </section>
 
-        <RelatedQuestions ids={["need-agent", "agent-ok-to-pay", "agent-stop", "cost", "ai-cost"]} className="max-w-2xl" />
+        <RelatedQuestions ids={["need-agent", "agent-ok-to-pay", "agent-stop", "agent-invite", "cost"]} className="max-w-2xl" />
       </Container>
     </main>
   );

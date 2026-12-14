@@ -150,7 +150,7 @@ export default function FeaturesPage() {
           <a href="/roadmap" className="font-medium text-primary underline-offset-4 hover:underline">What comes next</a>
           <a href="/rules" className="font-medium text-primary underline-offset-4 hover:underline">The rulebook</a>
         </div>
-        <RelatedQuestions ids={["money-held-first", "who-decides", "ai-what-it-does", "depend-on"]} className="max-w-2xl" />
+        <RelatedQuestions ids={["what-is", "money-held-first", "who-decides", "ai-what-it-does", "depend-on"]} className="max-w-2xl" />
       </Container>
     </main>
   );

@@ -197,7 +197,7 @@ export default function OpportunitiesPage() {
       </Section>
 
       <Container className="flex flex-col gap-10 py-12 md:py-16">
-        <RelatedQuestions ids={["who-can-take-tasks", "how-paid", "when-paid", "result-fails", "what-you-keep"]} className="max-w-2xl" />
+        <RelatedQuestions ids={["how-start", "is-it-a-job", "who-can-take-tasks", "when-paid", "result-fails", "job-alerts"]} className="max-w-2xl" />
         <div className="flex flex-wrap gap-3">
           <Cta href="/tasks?kind=remote">See remote tasks</Cta>
           <Cta href="/tasks" variant="outline">
