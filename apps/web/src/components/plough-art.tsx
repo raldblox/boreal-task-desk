@@ -348,6 +348,7 @@ export function PloughArt({ className = "" }: { className?: string }) {
     if (!root || !box) return;
     const all = <T extends Element>(sel: string, from: ParentNode = root) => Array.from(from.querySelectorAll<T>(sel));
     const starEls = all<SVGGElement>("[data-star]");
+    const glowEls = all<SVGElement>("[data-star] [data-glow]");
     const lineEls = all<SVGLineElement>("[data-line]");
     const dropEls = all<SVGLineElement>("[data-drop]");
     const footEls = all<SVGCircleElement>("[data-foot]");
@@ -411,20 +412,15 @@ export function PloughArt({ className = "" }: { className?: string }) {
 
     // The loading the page needs, done while the opening plays (and quietly when it doesn't).
     let booted = false;
-    const label = status.querySelector<HTMLElement>("[data-label]");
-    const pct = status.querySelector<HTMLElement>("[data-pct]");
     const bar = status.querySelector<HTMLElement>("[data-bar]");
     let loaded = 0;
     let shownLoad = 0;
-    let task = "";
     if (intro) status.dataset.on = "";
-    void boot(bootTasks((href) => router.prefetch(href)), (share, what) => {
+    void boot(bootTasks((href) => router.prefetch(href)), (share) => {
       // The opening's own loop draws the line; nothing to wake here.
       loaded = share;
-      task = what;
     }).then(() => {
       booted = true;
-      if (label) label.textContent = "Ready";
       wake();
     });
 
@@ -456,6 +452,10 @@ export function PloughArt({ className = "" }: { className?: string }) {
         const scale = lerp(lit, s.scale, go);
         return { x: p.x, y: p.y, scale, r: starR(STARS[i].mag) * scale };
       });
+      // On the opening the halos and spikes come up slowly from nothing, so the first frame is the
+      // sky's own points of light, not a burst.
+      const glow = intro ? String(r3(smooth(clamp((t - T.light) / 1500, 0, 1)))) : "1";
+      glowEls.forEach((el) => el.setAttribute("opacity", glow));
       stars.forEach((s, i) => {
         starEls[i].setAttribute("transform", starAt(s));
         if (i < 7) {
@@ -505,9 +505,6 @@ export function PloughArt({ className = "" }: { className?: string }) {
         // The progress line eases toward what has really loaded.
         shownLoad += (loaded - shownLoad) * (1 - Math.exp(-dt / 0.25));
         if (loaded >= 1 && shownLoad > 0.995) shownLoad = 1;
-        if (pct) pct.textContent = `${Math.floor(shownLoad * 100)}%`;
-        // What is loading now; "Ready" only once the line is full.
-        if (label) label.textContent = shownLoad >= 1 ? "Ready" : task && task !== "Ready" ? task : "Loading boreal.work";
         if (bar) bar.style.scale = `${r3(shownLoad)} 1`;
       }
       const calm = still.matches;
@@ -760,13 +757,13 @@ export function PloughArt({ className = "" }: { className?: string }) {
           const r = starR(s.mag);
           return (
             <g key={i} data-star="" transform={starAt(f.stars[i])} aria-hidden>
-              <circle r={r1(r * 9)} fill={`url(#plough-halo-${s.tint})`} />
+              <circle data-glow="" r={r1(r * 9)} fill={`url(#plough-halo-${s.tint})`} />
               <g className="plough-scint" style={SCINT[i]}>
                 {s.mag < 2.5 && (
-                  <>
+                  <g data-glow="">
                     <rect x={-0.6} y={r1(-r * 8)} width={1.2} height={r1(r * 16)} fill="url(#plough-spike-v)" />
                     <rect x={r1(-r * 5.5)} y={-0.5} width={r1(r * 11)} height={1} fill="url(#plough-spike-h)" />
-                  </>
+                  </g>
                 )}
                 <circle r={r1(r * 1.6)} fill={TINT[s.tint]} opacity={0.35} />
                 <circle r={r1(r * 0.85)} fill="#fff" />
@@ -807,16 +804,13 @@ export function PloughArt({ className = "" }: { className?: string }) {
         })}
       </svg>
 
-      {/* What the opening is loading, in one quiet line at the foot of the screen. */}
+      {/* A welcome at the foot of the screen, over a thin line showing how much has loaded. */}
       <p
         data-boot=""
         role="status"
-        className="plough-boot pointer-events-none fixed inset-x-0 bottom-8 z-50 flex flex-col items-center gap-2.5 font-mono text-[11px] tracking-[0.16em] text-muted-foreground uppercase"
+        className="plough-boot pointer-events-none fixed inset-x-0 bottom-8 z-50 flex flex-col items-center gap-2.5 font-mono text-[11px] tracking-[0.12em] text-muted-foreground"
       >
-        <span className="flex items-center gap-3">
-          <span data-label="">Preparing boreal.work</span>
-          <span data-pct="" className="w-[4ch] text-right text-primary tabular-nums">0%</span>
-        </span>
+        <span>Welcome to boreal.work</span>
         <span aria-hidden className="h-px w-40 overflow-hidden bg-foreground/15">
           <span data-bar="" className="block h-full origin-left bg-primary" style={{ scale: "0 1" }} />
         </span>
