@@ -75,6 +75,14 @@ const PLOUGH: Body[] = [
 ];
 const ALCOR: Body = { ra: 13.42, dec: 54.988, ly: 81.7, mag: 3.99, tint: "white", sky: 6 };
 const LINES: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]];
+/** The order the opening traces the figure: down the handle from Alkaid, round the bowl to
+ *  Dubhe, and closing the bowl back to Megrez. Each is [from, to]. */
+const TRACE: [number, number][] = [[6, 5], [5, 4], [4, 3], [3, 2], [2, 1], [1, 0], [0, 3]];
+const TRACE_MS = 140; // 7 lines from T.lines: done by 1330 ms, before T.frame
+const TRACE_OF = LINES.map(([a, b]) => {
+  const k = TRACE.findIndex(([f, t]) => (f === a && t === b) || (f === b && t === a));
+  return { k, flip: TRACE[k][0] === b };
+});
 const TINT = { warm: "#ffd2a1", white: "#e6eeff", blue: "#c2d4ff" };
 
 /** The steps, one to a star, from the end of the handle (Alkaid) to the lip of the bowl (Dubhe).
@@ -189,9 +197,9 @@ function rest(t: number): View {
 // The opening, in milliseconds from its start.
 const T = {
   light: 200, // the Plough, as the sky shows it, glows up where it is (upper left, on a third)
-  lines: 700, // its lines draw in
-  frame: 1300, // then the Plough alone is pushed in to the centre of the screen
-  frameFor: 1300,
+  lines: 350, // its lines are traced, one after the next, finishing before the push-in
+  frame: 1400, // then the Plough alone is pushed in to the centre of the screen
+  frameFor: 1200,
   zoom: 2500, // it flies into the hero, on the opposite side (each star a beat after the last)
   field: 2300, // the sky's stars lift off, nearest the hero first, over `spread`
   spread: 1300,
@@ -359,9 +367,10 @@ export function PloughArt({ className = "" }: { className?: string }) {
     const cardEls = all<HTMLElement>("[data-card]", box);
     const floor = root.querySelector<SVGGElement>("[data-floor]");
     const lines = root.querySelector<SVGGElement>("[data-lines]");
+    const tracer = root.querySelector<SVGGElement>("[data-tracer]");
     const marker = root.querySelector<SVGGElement>("[data-marker]");
     const status = box.querySelector<HTMLElement>("[data-boot]");
-    if (!floor || !lines || !marker || !status) return;
+    if (!floor || !lines || !tracer || !marker || !status) return;
     const set = (el: Element, attrs: Record<string, number | string>) => {
       for (const k in attrs) el.setAttribute(k, String(attrs[k]));
     };
@@ -428,7 +437,6 @@ export function PloughArt({ className = "" }: { className?: string }) {
       if (!intro) return;
       intro = null;
       delete status.dataset.on;
-      lines.setAttribute("opacity", "1");
       html.dataset.introReveal = "";
       introOff();
       box.dataset.settled = "";
@@ -463,11 +471,21 @@ export function PloughArt({ className = "" }: { className?: string }) {
           set(footEls[i], { cx: r1(f.stars[i].fx), cy: r1(f.stars[i].fy) });
         }
       });
+      // On the opening the figure is traced, one line after the next, with a point of light at
+      // the pen; afterwards the lines are simply there.
+      const pen = { x: 0, y: 0, on: false };
       LINES.forEach(([a, b], i) => {
-        const [x1, y1, x2, y2] = span(stars[a], stars[b]);
-        set(lineEls[i], { x1, y1, x2, y2 });
+        const { k, flip } = TRACE_OF[i];
+        const [ax, ay, bx, by] = flip ? span(stars[b], stars[a]) : span(stars[a], stars[b]);
+        const u = intro ? clamp((t - T.lines - k * TRACE_MS) / TRACE_MS, 0, 1) : 1;
+        const d = 1 - (1 - u) ** 2;
+        const ex = lerp(ax, bx, d);
+        const ey = lerp(ay, by, d);
+        if (u > 0 && u < 1) Object.assign(pen, { x: ex, y: ey, on: true });
+        set(lineEls[i], { x1: r1(ax), y1: r1(ay), x2: r1(ex), y2: r1(ey), opacity: u > 0 ? 1 : 0 });
       });
-      if (intro) lines.setAttribute("opacity", String(r3(smooth(clamp((t - T.lines) / 700, 0, 1)))));
+      if (pen.on) set(tracer, { transform: `translate(${r1(pen.x)} ${r1(pen.y)})`, opacity: 1 });
+      else tracer.setAttribute("opacity", "0");
       f.field.forEach((p, i) => {
         const src = intro?.field[i];
         if (intro && src) {
@@ -737,6 +755,11 @@ export function PloughArt({ className = "" }: { className?: string }) {
             const [x1, y1, x2, y2] = span(f.stars[a], f.stars[b]);
             return <line key={`${a}-${b}`} data-line="" className="plough-line" x1={x1} y1={y1} x2={x2} y2={y2} />;
           })}
+        </g>
+        {/* The pen that traces the figure on the opening: a small soft point of light. */}
+        <g data-tracer="" opacity={0} aria-hidden>
+          <circle r={12} fill="url(#plough-halo-white)" />
+          <circle r={1.8} fill="#fff" />
         </g>
 
         {/* The lit step: a ring that breathes around its star, and a lead out to its card. */}
