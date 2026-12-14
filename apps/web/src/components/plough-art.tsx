@@ -445,8 +445,12 @@ export function PloughArt({ className = "" }: { className?: string }) {
       if (!intro) return;
       intro = null;
       delete status.dataset.on;
-      html.dataset.introReveal = "";
-      introOff();
+      // Played through, the header and words are already coming in: let them finish. Skipped
+      // before that, show them at once.
+      if (!("introReveal" in html.dataset)) {
+        html.dataset.introReveal = "";
+        introOff();
+      }
       box.dataset.settled = "";
       stepAt = performance.now() + 600;
       wake();

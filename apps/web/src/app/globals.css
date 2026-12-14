@@ -681,10 +681,18 @@ body > main {
 @keyframes intro-in {
   from { opacity: 0; translate: 0 10px; }
 }
+/* The header comes from the top of the screen, so it drops down into place rather than rising.
+   Two names, so the reveal restarts the animation the fallback started. */
+@keyframes header-drop {
+  from { opacity: 0; translate: 0 -14px; }
+}
+@keyframes header-drop-in {
+  from { opacity: 0; translate: 0 -14px; }
+}
 @media (prefers-reduced-motion: no-preference) and (min-width: 64rem) {
   /* Until the opening reveals them (data-intro-reveal); if its script never runs, after 7s. */
   body:has(.intro-stage) [data-site-header] {
-    animation: rise-in 900ms var(--ease-north) 7s both;
+    animation: header-drop 900ms var(--ease-north) 7s both;
   }
   body:has(.intro-stage) [data-hero] .rise-in {
     animation-delay: calc(7s + min(var(--i, 0), 8) * 110ms);
@@ -693,7 +701,7 @@ body > main {
     animation: rise-in 600ms var(--ease-north) 7s both;
   }
   html[data-intro-reveal] body:has(.intro-stage) [data-site-header] {
-    animation: intro-in 900ms var(--ease-north) 500ms both;
+    animation: header-drop-in 900ms var(--ease-north) 500ms both;
   }
   html[data-intro-reveal] body:has(.intro-stage) [data-hero] .rise-in {
     animation: intro-in 800ms var(--ease-north) both;
