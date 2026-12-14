@@ -106,31 +106,56 @@ const FOOTER = [
 ];
 
 export function SiteFooter() {
+  const about = concordiumFirst()
+    ? "Real-world tasks for people and their AI agents, paid in CCD and held in escrow until the result passes review."
+    : "Real-world tasks for people and their AI agents, held in escrow and paid when the result passes review.";
   return (
-    <footer className="site-footer mt-auto border-t bg-card">
-      <Container className="grid grid-cols-2 gap-x-6 gap-y-10 py-14 lg:grid-cols-[1.4fr_repeat(4,1fr)]">
-        <div className="col-span-2 flex flex-col gap-4 lg:col-span-1">
-          <BorealLogo />
-          <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
-            {concordiumFirst()
-              ? "Ground truth from verified people, on Concordium. Real-world tasks for people and their AI agents, paid in CCD and held in escrow until the result passes review."
-              : "Ground truth from verified people. Real-world tasks for people and their AI agents, held in escrow and paid when the result passes review."}
-          </p>
-          {/* Which providers run this deployment: named here once, not in every hero. */}
-          <PoweredBy />
-          <p className="text-xs text-muted-foreground">{NETWORK === "testnet" ? "Testnet: never real money." : "Live site."}</p>
+    // On the home page the footer is the deck's last slide, and rises over the finale like a cover
+    // (components/page-deck.tsx, globals.css: "the footer").
+    <footer data-deck="footer" className="site-footer relative z-10 mt-auto flex flex-col">
+      <Container className="flex flex-1 flex-col gap-12 py-14 lg:gap-14 lg:py-16">
+        <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex max-w-xl flex-col gap-5">
+            <BorealLogo />
+            <p className="text-3xl font-light tracking-[-0.03em] text-balance lg:text-4xl">Ground truth from verified people.</p>
+            <p className="max-w-md text-sm leading-relaxed text-muted-foreground">{about}</p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/post" className={buttonVariants({ className: "group gap-2" })}>
+              Post a task
+              <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+            <Link href="/opportunities" className={buttonVariants({ variant: "outline", className: "group gap-2" })}>
+              Find work
+              <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+          </div>
         </div>
-        {FOOTER.map((column) => (
-          <nav key={column.heading} aria-label={column.heading} className="flex flex-col gap-3 text-sm">
-            <p className="font-medium">{column.heading}</p>
-            {column.links.map((link) => (
-              // Plain <a>: /status and agents.md are always-fresh pages and route handlers.
-              <a key={link.href} href={link.href} className="w-fit text-muted-foreground transition-colors hover:text-foreground">
-                {link.label}
-              </a>
-            ))}
+
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 border-t border-white/10 pt-10 sm:grid-cols-4 lg:grid-cols-[repeat(4,1fr)_1.4fr]">
+          {FOOTER.map((column) => (
+            <nav key={column.heading} aria-label={column.heading} className="flex flex-col gap-3 text-sm">
+              <p className="font-mono text-[11px] tracking-[0.14em] text-primary uppercase">{column.heading}</p>
+              {column.links.map((link) => (
+                // Plain <a>: /status and agents.md are always-fresh pages and route handlers.
+                <a key={link.href} href={link.href} className="w-fit text-muted-foreground transition-colors hover:text-foreground">
+                  {link.label}
+                </a>
+              ))}
+            </nav>
+          ))}
+          {/* Which providers run this deployment: named here once, not in every hero. */}
+          <PoweredBy className="col-span-2 sm:col-span-4 lg:col-span-1" />
+        </div>
+
+        <div className="mt-auto flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <p>boreal.work · {NETWORK === "testnet" ? "Testnet: never real money." : "Live site."}</p>
+          <nav aria-label="Legal" className="flex gap-5">
+            <a href="/status" className="hover:text-foreground">Status</a>
+            <a href="/privacy" className="hover:text-foreground">Privacy</a>
+            <a href="/terms" className="hover:text-foreground">Terms</a>
           </nav>
-        ))}
+        </div>
       </Container>
     </footer>
   );

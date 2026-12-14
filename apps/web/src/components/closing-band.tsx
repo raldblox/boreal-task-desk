@@ -1,5 +1,7 @@
-import { ArrowRight, Bot, Camera, ClipboardCheck } from "lucide-react";
+import { ArrowRight, Bot, Camera, ClipboardCheck, Gavel, ShieldCheck, Wallet } from "lucide-react";
 import Link from "next/link";
+
+import { Kicker } from "@/components/page";
 
 const PATHS = [
   {
@@ -25,26 +27,43 @@ const PATHS = [
   },
 ];
 
+/** What holds on every task, said in a line each: the reasons to try it, under the invitation. */
+const PROMISES = [
+  { icon: Wallet, text: "The pay is held before anyone starts" },
+  { icon: ShieldCheck, text: "Only verified people take tasks" },
+  { icon: Gavel, text: "Every verdict cites the rulebook" },
+];
+
 /**
- * The home page's closing words: the ways in, to hire (yourself or through your agent) or to earn. They sit at the foot of the
- * page's last full screen (app/page.tsx, the finale), on the dark the aurora fades into, with no
- * box of their own, so the sky above them stays clear.
+ * The home page's last slide (app/page.tsx, the finale), where the aurora comes into its full form.
+ * The top of the screen is left to the sky; the invitation sits in the middle, under the aurora,
+ * with what is promised on every task; the ways in (to post, through an agent, or to earn) stand
+ * along the foot as frosted cards, so the sky still shows through them.
  */
 export function ClosingBand() {
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_2fr] lg:items-center lg:gap-12">
-      <div className="flex flex-col gap-3">
-        <h2 className="text-3xl font-light tracking-[-0.03em] md:text-4xl">See it for yourself.</h2>
-        <p className="max-w-sm leading-relaxed text-foreground/80">
+    <div className="flex flex-1 flex-col justify-between gap-12">
+      <div className="mx-auto flex max-w-2xl flex-col items-center gap-5 text-center">
+        <Kicker>Your turn</Kicker>
+        <h2 className="text-4xl font-light tracking-[-0.035em] text-balance sm:text-5xl lg:text-6xl">See it for yourself.</h2>
+        <p className="max-w-lg text-lg leading-relaxed text-foreground/85">
           Post a task and its money is held until the result passes. Or take one, and be paid when it does.
         </p>
+        <ul className="mt-2 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-foreground/75">
+          {PROMISES.map(({ icon: Icon, text }) => (
+            <li key={text} className="flex items-center gap-2">
+              <Icon className="size-4 text-primary" aria-hidden />
+              {text}
+            </li>
+          ))}
+        </ul>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         {PATHS.map(({ href, icon: Icon, label, title, body }) => (
           <Link
             key={href}
             href={href}
-            className="group flex flex-col gap-3 rounded-2xl border border-white/10 bg-background/60 p-5 transition-colors hover:border-primary/40 hover:bg-background/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="finale-card group flex flex-col gap-3 rounded-2xl border p-5 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <div className="flex items-center justify-between">
               <span className="grid size-9 place-items-center rounded-lg bg-primary-soft/10 text-primary">

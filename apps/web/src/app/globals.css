@@ -171,14 +171,28 @@
   animation: none;
 }
 /* The home page's end (app/page.tsx, the finale): the last screen's top is clear sky; from about
-   its middle it darkens a little toward the night's own ink, enough to read on, and the footer
-   carries on in that same shade, so the aurora shows through both and there is no edge. */
+   its middle it darkens a little toward the night's own ink, enough to read on. */
 .finale-shade {
   background: linear-gradient(to bottom, transparent 0%, transparent 35%, rgb(2 10 12 / 0.42) 65%, rgb(2 10 12 / 0.58) 100%);
 }
-html[data-night-live] .site-footer {
-  background-color: rgb(2 10 12 / 0.58);
-  border-color: transparent;
+/* The footer: a deep sheet of the night's ink, frosted so the sky only glimmers through. */
+.site-footer {
+  background-color: rgb(3 11 13 / 0.9);
+  border-top: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  backdrop-filter: blur(18px) saturate(130%);
+}
+/* On the home page (desktop) it is the deck's last slide: a full screen that rises over the
+   finale like a cover, its top edge rounded and lit by a hairline of the brand's teal. */
+@media (min-width: 64rem) {
+  body:has([data-deck="finale"]) .site-footer {
+    min-height: calc(100svh - var(--header-h));
+    border-radius: 1.75rem 1.75rem 0 0;
+    /* The hairline runs round the corners and down the sides too: on the top alone it would thin
+       out unevenly along the curve. */
+    border: 1px solid color-mix(in oklab, var(--primary) 30%, transparent);
+    border-bottom: 0;
+  }
 }
 .night-hero .look {
   will-change: translate;
@@ -1014,4 +1028,23 @@ html:has(.plough-boot[data-on]) .deck-rail {
 .deck-dot:focus-visible .deck-tick {
   outline: 2px solid var(--ring);
   outline-offset: 4px;
+}
+
+/* The finale's ways in: frosted cards, so the aurora still shows through them. */
+.finale-card {
+  background: color-mix(in oklab, var(--background) 40%, transparent);
+  border-color: color-mix(in oklab, var(--foreground) 12%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+}
+.finale-card:hover {
+  background: color-mix(in oklab, var(--background) 60%, transparent);
+  border-color: color-mix(in oklab, var(--primary) 40%, transparent);
+}
+/* As the footer covers it, the finale sinks back a little (components/page-deck.tsx sets
+   --cover, 0 to 1). */
+.finale {
+  transform: translateY(calc(var(--cover-y, 0) * 1px)) scale(calc(1 - var(--cover, 0) * 0.04));
+  opacity: calc(1 - var(--cover, 0) * 0.6);
+  transform-origin: 50% 100%;
 }

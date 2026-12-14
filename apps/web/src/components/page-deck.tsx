@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from "react";
  * turns one slide, not three. While the home opening plays, the first wheel only skips it.
  *
  * The rail on the right shows which slide this is, names each on hover, and goes to one on click.
+ * The last slide is the footer, which rises over the finale like a cover.
  */
 
 const SETTLE_MS = 180;
@@ -40,12 +41,19 @@ export function PageDeck({ slides }: { slides: DeckSlide[] }) {
       const pos = header ? getComputedStyle(header).position : "";
       return header && (pos === "sticky" || pos === "fixed") ? header.getBoundingClientRect().height : 0;
     };
+    /** Where an element sits on the page, from its layout box (transforms, like the finale's as
+     *  the footer covers it, don't move it). */
+    const pageTop = (el: HTMLElement) => {
+      let y = 0;
+      for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) y += e.offsetTop;
+      return y;
+    };
     /** Where each slide starts and ends, in page scroll positions with the header accounted for. */
     const layout = () => {
       const c = covered();
       return sections.map((el) => {
-        const r = el.getBoundingClientRect();
-        return { top: Math.round(r.top + scrollY - c), bottom: Math.round(r.bottom + scrollY) };
+        const top = pageTop(el);
+        return { top: Math.round(top - c), bottom: Math.round(top + el.offsetHeight) };
       });
     };
     const at = (spots: { top: number }[]) => {
@@ -60,12 +68,16 @@ export function PageDeck({ slides }: { slides: DeckSlide[] }) {
     let gliding = false;
     let lastWheel = 0;
     let unlock = 0;
+    let glide = 0;
+    // The glide: our own, slow at both ends (the browser's smooth scroll starts and stops hard),
+    // a little longer for longer distances.
+    const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
     const go = (to: number) => {
       gliding = true;
-      window.scrollTo({ top: to, behavior: still.matches ? "auto" : "smooth" });
+      cancelAnimationFrame(glide);
+      clearTimeout(unlock);
+      const from = scrollY;
       const done = () => {
-        window.removeEventListener("scrollend", done);
-        clearTimeout(unlock);
         // Wait for the trackpad to stop sending its momentum before letting go.
         const settle = () => {
           if (performance.now() - lastWheel < SETTLE_MS) unlock = window.setTimeout(settle, SETTLE_MS);
@@ -73,8 +85,19 @@ export function PageDeck({ slides }: { slides: DeckSlide[] }) {
         };
         settle();
       };
-      window.addEventListener("scrollend", done);
-      unlock = window.setTimeout(done, 1200);
+      if (still.matches || Math.abs(to - from) < 2) {
+        window.scrollTo({ top: to, behavior: "instant" });
+        return done();
+      }
+      const ms = Math.min(1300, 850 + Math.abs(to - from) * 0.25);
+      const start = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, (now - start) / ms);
+        window.scrollTo({ top: from + (to - from) * ease(t), behavior: "instant" });
+        if (t < 1) glide = requestAnimationFrame(step);
+        else done();
+      };
+      glide = requestAnimationFrame(step);
     };
     goTo.current = (i) => go(layout()[i].top);
 
@@ -128,9 +151,29 @@ export function PageDeck({ slides }: { slides: DeckSlide[] }) {
       go(to);
     };
 
+    // The footer rises over the finale like a cover: the finale holds still under it (moved down
+    // as far as the page has scrolled past it) and sinks back a little (globals.css, .finale).
+    const finale = document.querySelector<HTMLElement>("[data-finale]");
+    const footer = document.querySelector<HTMLElement>("footer[data-deck='footer']");
+    const wide = window.matchMedia("(min-width: 64rem)");
+    const cover = () => {
+      if (!finale || !footer) return;
+      if (!wide.matches) {
+        finale.style.removeProperty("--cover");
+        finale.style.removeProperty("--cover-y");
+        return;
+      }
+      const room = innerHeight - covered();
+      const over = Math.min(Math.max(innerHeight - footer.getBoundingClientRect().top, 0), room);
+      finale.style.setProperty("--cover-y", String(Math.round(over)));
+      finale.style.setProperty("--cover", (over / room).toFixed(3));
+    };
+
     // Which slide is up, for the rail.
     let frame = 0;
     const track = () => {
+      // In step with the scroll itself, so the covered finale never lags a frame behind.
+      cover();
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const spots = layout();
@@ -152,6 +195,7 @@ export function PageDeck({ slides }: { slides: DeckSlide[] }) {
     return () => {
       clearTimeout(unlock);
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(glide);
       window.removeEventListener("wheel", wheel, true);
       window.removeEventListener("keydown", key, true);
       window.removeEventListener("scroll", track);
