@@ -679,7 +679,7 @@ body > main {
    its script (data-ready) and shows anyway if that never comes. A later visit, a skip, reduced
    motion or a small screen cancels all of it. */
 @keyframes intro-in {
-  from { opacity: 0; translate: 0 10px; }
+  from { opacity: 0; translate: 0 18px; }
 }
 /* The header comes from the top of the screen, so it drops down into place rather than rising.
    Two names, so the reveal restarts the animation the fallback started. */
@@ -703,9 +703,10 @@ body > main {
   html[data-intro-reveal] body:has(.intro-stage) [data-site-header] {
     animation: header-drop-in 900ms var(--ease-north) 500ms both;
   }
+  /* The words settle in slowly, each a beat after the last, on a long soft ease-out. */
   html[data-intro-reveal] body:has(.intro-stage) [data-hero] .rise-in {
-    animation: intro-in 800ms var(--ease-north) both;
-    animation-delay: calc(min(var(--i, 0), 8) * 110ms);
+    animation: intro-in 1300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(min(var(--i, 0), 8) * 140ms);
   }
 }
 

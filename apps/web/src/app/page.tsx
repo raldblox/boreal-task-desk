@@ -8,6 +8,7 @@ import { ClosingBand } from "@/components/closing-band";
 import { ConstellationMap } from "@/components/constellation-map";
 import { InView } from "@/components/in-view";
 import { Container, Cta, Kicker, MoreLink, Section, SectionHead } from "@/components/page";
+import { HeroDeck } from "@/components/hero-deck";
 import { Needles, PloughArt } from "@/components/plough-art";
 import { RuleRef } from "@/components/rule-refs";
 import { SITE } from "@/content/agent-guide";
@@ -280,6 +281,8 @@ export default function Home() {
       <NightBackdrop live className="night-hero" />
 
       {/* Hero */}
+      {/* The hero and the work map turn like slides (components/hero-deck.tsx). */}
+      <HeroDeck />
       <section data-hero="full" className="dark relative isolate flex min-h-[calc(100svh-var(--header-h))] items-center text-foreground">
         <Container className="grid w-full items-center gap-14 py-16 md:py-20 lg:grid-cols-[1.1fr_1fr]">
           <div className="flex flex-col gap-7">
@@ -319,7 +322,7 @@ export default function Home() {
 
       {/* The work, as a night sky: each figure a kind of task, each bright star an example with its
           typical pay (components/constellation-map.tsx). */}
-      <section className="scroll-mt-20">
+      <section data-deck="work" className="scroll-mt-20">
         <Container>
           <ConstellationMap
             sky={WORK_SKY}
