@@ -186,15 +186,11 @@ body:has(.site-footer[data-cover]) > .site-footer:not([data-cover]) {
   display: none;
 }
 /* On the home page (desktop) it is the deck's last slide: a full screen that rises over the
-   finale like a cover, its top edge rounded and lit by a hairline of the brand's teal. */
+   finale like a cover, square and edgeless, flush under the header. */
 @media (min-width: 64rem) {
   .site-footer[data-cover] {
     min-height: calc(100svh - var(--header-h));
-    border-radius: 1.75rem 1.75rem 0 0;
-    /* The hairline runs round the corners and down the sides too: on the top alone it would thin
-       out unevenly along the curve. */
-    border: 1px solid color-mix(in oklab, var(--primary) 30%, transparent);
-    border-bottom: 0;
+    border-top: 0;
   }
 }
 .night-hero .look {
@@ -988,6 +984,36 @@ html[data-stars-taken] .sky-stars path:not([data-o="0.14"]) {
     min-height: calc(100svh - var(--header-h));
     flex-direction: column;
     justify-content: center;
+  }
+}
+/* On short screens (a laptop at 720 to 860 px high) the slides tighten their spacing so each
+   still fits one screen under the header, with no half-turns. */
+@media (min-width: 64rem) and (max-height: 860px) {
+  .deck-slide > div,
+  .deck-slide > section > div {
+    padding-block: 1.75rem;
+    gap: 1.5rem;
+  }
+  .deck-slide > div,
+  .deck-slide > section > div {
+    padding-block: 1.25rem;
+  }
+  .finale > div {
+    padding-top: 13svh;
+    padding-bottom: 1.5rem;
+  }
+  .site-footer[data-cover] > div {
+    padding-block: 1.75rem;
+    gap: 1.5rem;
+  }
+  .site-footer[data-cover] nav {
+    gap: 0.4rem;
+  }
+  .site-footer[data-cover] > div > div:nth-child(2) {
+    padding-top: 1.5rem;
+  }
+  .deck-slide :is(h2) {
+    font-size: clamp(1.875rem, 4.2vh + 0.5rem, 3rem);
   }
 }
 /* The rail: a tick per slide; the current one is long and bright. Names show on hover or focus

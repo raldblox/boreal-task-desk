@@ -356,7 +356,6 @@ export default function Home() {
       {/* The agents: connect yours, and meet the ones that run the desk. */}
       <Section
         deck="agents"
-        band="line"
         kicker="Agents"
         title="Your agent posts the task. Ours run the desk."
         action={<MoreLink href="/agents">Connect your agent</MoreLink>}
@@ -464,7 +463,7 @@ export default function Home() {
       {/* One slide for two short sections: the guarantees, then the ways to go deeper. */}
       <div data-deck="guarantees" className="deck-slide">
       {/* Guarantees: what holds for every task, enforced in code. Live numbers are on /trust. */}
-      <Section band="line" kicker="Guarantees" title="What holds on every task, at any volume." action={<MoreLink href="/trust">See the live numbers</MoreLink>}>
+      <Section kicker="Guarantees" title="What holds on every task, at any volume." action={<MoreLink href="/trust">See the live numbers</MoreLink>}>
         <ol className="reveal-list grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-4">
           {guarantees(addons.on("concordium")).map(({ title, body, rule }, i) => (
             <li key={title} className="flex flex-col gap-3 bg-background/85 p-6" style={{ "--i": i } as React.CSSProperties}>
