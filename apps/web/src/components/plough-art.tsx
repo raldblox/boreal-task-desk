@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, type CSSProperties } from "react";
 
 import { boot, bootTasks } from "@/components/boot";
@@ -403,6 +404,9 @@ export function PloughArt({ className = "" }: { className?: string }) {
     let held = false;
     let heldUntil = 0;
     let stepAt = 0;
+    const capNum = box.querySelector<HTMLElement>("[data-cap-num]");
+    const capTitle = box.querySelector<HTMLElement>("[data-cap-title]");
+    const capLine = box.querySelector<HTMLElement>("[data-cap-line]");
     const light = (k: number) => {
       active = k;
       cardEls.forEach((el, i) => flag(el, "data-on", i === k));
@@ -411,12 +415,20 @@ export function PloughArt({ className = "" }: { className?: string }) {
       lineEls.forEach((el, i) => flag(el, "data-walked", k >= 0 && walked(LINES[i], k)));
       flag(marker, "data-on", k >= 0);
       flag(box, "data-focus", k >= 0);
+      // On phones the lit step shows as a caption under the picture (the cards would be too small).
+      if (k >= 0 && capNum && capTitle && capLine) {
+        capNum.textContent = `0${k + 1}`;
+        capTitle.textContent = STEPS[k].title;
+        capLine.textContent = STEPS[k].line;
+      }
     };
 
     // The opening plays each time the page loads at its top, on a screen that shows the model.
     let intro: Opening | null = null;
     const shown = root.getClientRects().length > 0;
-    if (shown && !still.matches && scrollY < 40) {
+    // The opening is for wide screens: on a phone the page comes up at once and the sky keeps its stars.
+    const wide = window.matchMedia("(min-width: 64rem)").matches;
+    if (shown && wide && !still.matches && scrollY < 40) {
       // A visit earlier in this tab left the page shown; the opening hides it again first.
       document.getElementById(INTRO_OFF_ID)?.remove();
       intro = opening(root);
@@ -425,7 +437,7 @@ export function PloughArt({ className = "" }: { className?: string }) {
       introOff();
       box.dataset.settled = "";
     }
-    if (shown) html.dataset.starsTaken = "";
+    if (shown && wide) html.dataset.starsTaken = "";
 
     // The loading the page needs, done while the opening plays (and quietly when it doesn't).
     let booted = false;
@@ -655,6 +667,21 @@ export function PloughArt({ className = "" }: { className?: string }) {
       heldUntil = performance.now() + RESUME_MS;
       stepAt = heldUntil;
     };
+    // The caption's buttons step through by hand, then the tour carries on a while later.
+    const stepBy = (d: number) => {
+      if (intro) return;
+      light((Math.max(active, 0) + d + STEPS.length) % STEPS.length);
+      heldUntil = performance.now() + STEP_MS * 2;
+      stepAt = heldUntil;
+      wake();
+    };
+    const prev = () => stepBy(-1);
+    const next = () => stepBy(1);
+    const prevEl = box.querySelector("[data-step-prev]");
+    const nextEl = box.querySelector("[data-step-next]");
+    prevEl?.addEventListener("click", prev);
+    nextEl?.addEventListener("click", next);
+
     const unhooks = hitEls.map((el, k) => {
       const on = () => hold(k);
       el.addEventListener("pointerenter", on);
@@ -687,6 +714,8 @@ export function PloughArt({ className = "" }: { className?: string }) {
       cancelAnimationFrame(raf);
       io.disconnect();
       unhooks.forEach((u) => u());
+      prevEl?.removeEventListener("click", prev);
+      nextEl?.removeEventListener("click", next);
       delete html.dataset.starsTaken;
       delete html.dataset.introReveal;
       document.removeEventListener("visibilitychange", wake);
@@ -853,8 +882,26 @@ export function PloughArt({ className = "" }: { className?: string }) {
         </span>
       </p>
 
+      {/* On phones: the lit step as a caption under the picture, with buttons to step through. */}
+      <div className="plough-caption absolute inset-x-0 top-full mt-3 flex items-center gap-3 lg:hidden">
+        <button type="button" data-step-prev="" aria-label="Previous step" className="grid size-11 shrink-0 place-items-center rounded-full border border-white/10 text-muted-foreground">
+          <ChevronLeft className="size-4" aria-hidden />
+        </button>
+        <p className="flex min-w-0 flex-1 flex-col items-center gap-0.5 text-center">
+          <span className="font-mono text-[11px] tracking-[0.14em] text-primary uppercase">
+            <span data-cap-num="">01</span> · <span data-cap-title="">{STEPS[0].title}</span>
+          </span>
+          <span data-cap-line="" className="text-sm text-foreground/85">
+            {STEPS[0].line}
+          </span>
+        </p>
+        <button type="button" data-step-next="" aria-label="Next step" className="grid size-11 shrink-0 place-items-center rounded-full border border-white/10 text-muted-foreground">
+          <ChevronRight className="size-4" aria-hidden />
+        </button>
+      </div>
+
       {/* The steps' cards, each set in the model's space beside its star; one shows at a time. */}
-      <ol aria-hidden className="plough-cards pointer-events-none absolute inset-0 @container">
+      <ol aria-hidden className="plough-cards pointer-events-none absolute inset-0 hidden @container lg:block">
         {STEPS.map((step, i) => (
           <li key={step.title} data-card="" className="plough-card absolute" style={cardStyle(f.cards[i], step)}>
             <span className="cmap-card flex w-[19.5cqw] flex-col gap-0.5 rounded-lg border px-[1.5cqw] py-[1cqw]">

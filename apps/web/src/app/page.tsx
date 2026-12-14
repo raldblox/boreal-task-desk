@@ -327,7 +327,7 @@ export default function Home() {
             </p>
           </div>
           {/* The picture: the Plough in three dimensions, its stars at their real distances. */}
-          <InView live className="plough-live absolute top-[4svh] right-[max(1.5rem,calc(50vw-720px))] hidden aspect-[800/480] w-[min(54vw,820px)] max-h-[60svh] lg:block">
+          <InView live className="plough-live relative mb-16 aspect-[800/480] w-full lg:absolute lg:top-[4svh] lg:right-[max(1.5rem,calc(50vw-720px))] lg:mb-0 lg:w-[min(54vw,820px)] lg:max-h-[60svh]">
             <PloughArt />
           </InView>
         </Container>

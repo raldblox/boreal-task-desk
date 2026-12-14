@@ -1044,3 +1044,14 @@ html:has(.plough-boot[data-on]) .deck-rail {
   background: color-mix(in oklab, var(--background) 60%, transparent);
   border-color: color-mix(in oklab, var(--primary) 40%, transparent);
 }
+
+/* On phones the Plough is drawn at about half size: its step numbers grow to stay legible, and
+   the leads to the (desktop-only) cards stay hidden. */
+@media (max-width: 63.99rem) {
+  .plough-num {
+    font-size: 20px;
+  }
+  .plough-lead {
+    display: none;
+  }
+}
