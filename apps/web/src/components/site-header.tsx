@@ -105,14 +105,20 @@ const FOOTER = [
   { heading: "boreal.work", links: [{ href: "/features", label: "Features" }, { href: "/faq", label: "FAQ" }, { href: "/rules", label: "Rulebook" }, { href: "/roadmap", label: "Roadmap" }, { href: "/status", label: "Status" }, { href: "/privacy", label: "Privacy" }, { href: "/terms", label: "Terms" }, { href: CONTACT.page, label: "Contact us" }] },
 ];
 
-export function SiteFooter() {
+/** The site's footer. `cover` is the home page's copy: the deck's last slide, set right after the
+ *  finale so it can rise over it (app/page.tsx); the layout's own copy then hides (globals.css). */
+export function SiteFooter({ cover = false }: { cover?: boolean }) {
   const about = concordiumFirst()
     ? "Real-world tasks for people and their AI agents, paid in CCD and held in escrow until the result passes review."
     : "Real-world tasks for people and their AI agents, held in escrow and paid when the result passes review.";
   return (
-    // On the home page the footer is the deck's last slide, and rises over the finale like a cover
-    // (components/page-deck.tsx, globals.css: "the footer").
-    <footer data-deck="footer" className="site-footer relative z-10 mt-auto flex flex-col">
+    <footer
+      data-deck={cover ? "footer" : undefined}
+      data-cover={cover || undefined}
+      // Inside <main> on the home page, so it says what it is itself.
+      role={cover ? "contentinfo" : undefined}
+      className="site-footer relative z-10 mt-auto flex flex-col"
+    >
       <Container className="flex flex-1 flex-col gap-12 py-14 lg:gap-14 lg:py-16">
         <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex max-w-xl flex-col gap-5">

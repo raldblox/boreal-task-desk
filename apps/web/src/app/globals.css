@@ -175,17 +175,20 @@
 .finale-shade {
   background: linear-gradient(to bottom, transparent 0%, transparent 35%, rgb(2 10 12 / 0.42) 65%, rgb(2 10 12 / 0.58) 100%);
 }
-/* The footer: a deep sheet of the night's ink, frosted so the sky only glimmers through. */
+/* The footer: a solid sheet of the night's ink, one even colour (see-through, the aurora behind
+   tinted it unevenly). */
 .site-footer {
-  background-color: rgb(3 11 13 / 0.9);
+  background-color: rgb(3 11 13);
   border-top: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(130%);
-  backdrop-filter: blur(18px) saturate(130%);
+}
+/* The home page sets its own copy after the finale (data-cover); the layout's copy stands down. */
+body:has(.site-footer[data-cover]) > .site-footer:not([data-cover]) {
+  display: none;
 }
 /* On the home page (desktop) it is the deck's last slide: a full screen that rises over the
    finale like a cover, its top edge rounded and lit by a hairline of the brand's teal. */
 @media (min-width: 64rem) {
-  body:has([data-deck="finale"]) .site-footer {
+  .site-footer[data-cover] {
     min-height: calc(100svh - var(--header-h));
     border-radius: 1.75rem 1.75rem 0 0;
     /* The hairline runs round the corners and down the sides too: on the top alone it would thin
@@ -1040,11 +1043,4 @@ html:has(.plough-boot[data-on]) .deck-rail {
 .finale-card:hover {
   background: color-mix(in oklab, var(--background) 60%, transparent);
   border-color: color-mix(in oklab, var(--primary) 40%, transparent);
-}
-/* As the footer covers it, the finale sinks back a little (components/page-deck.tsx sets
-   --cover, 0 to 1). */
-.finale {
-  transform: translateY(calc(var(--cover-y, 0) * 1px)) scale(calc(1 - var(--cover, 0) * 0.04));
-  opacity: calc(1 - var(--cover, 0) * 0.6);
-  transform-origin: 50% 100%;
 }

@@ -1,8 +1,6 @@
 import { ArrowRight, Bot, Camera, ClipboardCheck, Gavel, ShieldCheck, Wallet } from "lucide-react";
 import Link from "next/link";
 
-import { Kicker } from "@/components/page";
-
 const PATHS = [
   {
     href: "/post",
@@ -44,7 +42,6 @@ export function ClosingBand() {
   return (
     <div className="flex flex-1 flex-col justify-between gap-12">
       <div className="mx-auto flex max-w-2xl flex-col items-center gap-5 text-center">
-        <Kicker>Your turn</Kicker>
         <h2 className="text-4xl font-light tracking-[-0.035em] text-balance sm:text-5xl lg:text-6xl">See it for yourself.</h2>
         <p className="max-w-lg text-lg leading-relaxed text-foreground/85">
           Post a task and its money is held until the result passes. Or take one, and be paid when it does.

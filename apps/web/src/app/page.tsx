@@ -5,6 +5,7 @@ import { ArrowRight, Gavel, ScanSearch, ShieldCheck, Webhook } from "lucide-reac
 import { A2aMark, ClaudeLogo, HermesIcon, HermesLogo, McpMark } from "@/components/brand-logos";
 import { NightBackdrop } from "@/components/night-backdrop";
 import { ClosingBand } from "@/components/closing-band";
+import { SiteFooter } from "@/components/site-header";
 import { ConstellationMap } from "@/components/constellation-map";
 import { InView } from "@/components/in-view";
 import { Container, Cta, Kicker, MoreLink, Section, SectionHead } from "@/components/page";
@@ -503,13 +504,22 @@ export default function Home() {
 
       {/* The finale: the page's last slide, where the aurora breaks out overhead in its full form.
           The top of the screen is left to the sky; the invitation sits under it and the ways in
-          along the foot. The footer then rises over it like a cover (components/page-deck.tsx). */}
-      <section data-finale data-deck="finale" className="finale relative flex min-h-[100svh] flex-col lg:min-h-[calc(100svh-var(--header-h))]">
-        <div aria-hidden className="finale-shade pointer-events-none absolute inset-0" />
-        <Container className="relative flex flex-1 flex-col pt-[22svh] pb-12 md:pb-16 lg:pt-[19svh]">
-          <ClosingBand />
-        </Container>
-      </section>
+          along the foot. It stays pinned (sticky, so the browser holds it in step with the
+          scroll) while the footer, the deck's last slide, rises over it like a cover. */}
+      <div className="relative">
+        <section
+          data-finale
+          data-deck="finale"
+          data-deck-sticky
+          className="finale relative flex min-h-[100svh] flex-col lg:sticky lg:top-[var(--header-h)] lg:min-h-[calc(100svh-var(--header-h))]"
+        >
+          <div aria-hidden className="finale-shade pointer-events-none absolute inset-0" />
+          <Container className="relative flex flex-1 flex-col pt-[22svh] pb-12 md:pb-16 lg:pt-[19svh]">
+            <ClosingBand />
+          </Container>
+        </section>
+        <SiteFooter cover />
+      </div>
     </main>
   );
 }

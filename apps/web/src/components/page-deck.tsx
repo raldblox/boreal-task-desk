@@ -41,8 +41,8 @@ export function PageDeck({ slides }: { slides: DeckSlide[] }) {
       const pos = header ? getComputedStyle(header).position : "";
       return header && (pos === "sticky" || pos === "fixed") ? header.getBoundingClientRect().height : 0;
     };
-    /** Where an element sits on the page, from its layout box (transforms, like the finale's as
-     *  the footer covers it, don't move it). */
+    /** Where an element sits on the page, from its layout box. A pinned (sticky) slide is measured
+     *  by its wrapper, where it starts before it pins. */
     const pageTop = (el: HTMLElement) => {
       let y = 0;
       for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) y += e.offsetTop;
@@ -52,7 +52,7 @@ export function PageDeck({ slides }: { slides: DeckSlide[] }) {
     const layout = () => {
       const c = covered();
       return sections.map((el) => {
-        const top = pageTop(el);
+        const top = "deckSticky" in el.dataset && el.parentElement ? pageTop(el.parentElement) : pageTop(el);
         return { top: Math.round(top - c), bottom: Math.round(top + el.offsetHeight) };
       });
     };
@@ -151,29 +151,9 @@ export function PageDeck({ slides }: { slides: DeckSlide[] }) {
       go(to);
     };
 
-    // The footer rises over the finale like a cover: the finale holds still under it (moved down
-    // as far as the page has scrolled past it) and sinks back a little (globals.css, .finale).
-    const finale = document.querySelector<HTMLElement>("[data-finale]");
-    const footer = document.querySelector<HTMLElement>("footer[data-deck='footer']");
-    const wide = window.matchMedia("(min-width: 64rem)");
-    const cover = () => {
-      if (!finale || !footer) return;
-      if (!wide.matches) {
-        finale.style.removeProperty("--cover");
-        finale.style.removeProperty("--cover-y");
-        return;
-      }
-      const room = innerHeight - covered();
-      const over = Math.min(Math.max(innerHeight - footer.getBoundingClientRect().top, 0), room);
-      finale.style.setProperty("--cover-y", String(Math.round(over)));
-      finale.style.setProperty("--cover", (over / room).toFixed(3));
-    };
-
     // Which slide is up, for the rail.
     let frame = 0;
     const track = () => {
-      // In step with the scroll itself, so the covered finale never lags a frame behind.
-      cover();
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const spots = layout();
