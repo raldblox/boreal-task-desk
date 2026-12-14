@@ -1,60 +1,45 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, type CSSProperties } from "react";
 
+import { boot, bootTasks } from "@/components/boot";
+import { H as SKY_H, W as SKY_W } from "@/components/boreal-backdrop";
+import { INTRO_OFF_ID, introOff } from "@/components/intro";
+import { SKY_HORIZON, SKY_TOP } from "@/components/night-land";
+import { starPoints } from "@/components/night-stars";
 import { SKY_STIR, type SkyStir } from "@/components/sky-stir";
 
-// The home hero's picture: the Plough, the seven stars the logo's seven needles stand for, drawn as a
-// star chart of the path a task takes from brief to settlement. Its two pointer stars lead on to the
-// North Star, where the pay lands. Hand-built SVG (brand.md, "Illustration"): a soft glow of sky
-// behind, a field of faint stars, hairline circles of the sky turning about the North Star and a
-// compass ring on it. The stars light one after another as it arrives; then a light travels the
-// route, brightening each stage as it passes, and rests at the North Star before it goes round
-// again (globals.css, "the plough"). Everything stands still under reduced motion.
-//
-// It is also the hero's explainer: every star, and the North Star, is a button. Point at one (or
-// focus it, arrow keys move between them) and a card beside it says who acts at that stage and what
-// happens; that star flares, the others dim, and the aurora behind the hero stirs toward it
-// (components/aurora-sky.tsx listens for SKY_STIR). The stages' words come from the page, so the
-// numbers in them come from POLICY.
+/*
+ * The home hero's picture: the Plough in three dimensions, each of its seven stars at its real
+ * place in space (right ascension, declination and distance from Earth). Seen from Earth the stars
+ * make the familiar shape; turned, they come apart: Merak, Phecda, Megrez, Alioth and Mizar travel
+ * together about 80 light-years away, while Dubhe (the orange one) and Alkaid lie well behind.
+ *
+ * The opening (components/intro.ts) plays each time the home page loads, before the words arrive,
+ * and holds nearly all the motion:
+ *   1. the Plough lights up where it really is in the sky behind, and its lines draw in;
+ *   2. it zooms into the hero, still as seen from Earth, while the sky's other stars lift off and
+ *      stream after it to become the stars around the model (the backdrop gives them up:
+ *      data-stars-taken on <html>, globals.css);
+ *   3. the model turns to its resting view and the floor grid comes up under it. Then the header
+ *      and the hero's words come in.
+ * Meanwhile it does the loading the page needs (components/boot.ts: the fonts, the aurora's first
+ * frame, the next pages, the pictures), says so in one quiet line, and lets the words in only when
+ * that is done (or a short while after the picture is ready, on a slow network).
+ * Each star is a step of a task. After the opening a slow tour walks the steps: one star at a
+ * time lights up, the path to it brightens, and its card opens beside it, set in the model's space
+ * (it turns with the model). Pointing at or focusing a star takes over from the tour.
+ * The model itself barely moves: a drift of a few degrees, a lean toward the pointer, the stars'
+ * scintillation. Drag it to turn it by hand (it coasts, then settles back); dragging stirs the
+ * aurora (SKY_STIR, components/aurora-sky.tsx). Under reduced motion there is no opening and no
+ * drift, and the tour steps without animating.
+ *
+ * Frames are drawn by setting attributes directly, not through React state. The resting view is
+ * rendered on the server, rounded so the browser computes the same numbers.
+ */
 
-type Star = { x: number; y: number; label: string; dx: number; dy: number; anchor?: "start" | "end" | "middle" };
-
-// Roughly the Plough as it hangs in an autumn evening sky: the handle on the left, the bowl on the right.
-const STARS: Star[] = [
-  { x: 48, y: 214, label: "Brief", dx: 0, dy: 38, anchor: "middle" },
-  { x: 132, y: 178, label: "Fund", dx: 0, dy: -26, anchor: "middle" },
-  { x: 208, y: 196, label: "Screen", dx: 0, dy: 38, anchor: "middle" },
-  { x: 280, y: 218, label: "Claim", dx: 8, dy: -26, anchor: "start" },
-  { x: 294, y: 318, label: "Evidence", dx: -18, dy: 6, anchor: "end" },
-  { x: 426, y: 340, label: "Verdict", dx: 0, dy: 40, anchor: "middle" },
-  { x: 434, y: 230, label: "Settle", dx: 20, dy: 6, anchor: "start" },
-];
-
-const POLARIS = { x: 414, y: 92 };
-
-// The route through the seven, then the bowl closed back to the fourth star.
-const ROUTE: [number, number][] = [
-  [0, 1],
-  [1, 2],
-  [2, 3],
-  [3, 4],
-  [4, 5],
-  [5, 6],
-  [6, 3],
-];
-
-// The light's path: brief to settle, then up the pointer to the North Star.
-const PATH = [...STARS.map((s) => [s.x, s.y] as const), [POLARIS.x, POLARIS.y] as const];
-const LENGTHS = PATH.slice(1).map(([x, y], i) => Math.hypot(x - PATH[i][0], y - PATH[i][1]));
-const TOTAL = LENGTHS.reduce((a, b) => a + b, 0);
-/** Where along the light's path (0 to 1) each stop is reached. */
-const AT = PATH.map((_, i) => LENGTHS.slice(0, i).reduce((a, b) => a + b, 0) / TOTAL);
-const ROUTE_D = `M${PATH.map(([x, y]) => `${x} ${y}`).join("L")}`;
-/** The light's travel takes this share of each round; the rest is a rest at the North Star. */
-const TRAVEL = 0.72;
-
-/** A four-pointed star: two needles crossed, the long one upright. Also the constellation map's stars. */
+/** A four-pointed star: two needles crossed, the long one upright. The brand's star, for charts. */
 export function Needles({ x, y, r }: { x: number; y: number; r: number }) {
   const w = r * 0.2;
   const h = r * 0.62;
@@ -66,268 +51,789 @@ export function Needles({ x, y, r }: { x: number; y: number; r: number }) {
   );
 }
 
-// A field of faint stars, seeded so the server and the browser draw the same sky.
-const DUST = (() => {
-  let seed = 42;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
+const RAD = Math.PI / 180;
+const W = 800;
+const H = 480;
+const CX = 424;
+const CY = 226;
+/** Pixels per light-year at the model's centre. */
+const K = 11;
+
+type V3 = [number, number, number];
+type Body = { ra: number; dec: number; ly: number; mag: number; tint: "warm" | "white" | "blue"; sky: number };
+
+// Right ascension (hours), declination (degrees), distance (light-years), magnitude, colour, and
+// the star's index in the backdrop's catalogue (night-stars.ts).
+const PLOUGH: Body[] = [
+  { ra: 11.062, dec: 61.751, ly: 123.6, mag: 1.79, tint: "warm", sky: 0 }, // Dubhe, an orange giant
+  { ra: 11.031, dec: 56.382, ly: 79.7, mag: 2.37, tint: "white", sky: 1 }, // Merak
+  { ra: 11.897, dec: 53.695, ly: 83.2, mag: 2.44, tint: "white", sky: 2 }, // Phecda
+  { ra: 12.257, dec: 57.033, ly: 80.5, mag: 3.31, tint: "white", sky: 3 }, // Megrez
+  { ra: 12.9, dec: 55.96, ly: 82.6, mag: 1.77, tint: "white", sky: 4 }, // Alioth
+  { ra: 13.399, dec: 54.925, ly: 82.9, mag: 2.27, tint: "white", sky: 5 }, // Mizar
+  { ra: 13.792, dec: 49.313, ly: 103.9, mag: 1.86, tint: "blue", sky: 7 }, // Alkaid, hot and blue
+];
+const ALCOR: Body = { ra: 13.42, dec: 54.988, ly: 81.7, mag: 3.99, tint: "white", sky: 6 };
+const LINES: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]];
+const TINT = { warm: "#ffd2a1", white: "#e6eeff", blue: "#c2d4ff" };
+
+/** The steps, one to a star, from the end of the handle (Alkaid) to the lip of the bowl (Dubhe).
+ *  A card hangs at `off` from its star, in light-years in the model's space, and `ax`/`ay` say
+ *  which point of the card meets that spot (as a share of the card's own size). */
+type Step = { star: number; title: string; line: string; off: V3; ax: number; ay: number };
+const UP: V3 = [0, 5.5, 0];
+const STEPS: Step[] = [
+  { star: 6, title: "Brief", line: "Say what counts as done", off: UP, ax: -50, ay: -100 },
+  { star: 5, title: "Fund", line: "The pay is held up front", off: UP, ax: -50, ay: -100 },
+  { star: 4, title: "Screen", line: "Checked against the rulebook", off: UP, ax: -50, ay: -100 },
+  { star: 3, title: "Claim", line: "A verified person takes it", off: UP, ax: -50, ay: -100 },
+  { star: 2, title: "Evidence", line: "They go and see for you", off: [0, -5.5, 0], ax: -50, ay: 0 },
+  { star: 1, title: "Verdict", line: "Judged on the evidence", off: UP, ax: -50, ay: -100 },
+  { star: 0, title: "Paid", line: "Released when it passes", off: [5.5, 0, 0], ax: 0, ay: -50 },
+];
+const STEP_OF = new Map(STEPS.map((s, i) => [s.star, i]));
+/** Lines on the path from the first step to step `k`: those joining consecutive steps. */
+const walked = ([a, b]: [number, number], k: number) => {
+  const i = STEP_OF.get(a)!;
+  const j = STEP_OF.get(b)!;
+  return Math.abs(i - j) === 1 && Math.max(i, j) <= k;
+};
+
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = (a: V3): V3 => {
+  const l = Math.hypot(...a);
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+const inSpace = (b: Body): V3 => {
+  const a = b.ra * 15 * RAD;
+  const d = b.dec * RAD;
+  return [b.ly * Math.cos(d) * Math.cos(a), b.ly * Math.cos(d) * Math.sin(a), b.ly * Math.sin(d)];
+};
+
+// The model's frame: depth runs from Earth through the figure's centre, up is celestial north,
+// right is west (as it is when you face these stars with north up).
+const RAW = PLOUGH.map(inSpace);
+const CENTRE = RAW.reduce<V3>((c, p) => [c[0] + p[0] / 7, c[1] + p[1] / 7, c[2] + p[2] / 7], [0, 0, 0]);
+const DIST = Math.hypot(...CENTRE);
+const FWD = unit(CENTRE);
+const NORTH = unit(sub([0, 0, 1], [FWD[0] * FWD[2], FWD[1] * FWD[2], FWD[2] * FWD[2]]));
+const RIGHT = unit([FWD[1], -FWD[0], 0]);
+const toModel = (p: V3): V3 => {
+  const q = sub(p, CENTRE);
+  return [dot(q, RIGHT), dot(q, NORTH), dot(q, FWD)];
+};
+const STARS = [...PLOUGH, ALCOR].map((b) => ({ ...b, at: toModel(inSpace(b)) }));
+const FLOOR = Math.min(...STARS.map((s) => s.at[1])) - 7;
+
+// Other stars through the same volume: on the opening, the sky's own stars fly in to be these.
+function seeded(seed: number) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  return Array.from({ length: 96 }, (_, i) => {
-    const big = rand() > 0.88;
+}
+const FIELD: { at: V3; b: number; tint: string }[] = (() => {
+  const rand = seeded(4021);
+  return Array.from({ length: 300 }, () => {
+    const z = rand() * 2 - 1;
+    const t = rand() * Math.PI * 2;
+    const r = 58 * Math.cbrt(rand());
+    const s = Math.sqrt(1 - z * z);
+    const tint = rand();
     return {
-      x: Math.round(rand() * 560),
-      y: Math.round(rand() * 420),
-      r: big ? 1.4 : 0.5 + rand() * 0.5,
-      o: big ? 0.55 : 0.15 + rand() * 0.25,
-      twinkle: big && i % 2 === 0,
-      d: Math.round(rand() * 4000),
+      at: [r * s * Math.cos(t), r * z * 0.7, r * s * Math.sin(t)] as V3,
+      b: 0.2 + rand() ** 3 * 0.8,
+      tint: tint < 0.12 ? TINT.warm : tint < 0.3 ? TINT.blue : "#dfe8ff",
     };
   });
 })();
 
-const css = (v: Record<string, string | number>) => v as React.CSSProperties;
+type View = { yaw: number; pitch: number };
+const smooth = (t: number) => t * t * (3 - 2 * t);
+const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, lo), hi);
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
-/** What happens at one stage, for its card: who acts, and one or two plain sentences. */
-export type PloughStage = { who: string; body: string };
+/** Where a model point lands on screen, and how near it is (1 at the centre's depth). */
+function project([x, y, z]: V3, { yaw, pitch }: View) {
+  const cy = Math.cos(yaw);
+  const sy = Math.sin(yaw);
+  const cp = Math.cos(pitch);
+  const sp = Math.sin(pitch);
+  const x1 = x * cy + z * sy;
+  const z1 = -x * sy + z * cy;
+  const y2 = y * cp + z1 * sp;
+  const z2 = -y * sp + z1 * cp;
+  // From Earth the camera is where Earth is; turned away, it pulls back (a slow dolly) so the
+  // near stars don't balloon. The centre keeps its size throughout.
+  const d = DIST + 80 * smooth(Math.min(1, Math.hypot(yaw, pitch) / (45 * RAD)));
+  const near = d / Math.max(z2 + d, 8);
+  return { x: CX + x1 * K * near, y: CY - y2 * K * near, near };
+}
 
-
-const W = 560;
-const H = 420;
-// The buttons, in order: the seven stars, then the North Star.
-const SPOTS = [...STARS.map((s) => ({ x: s.x, y: s.y, label: s.label })), { x: POLARIS.x, y: POLARIS.y, label: "Paid on proof" }];
-const pct = (f: number) => `${Math.round(f * 10000) / 100}%`;
-
-export function PloughArt({ className = "", stages }: { className?: string; stages: PloughStage[] }) {
-  const [active, setActive] = useState<number | null>(null);
-  const [cursor, setCursor] = useState(0);
-  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  const cardId = useId();
-
-  const open = (i: number, el: HTMLElement | null) => {
-    setActive(i);
-    setCursor(i);
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    window.dispatchEvent(new CustomEvent<SkyStir>(SKY_STIR, { detail: { x: r.left + r.width / 2, y: r.top + r.height / 2, amount: 0.55 } }));
+/** Where the model rests once the page is up: turned, so the depth shows, and drifting a little. */
+const REST: View = { yaw: -28 * RAD, pitch: 14 * RAD };
+function rest(t: number): View {
+  return {
+    yaw: REST.yaw + 3.5 * RAD * Math.sin((t / 26) * Math.PI * 2),
+    pitch: REST.pitch + 1.5 * RAD * Math.sin((t / 37) * Math.PI * 2),
   };
-  const onKey = (e: React.KeyboardEvent, i: number) => {
-    const n = SPOTS.length;
-    const to =
-      e.key === "ArrowRight" || e.key === "ArrowDown" ? (i + 1) % n
-      : e.key === "ArrowLeft" || e.key === "ArrowUp" ? (i - 1 + n) % n
-      : e.key === "Home" ? 0
-      : e.key === "End" ? n - 1
-      : e.key === "Escape" ? -1
-      : null;
-    if (to === null) return;
-    e.preventDefault();
-    if (to === -1) return setActive(null);
-    buttons.current[to]?.focus();
+}
+
+// The opening, in milliseconds from its start.
+const T = {
+  light: 200, // the Plough, as the sky shows it, glows up where it is (upper left, on a third)
+  lines: 700, // its lines draw in
+  frame: 1300, // then the Plough alone is pushed in to the centre of the screen
+  frameFor: 1300,
+  zoom: 2500, // it flies into the hero, on the opposite side (each star a beat after the last)
+  field: 2300, // the sky's stars lift off, nearest the hero first, over `spread`
+  spread: 1300,
+  turn: 3700, // the model turns from Earth's view to its resting view
+  turnFor: 1600,
+  end: 5400,
+  /** On a slow network, the longest the words wait for the loading after the picture is ready. */
+  wait: 2200,
+};
+/** The tour: how long each step holds, and how long it waits after the pointer leaves. */
+const STEP_MS = 2800;
+const RESUME_MS = 1800;
+
+const r1 = (n: number) => Math.round(n * 10) / 10;
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
+const starR = (mag: number) => 3.5 * 10 ** (-0.16 * (mag - 1.8));
+/** Stars far out from the middle fade, so the field has no edge. */
+const edge = (x: number, y: number) => 1 - smooth(clamp((Math.hypot(x - CX, (y - CY) * 1.3) - 250) / 240, 0, 1));
+
+type Pt = { x: number; y: number; scale: number; r: number };
+
+/** Everything one frame needs, computed the same way on the server and in the browser. */
+function frame(view: View) {
+  const stars = STARS.map((s) => {
+    const p = project(s.at, view);
+    const f = project([s.at[0], FLOOR, s.at[2]], view);
+    const scale = clamp(p.near, 0.55, 1.8);
+    return { x: p.x, y: p.y, scale, r: starR(s.mag) * scale, fx: f.x, fy: f.y };
+  });
+  const field = FIELD.map((s) => {
+    const p = project(s.at, view);
+    return { x: p.x, y: p.y, r: clamp(p.near, 0.5, 2) * (0.55 + s.b * 1.1), o: (0.22 + s.b * 0.6) * edge(p.x, p.y) };
+  });
+  // Each card's spot in the model's space, projected; the card turns with the model.
+  const cards = STEPS.map((step) => {
+    const p = project(add(STARS[step.star].at, step.off), view);
+    return { x: p.x, y: p.y, near: clamp(p.near, 0.7, 1.3) };
+  });
+  // The floor shows as the model turns away from Earth, and is gone when seen from Earth.
+  const away = smooth(Math.min(1, Math.hypot(view.yaw, view.pitch) / (16 * RAD)));
+  return { stars, field, cards, away };
+}
+
+/** A line between two points, stopping short of each so the stars stay clear. */
+function span(a: { x: number; y: number; r: number }, b: { x: number; y: number; r: number }) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const ga = Math.min(a.r * 2.6 + 3, len * 0.3);
+  const gb = Math.min(b.r, len * 0.3);
+  return [a.x + (dx * ga) / len, a.y + (dy * ga) / len, b.x - (dx * gb) / len, b.y - (dy * gb) / len].map(r1);
+}
+const line = (a: Pt, b: Pt) => span(a, { ...b, r: b.r * 2.6 + 3 });
+
+const starAt = (s: Pt) => `translate(${r1(s.x)} ${r1(s.y)}) scale(${r3(s.scale)})`;
+const dropFrom = (s: Pt) => r1(s.y + s.r * 1.6);
+const numAt = (s: Pt) => ({ x: r1(s.x + s.r * 2.2 + 5), y: r1(s.y - s.r * 2.2 - 3) });
+/** The card's CSS placement: its anchor at the projected spot, sized by nearness, always facing
+ *  the screen (it moves through the model's space but is never turned with it). */
+const cardStyle = (c: { x: number; y: number; near: number }, step: Step) => ({
+  left: `${r3((c.x / W) * 100)}%`,
+  top: `${r3((c.y / H) * 100)}%`,
+  transform: `translate(${step.ax}%, ${step.ay}%) scale(${r3(c.near)})`,
+  transformOrigin: `${-step.ax}% ${-step.ay}%`,
+});
+
+const FIRST = frame(REST);
+const SCINT = STARS.map((_, i) => ({ "--t": `${(2.1 + ((i * 0.37) % 1.3)).toFixed(2)}s`, "--d": `${(-i * 0.61).toFixed(2)}s` }) as CSSProperties);
+
+/** Where things start on the opening, in the model's units: the sky's stars, where they are drawn. */
+type Opening = {
+  start: number;
+  /** The establishing shot: the Plough's centre in the sky, where it is framed, and the push-in. */
+  shot: { cx: number; cy: number; tx: number; ty: number; push: number };
+  plough: { x: number; y: number; s: number }[];
+  field: ({ x: number; y: number; r: number; o: number; at: number } | null)[];
+};
+
+/** Find where the backdrop draws its stars and line them up with the model's. Null when the sky
+ *  isn't there to take them from. */
+function opening(root: SVGSVGElement): Opening | null {
+  const sky = document.querySelector<SVGGElement>('.sky-stars[data-sky="live"]')?.ownerSVGElement;
+  const from = sky?.getScreenCTM();
+  const mine = root.getScreenCTM();
+  const to = mine?.inverse();
+  if (!sky || !from || !mine || !to) return null;
+  const k = from.a * to.a;
+  const place = (x: number, y: number) => new DOMPoint(x, y).matrixTransform(from).matrixTransform(to);
+  const onScreen = (x: number, y: number) => {
+    const p = new DOMPoint(x, y).matrixTransform(from);
+    return p.x > 0 && p.x < innerWidth && p.y > 0 && p.y < innerHeight;
   };
+  const points = starPoints(SKY_W, SKY_H, SKY_HORIZON, SKY_TOP);
+  const byIndex = new Map(points.map((p) => [p.i, p]));
 
-  const spot = active === null ? null : SPOTS[active];
-  const stage = active === null ? null : stages[active];
-  // The card opens on the side of the star with room, a little away from it.
-  const east = spot ? spot.x / W > 0.5 : false;
-  const low = spot ? spot.y / H > 0.5 : false;
+  const plough = STARS.map((s) => {
+    const p = byIndex.get(s.sky);
+    if (!p || !onScreen(p.x, p.y)) return { x: CX + s.at[0] * 3, y: CY - 160 - s.at[1] * 3, s: 0.2 };
+    const q = place(p.x, p.y);
+    return { x: q.x, y: q.y, s: Math.max((p.r * k) / starR(s.mag), 0.12) };
+  });
 
+  // The establishing shot: the Plough starts where the sky has it (near the upper-left third) and
+  // is pushed in to the centre of the screen, before it flies to its place in the hero. Only the
+  // Plough moves; the sky's other stars stay put until they lift off.
+  const cx = plough.slice(0, 7).reduce((n, p) => n + p.x, 0) / 7;
+  const cy = plough.slice(0, 7).reduce((n, p) => n + p.y, 0) / 7;
+  const mid = new DOMPoint(innerWidth / 2, innerHeight * 0.42).matrixTransform(to);
+  const shot = { cx, cy, tx: mid.x, ty: mid.y, push: 1.7 };
+
+  // The brighter stars on screen, nearest the hero first, become the field's brighter stars.
+  const centre = new DOMPoint(CX, CY).matrixTransform(mine);
+  const sources = points
+    .filter((p) => p.i > 7 && p.opacity >= 0.26 && onScreen(p.x, p.y))
+    .map((p) => {
+      const q = place(p.x, p.y);
+      const s = new DOMPoint(p.x, p.y).matrixTransform(from);
+      return { x: q.x, y: q.y, r: Math.max(p.r * k, 0.4), o: p.opacity, d: Math.hypot(s.x - centre.x, s.y - centre.y) };
+    })
+    .sort((a, b) => b.o - a.o)
+    .slice(0, FIELD.length);
+  const farthest = Math.max(1, ...sources.map((s) => s.d));
+  const order = FIELD.map((_, i) => i).sort((a, b) => FIELD[b].b - FIELD[a].b);
+  const field: Opening["field"] = FIELD.map(() => null);
+  sources.forEach((s, n) => {
+    field[order[n]] = { x: s.x, y: s.y, r: s.r, o: s.o, at: T.field + (s.d / farthest) * T.spread + (n % 7) * 24 };
+  });
+  return { start: performance.now(), shot, plough, field };
+}
+
+/** Where a point of the sky is in the establishing shot, k of the way through it. */
+function shoot(o: Opening, p: { x: number; y: number }, k: number) {
+  const { cx, cy, tx, ty, push } = o.shot;
+  const z = lerp(1, push, k);
+  return { x: cx + (p.x - cx) * z + (tx - cx) * k, y: cy + (p.y - cy) * z + (ty - cy) * k, z };
+}
+
+/** A curve from a to b, bowed upward, eased: where something is at progress t. */
+function fly(a: { x: number; y: number }, b: { x: number; y: number }, t: number) {
+  const mx = (a.x + b.x) / 2;
+  const my = (a.y + b.y) / 2 - Math.hypot(b.x - a.x, b.y - a.y) * 0.16;
+  const u = 1 - t;
+  return { x: u * u * a.x + 2 * u * t * mx + t * t * b.x, y: u * u * a.y + 2 * u * t * my + t * t * b.y };
+}
+
+export function PloughArt({ className = "" }: { className?: string }) {
+  const svg = useRef<SVGSVGElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+
+  useEffect(() => {
+    const root = svg.current;
+    const box = wrap.current;
+    if (!root || !box) return;
+    const all = <T extends Element>(sel: string, from: ParentNode = root) => Array.from(from.querySelectorAll<T>(sel));
+    const starEls = all<SVGGElement>("[data-star]");
+    const lineEls = all<SVGLineElement>("[data-line]");
+    const dropEls = all<SVGLineElement>("[data-drop]");
+    const footEls = all<SVGCircleElement>("[data-foot]");
+    const fieldEls = all<SVGCircleElement>("[data-field]");
+    const leadEls = all<SVGLineElement>("[data-lead]");
+    const numEls = all<SVGTextElement>("[data-num]");
+    const hitEls = all<SVGCircleElement>("[data-hit]");
+    const cardEls = all<HTMLElement>("[data-card]", box);
+    const floor = root.querySelector<SVGGElement>("[data-floor]");
+    const lines = root.querySelector<SVGGElement>("[data-lines]");
+    const marker = root.querySelector<SVGGElement>("[data-marker]");
+    const status = box.querySelector<HTMLElement>("[data-boot]");
+    if (!floor || !lines || !marker || !status) return;
+    const set = (el: Element, attrs: Record<string, number | string>) => {
+      for (const k in attrs) el.setAttribute(k, String(attrs[k]));
+    };
+    const flag = (el: Element, name: string, on: boolean) => (on ? el.setAttribute(name, "") : el.removeAttribute(name));
+    const html = document.documentElement;
+
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let clock = 0;
+    let offset: View = { yaw: 0, pitch: 0 };
+    let spin: View = { yaw: 0, pitch: 0 };
+    let lean: View = { yaw: 0, pitch: 0 };
+    let leanTo: View = { yaw: 0, pitch: 0 };
+    let drag: { x: number; y: number; t: number } | null = null;
+    let lastTouch = -1e9;
+    let visible = true;
+    let raf = 0;
+    let last = performance.now();
+
+    // The step that is lit: the tour's, or the one under the pointer or focus.
+    let active = -1;
+    let mark = { x: -1e9, y: 0, t: 0 };
+    let held = false;
+    let heldUntil = 0;
+    let stepAt = 0;
+    const light = (k: number) => {
+      active = k;
+      cardEls.forEach((el, i) => flag(el, "data-on", i === k));
+      leadEls.forEach((el, i) => flag(el, "data-on", i === k));
+      numEls.forEach((el, i) => flag(el, "data-on", i === k));
+      lineEls.forEach((el, i) => flag(el, "data-walked", k >= 0 && walked(LINES[i], k)));
+      flag(marker, "data-on", k >= 0);
+      flag(box, "data-focus", k >= 0);
+    };
+
+    // The opening plays each time the page loads at its top, on a screen that shows the model.
+    let intro: Opening | null = null;
+    const shown = root.getClientRects().length > 0;
+    if (shown && !still.matches && scrollY < 40) {
+      // A visit earlier in this tab left the page shown; the opening hides it again first.
+      document.getElementById(INTRO_OFF_ID)?.remove();
+      intro = opening(root);
+    }
+    if (!intro) {
+      introOff();
+      box.dataset.settled = "";
+    }
+    if (shown) html.dataset.starsTaken = "";
+
+    // The loading the page needs, done while the opening plays (and quietly when it doesn't).
+    let booted = false;
+    const label = status.querySelector<HTMLElement>("[data-label]");
+    const pct = status.querySelector<HTMLElement>("[data-pct]");
+    const bar = status.querySelector<HTMLElement>("[data-bar]");
+    let loaded = 0;
+    let shownLoad = 0;
+    let task = "";
+    if (intro) status.dataset.on = "";
+    void boot(bootTasks((href) => router.prefetch(href)), (share, what) => {
+      // The opening's own loop draws the line; nothing to wake here.
+      loaded = share;
+      task = what;
+    }).then(() => {
+      booted = true;
+      if (label) label.textContent = "Ready";
+      wake();
+    });
+
+    const finish = () => {
+      if (!intro) return;
+      intro = null;
+      delete status.dataset.on;
+      lines.setAttribute("opacity", "1");
+      html.dataset.introReveal = "";
+      introOff();
+      box.dataset.settled = "";
+      stepAt = performance.now() + 600;
+      wake();
+    };
+
+    const draw = (view: View, now: number) => {
+      const f = frame(view);
+      const t = intro ? now - intro.start : Infinity;
+      // The establishing shot's progress: a slow ease in and out, as a camera move.
+      const cam = intro ? inOut(clamp((t - T.frame) / T.frameFor, 0, 1)) : 1;
+      const stars: Pt[] = f.stars.map((s, i) => {
+        if (!intro) return s;
+        // Light up where it is in the sky, then fly into the model, a beat after the last.
+        const sky = intro.plough[i];
+        const from = shoot(intro, sky, cam);
+        const lit = lerp(sky.s, Math.max(sky.s * 2.2, 0.32), smooth(clamp((t - T.light) / 900, 0, 1))) * from.z;
+        const go = inOut(clamp((t - T.zoom - i * 50) / 1300, 0, 1));
+        const p = fly(from, s, go);
+        const scale = lerp(lit, s.scale, go);
+        return { x: p.x, y: p.y, scale, r: starR(STARS[i].mag) * scale };
+      });
+      stars.forEach((s, i) => {
+        starEls[i].setAttribute("transform", starAt(s));
+        if (i < 7) {
+          set(dropEls[i], { x1: r1(s.x), y1: dropFrom(s), x2: r1(f.stars[i].fx), y2: r1(f.stars[i].fy) });
+          set(footEls[i], { cx: r1(f.stars[i].fx), cy: r1(f.stars[i].fy) });
+        }
+      });
+      LINES.forEach(([a, b], i) => {
+        const [x1, y1, x2, y2] = span(stars[a], stars[b]);
+        set(lineEls[i], { x1, y1, x2, y2 });
+      });
+      if (intro) lines.setAttribute("opacity", String(r3(smooth(clamp((t - T.lines) / 700, 0, 1)))));
+      f.field.forEach((p, i) => {
+        const src = intro?.field[i];
+        if (intro && src) {
+          const go = inOut(clamp((t - src.at) / 1100, 0, 1));
+          const q = fly(src, p, go);
+          set(fieldEls[i], { cx: r1(q.x), cy: r1(q.y), r: r3(lerp(src.r, p.r, go)), opacity: r3(lerp(src.o, p.o, go)) });
+        } else {
+          const o = intro ? p.o * smooth(clamp((t - T.turn) / 900, 0, 1)) : p.o;
+          set(fieldEls[i], { cx: r1(p.x), cy: r1(p.y), r: r3(p.r), opacity: r3(o) });
+        }
+      });
+      floor.setAttribute("opacity", String(r3(f.away)));
+      STEPS.forEach((step, i) => {
+        const s = stars[step.star];
+        const c = f.cards[i];
+        const [x1, y1, x2, y2] = span(s, { ...c, r: 2 });
+        set(leadEls[i], { x1, y1, x2, y2 });
+        set(numEls[i], numAt(s));
+        set(hitEls[i], { cx: r1(s.x), cy: r1(s.y) });
+        Object.assign(cardEls[i].style, cardStyle(c, step));
+      });
+      if (active >= 0) {
+        // The ring glides from one star to the next rather than jumping.
+        const to = stars[STEPS[active].star];
+        const k = mark.x < -1e8 ? 1 : 1 - Math.exp(-(now - mark.t) / 140);
+        mark = { x: lerp(mark.x, to.x, k), y: lerp(mark.y, to.y, k), t: now };
+        marker.setAttribute("transform", `translate(${r1(mark.x)} ${r1(mark.y)})`);
+      }
+    };
+
+    const tick = (now: number) => {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      if (intro && shownLoad < 0.9995) {
+        // The progress line eases toward what has really loaded.
+        shownLoad += (loaded - shownLoad) * (1 - Math.exp(-dt / 0.25));
+        if (loaded >= 1 && shownLoad > 0.995) shownLoad = 1;
+        if (pct) pct.textContent = `${Math.floor(shownLoad * 100)}%`;
+        // What is loading now; "Ready" only once the line is full.
+        if (label) label.textContent = shownLoad >= 1 ? "Ready" : task && task !== "Ready" ? task : "Loading boreal.work";
+        if (bar) bar.style.scale = `${r3(shownLoad)} 1`;
+      }
+      const calm = still.matches;
+      let view: View;
+      if (intro) {
+        const t = now - intro.start;
+        // The words wait for the loading, but not for long.
+        const ready = booted || t >= T.end + T.wait;
+        if (t >= T.end && ready) {
+          finish();
+          view = rest(0);
+        } else {
+          // As the model comes to rest, the header and the words come in.
+          if (t >= T.turn + T.turnFor - 500 && ready) html.dataset.introReveal = "";
+          const k = inOut(clamp((t - T.turn) / T.turnFor, 0, 1));
+          const r = rest(0);
+          view = { yaw: r.yaw * k, pitch: r.pitch * k };
+        }
+      } else {
+        if (!calm) clock += dt;
+        if (!drag) {
+          // Coast on what the hand gave it, slowing under friction.
+          offset = { yaw: offset.yaw + spin.yaw * dt, pitch: offset.pitch + spin.pitch * dt };
+          const k = Math.exp(-dt / 0.8);
+          spin = { yaw: spin.yaw * k, pitch: spin.pitch * k };
+          // A while after the hand lets go, settle back to rest.
+          if (now - lastTouch > 2600) {
+            const back = Math.exp(-dt / 2.2);
+            offset = { yaw: offset.yaw * back, pitch: offset.pitch * back };
+          }
+        }
+        const ease = 1 - Math.exp(-dt / 0.6);
+        lean = { yaw: lean.yaw + (leanTo.yaw - lean.yaw) * ease, pitch: lean.pitch + (leanTo.pitch - lean.pitch) * ease };
+        const base = calm ? REST : rest(clock);
+        view = { yaw: base.yaw + offset.yaw + lean.yaw, pitch: clamp(base.pitch + offset.pitch + lean.pitch, -30 * RAD, 65 * RAD) };
+        // The tour: the next step, unless someone is pointing at one.
+        if (!held && !drag && now >= heldUntil && now >= stepAt) {
+          light((active + 1) % STEPS.length);
+          stepAt = now + STEP_MS;
+        }
+      }
+      draw(view, now);
+      raf = visible && !document.hidden ? requestAnimationFrame(tick) : 0;
+    };
+    const wake = () => {
+      if (!raf && visible && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    };
+
+    if (intro) draw({ yaw: 0, pitch: 0 }, performance.now());
+    box.dataset.ready = "";
+
+    const io = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      wake();
+    });
+    io.observe(root);
+    document.addEventListener("visibilitychange", wake);
+
+    const stir = (e: PointerEvent, amount: number) => {
+      const detail: SkyStir = { x: e.clientX / window.innerWidth, y: e.clientY / window.innerHeight, amount };
+      window.dispatchEvent(new CustomEvent(SKY_STIR, { detail }));
+    };
+    const down = (e: PointerEvent) => {
+      if (e.button !== 0 || intro) return;
+      drag = { x: e.clientX, y: e.clientY, t: performance.now() };
+      spin = { yaw: 0, pitch: 0 };
+      root.setPointerCapture(e.pointerId);
+      root.dataset.dragging = "";
+      lastTouch = performance.now();
+      wake();
+    };
+    const move = (e: PointerEvent) => {
+      if (intro) return;
+      const b = root.getBoundingClientRect();
+      if (drag) {
+        const now = performance.now();
+        const dt = Math.max((now - drag.t) / 1000, 0.008);
+        const dy = ((e.clientX - drag.x) / b.width) * Math.PI * 1.2;
+        const dp = ((e.clientY - drag.y) / b.height) * Math.PI * 0.6;
+        offset = { yaw: offset.yaw + dy, pitch: offset.pitch + dp };
+        spin = { yaw: dy / dt, pitch: dp / dt };
+        drag = { x: e.clientX, y: e.clientY, t: now };
+        lastTouch = now;
+        stir(e, Math.min(1, Math.hypot(dy, dp) * 8));
+      } else if (e.pointerType === "mouse") {
+        // The pointer leans the model toward it, a few degrees.
+        leanTo = { yaw: ((e.clientX - b.left) / b.width - 0.5) * 8 * RAD, pitch: ((e.clientY - b.top) / b.height - 0.5) * 5 * RAD };
+      }
+      wake();
+    };
+    const up = (e: PointerEvent) => {
+      if (!drag) return;
+      drag = null;
+      delete root.dataset.dragging;
+      if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId);
+      lastTouch = performance.now();
+      wake();
+    };
+    const leave = () => {
+      leanTo = { yaw: 0, pitch: 0 };
+      wake();
+    };
+
+    // Pointing at or focusing a star opens its step and holds the tour there.
+    const hold = (k: number) => {
+      if (intro) return;
+      held = true;
+      light(k);
+      wake();
+    };
+    const release = () => {
+      held = false;
+      heldUntil = performance.now() + RESUME_MS;
+      stepAt = heldUntil;
+    };
+    const unhooks = hitEls.map((el, k) => {
+      const on = () => hold(k);
+      el.addEventListener("pointerenter", on);
+      el.addEventListener("focus", on);
+      el.addEventListener("pointerleave", release);
+      el.addEventListener("blur", release);
+      return () => {
+        el.removeEventListener("pointerenter", on);
+        el.removeEventListener("focus", on);
+        el.removeEventListener("pointerleave", release);
+        el.removeEventListener("blur", release);
+      };
+    });
+
+    // Any click, key or scroll during the opening skips to the end of it.
+    const skip = () => finish();
+    root.addEventListener("pointerdown", down);
+    root.addEventListener("pointermove", move);
+    root.addEventListener("pointerup", up);
+    root.addEventListener("pointercancel", up);
+    root.addEventListener("pointerleave", leave);
+    window.addEventListener("pointerdown", skip, true);
+    window.addEventListener("keydown", skip, true);
+    window.addEventListener("wheel", skip, { passive: true });
+    window.addEventListener("touchmove", skip, { passive: true });
+    still.addEventListener("change", wake);
+    if (!intro) stepAt = performance.now() + 400;
+    wake();
+    return () => {
+      cancelAnimationFrame(raf);
+      io.disconnect();
+      unhooks.forEach((u) => u());
+      delete html.dataset.starsTaken;
+      delete html.dataset.introReveal;
+      document.removeEventListener("visibilitychange", wake);
+      still.removeEventListener("change", wake);
+      root.removeEventListener("pointerdown", down);
+      root.removeEventListener("pointermove", move);
+      root.removeEventListener("pointerup", up);
+      root.removeEventListener("pointercancel", up);
+      root.removeEventListener("pointerleave", leave);
+      window.removeEventListener("pointerdown", skip, true);
+      window.removeEventListener("keydown", skip, true);
+      window.removeEventListener("wheel", skip);
+      window.removeEventListener("touchmove", skip);
+    };
+  }, [router]);
+
+  const f = FIRST;
   return (
-    <figure className={`plough relative ${className}`} data-focus={active !== null || undefined}>
-      <svg viewBox="0 0 560 420" className="h-auto w-full overflow-visible" role="img" aria-labelledby="plough-title">
-        <title id="plough-title">
-          The seven stars of the Plough, one for each stage of a task: brief, fund, screen, claim, evidence, verdict and settle. The last two
-          point to the North Star, where the pay is released.
-        </title>
+    <div ref={wrap} className={`plough-stage intro-stage relative size-full ${className}`}>
+      <svg
+        ref={svg}
+        viewBox={`0 0 ${W} ${H}`}
+        overflow="visible"
+        role="group"
+        aria-label="The seven stars of the Plough in three dimensions, at their real distances from Earth. Each star is a step of a task."
+        className="plough-3d absolute inset-0 size-full select-none"
+      >
         <defs>
-          <radialGradient id="plough-nebula" cx="0.58" cy="0.5" r="0.55">
-            <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.16" />
-            <stop offset="55%" stopColor="var(--primary)" stopOpacity="0.05" />
-            <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id="plough-glow">
-            <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.55" />
-            <stop offset="45%" stopColor="var(--primary)" stopOpacity="0.14" />
-            <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
-          </radialGradient>
-          {/* The chart's own sky fades out well inside the picture's edges, so its glow, circles
-              and stars never stop at a straight line against the aurora behind. */}
-          <radialGradient id="plough-vignette" cx="0.56" cy="0.46" r="0.56">
-            <stop offset="0%" stopColor="#fff" />
-            <stop offset="62%" stopColor="#fff" />
+          {(["warm", "white", "blue"] as const).map((t) => (
+            <radialGradient key={t} id={`plough-halo-${t}`}>
+              <stop offset="0%" stopColor={TINT[t]} stopOpacity="0.75" />
+              <stop offset="16%" stopColor={TINT[t]} stopOpacity="0.3" />
+              <stop offset="42%" stopColor={TINT[t]} stopOpacity="0.08" />
+              <stop offset="100%" stopColor={TINT[t]} stopOpacity="0" />
+            </radialGradient>
+          ))}
+          <linearGradient id="plough-spike-v" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#fff" stopOpacity="0" />
+            <stop offset="50%" stopColor="#fff" stopOpacity="0.8" />
+            <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="plough-spike-h" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#fff" stopOpacity="0" />
+            <stop offset="50%" stopColor="#fff" stopOpacity="0.6" />
+            <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+          </linearGradient>
+          {/* The floor thins out toward its edge, so it never ends at a hard line. */}
+          <radialGradient id="plough-fade" gradientUnits="userSpaceOnUse" cx={CX} cy={CY + 40} r={430}>
+            <stop offset="50%" stopColor="#fff" />
             <stop offset="100%" stopColor="#000" />
           </radialGradient>
-          <mask id="plough-sky-mask" maskUnits="userSpaceOnUse" x={-40} y={-40} width={640} height={500}>
-            <rect x={-40} y={-40} width={640} height={500} fill="url(#plough-vignette)" />
+          <mask id="plough-mask" maskUnits="userSpaceOnUse" x={-200} y={-200} width={W + 400} height={H + 400}>
+            <rect x={-200} y={-200} width={W + 400} height={H + 400} fill="url(#plough-fade)" />
           </mask>
-          <radialGradient id="plough-white">
-            <stop offset="0%" stopColor="var(--foreground)" stopOpacity="0.5" />
-            <stop offset="100%" stopColor="var(--foreground)" stopOpacity="0" />
-          </radialGradient>
         </defs>
 
-        <g mask="url(#plough-sky-mask)">
-        {/* The sky's glow, deepest behind the bowl. */}
-        <ellipse cx={300} cy={220} rx={280} ry={200} fill="url(#plough-nebula)" />
-
-        {/* Circles of the sky turning about the North Star, and the field of stars. */}
-        <g className="plough-chart text-foreground" fill="none" stroke="currentColor" strokeWidth={0.6}>
-          {[150, 250, 350].map((r) => (
-            <circle key={r} cx={POLARIS.x} cy={POLARIS.y} r={r} strokeOpacity={0.07} strokeDasharray={r === 250 ? "1 5" : undefined} />
-          ))}
-          <line x1={POLARIS.x} y1={POLARIS.y - 80} x2={POLARIS.x} y2={420} strokeOpacity={0.06} />
-        </g>
-        <g className="text-foreground">
-          {DUST.map((d, i) => (
-            <circle
-              key={i}
-              cx={d.x}
-              cy={d.y}
-              r={d.r}
-              fill="currentColor"
-              opacity={d.o}
-              className={d.twinkle ? "plough-dust-twinkle" : undefined}
-              style={d.twinkle ? css({ "--d": `${d.d}ms` }) : undefined}
-            />
-          ))}
-        </g>
-        </g>
-
-        {/* The pointers: from the bowl's lip on to the North Star. */}
-        <line
-          className="plough-pointer text-primary/45"
-          style={css({ "--i": 8 })}
-          x1={STARS[6].x}
-          y1={STARS[6].y - 16}
-          x2={POLARIS.x + 1}
-          y2={POLARIS.y + 24}
-          stroke="currentColor"
-          strokeWidth={1.25}
-          strokeDasharray="2 6"
-          strokeLinecap="round"
-        />
-
-        {/* The route, one segment at a time. */}
-        <g className="text-primary/55">
-          {ROUTE.map(([a, b], i) => (
-            <line
-              key={`${a}-${b}`}
-              className="plough-seg"
-              style={css({ "--i": i + 0.5 })}
-              x1={STARS[a].x}
-              y1={STARS[a].y}
-              x2={STARS[b].x}
-              y2={STARS[b].y}
-              stroke="currentColor"
-              strokeWidth={1.25}
-              strokeLinecap="round"
-            />
-          ))}
-        </g>
-
-        {/* The light that travels the route: a soft trail and its bright head. */}
-        <g aria-hidden className="plough-light text-primary" fill="none" stroke="currentColor" strokeLinecap="round" style={css({ "--travel": TRAVEL })}>
-          <path d={ROUTE_D} pathLength={100} strokeWidth={5} strokeOpacity={0.18} strokeDasharray="14 186" className="plough-trail" />
-          <path d={ROUTE_D} pathLength={100} strokeWidth={2} strokeDasharray="5 195" className="plough-trail" />
-        </g>
-
-        {STARS.map((star, i) => (
-          <g key={star.label} className="plough-star" data-on={active === i || undefined} style={css({ "--i": i, "--at": AT[i] })}>
-            <circle cx={star.x} cy={star.y} r={26} fill="url(#plough-glow)" className="plough-flare" />
-            <circle cx={star.x} cy={star.y} r={7} fill="url(#plough-white)" />
-            <g className="text-foreground">
-              <Needles x={star.x} y={star.y} r={10} />
-            </g>
-            <text
-              x={star.x + star.dx}
-              y={star.y + star.dy}
-              textAnchor={star.anchor}
-              className="fill-muted-foreground font-mono text-[11px] tracking-[0.14em] uppercase"
-            >
-              <tspan className="fill-primary">0{i + 1}</tspan> {star.label}
-            </text>
-          </g>
-        ))}
-
-        {/* The North Star, in a compass ring: where every task is meant to end. */}
-        <g className="plough-polaris" data-on={active === SPOTS.length - 1 || undefined} style={css({ "--i": 9, "--at": 1 })}>
-          <circle cx={POLARIS.x} cy={POLARIS.y} r={44} fill="url(#plough-glow)" className="plough-flare" />
-          <g className="text-primary" fill="none" stroke="currentColor">
-            <circle cx={POLARIS.x} cy={POLARIS.y} r={26} strokeOpacity={0.45} strokeWidth={0.8} />
-            <circle cx={POLARIS.x} cy={POLARIS.y} r={33} strokeOpacity={0.18} strokeWidth={0.6} strokeDasharray="1 4" />
-            {[0, 90, 180, 270].map((deg) => (
-              <line
-                key={deg}
-                x1={POLARIS.x}
-                y1={POLARIS.y - 26}
-                x2={POLARIS.x}
-                y2={POLARIS.y - (deg === 0 ? 38 : 31)}
-                strokeOpacity={deg === 0 ? 0.7 : 0.4}
-                strokeWidth={deg === 0 ? 1.2 : 0.8}
-                transform={`rotate(${deg} ${POLARIS.x} ${POLARIS.y})`}
-              />
+        {/* The floor: each star's drop line down to a common level, so the depths read. No grid:
+            rings would cut across the trees in front. */}
+        <g mask="url(#plough-mask)" aria-hidden>
+          <g data-floor="" opacity={r3(f.away)} className="text-primary" stroke="currentColor" fill="none">
+            {f.stars.slice(0, 7).map((s, i) => (
+              <line key={i} data-drop="" x1={r1(s.x)} y1={dropFrom(s)} x2={r1(s.fx)} y2={r1(s.fy)} strokeWidth={0.8} strokeOpacity={0.4} strokeDasharray="2 4" />
+            ))}
+            {f.stars.slice(0, 7).map((s, i) => (
+              <circle key={i} data-foot="" cx={r1(s.fx)} cy={r1(s.fy)} r={2} fill="currentColor" fillOpacity={0.55} stroke="none" />
             ))}
           </g>
-          <g className="text-primary">
-            <Needles x={POLARIS.x} y={POLARIS.y} r={16} />
-          </g>
-          <text x={POLARIS.x + 46} y={POLARIS.y - 2} className="fill-foreground text-[14px] font-medium tracking-tight">
-            Paid on proof
-          </text>
-          <text x={POLARIS.x + 46} y={POLARIS.y + 15} className="fill-muted-foreground font-mono text-[10px] tracking-[0.14em] uppercase">
-            The North Star
-          </text>
         </g>
+
+        {/* The stars around them, each at its own depth: on the opening, the sky's own. */}
+        <g aria-hidden>
+          {f.field.map((p, i) => (
+            <circle key={i} data-field="" cx={r1(p.x)} cy={r1(p.y)} r={r3(p.r)} fill={FIELD[i].tint} opacity={r3(p.o)} />
+          ))}
+        </g>
+
+        {/* The figure's lines; those on the path to the lit step brighten. */}
+        <g data-lines="" stroke="#dfe8ff" strokeOpacity={0.5} strokeWidth={1.2} strokeLinecap="round" aria-hidden>
+          {LINES.map(([a, b]) => {
+            const [x1, y1, x2, y2] = span(f.stars[a], f.stars[b]);
+            return <line key={`${a}-${b}`} data-line="" className="plough-line" x1={x1} y1={y1} x2={x2} y2={y2} />;
+          })}
+        </g>
+
+        {/* The lit step: a ring that breathes around its star, and a lead out to its card. */}
+        <g data-marker="" className="plough-marker text-primary" aria-hidden>
+          <circle r={13} fill="none" stroke="currentColor" strokeWidth={1.2} className="plough-pulse" />
+          <circle r={13} fill="none" stroke="currentColor" strokeOpacity={0.5} strokeWidth={0.8} />
+        </g>
+        <g className="text-primary" stroke="currentColor" strokeWidth={0.9} strokeOpacity={0.7} aria-hidden>
+          {STEPS.map((step, i) => {
+            const [x1, y1, x2, y2] = span(f.stars[step.star], { ...f.cards[i], r: 2 });
+            return <line key={i} data-lead="" className="plough-lead" x1={x1} y1={y1} x2={x2} y2={y2} />;
+          })}
+        </g>
+
+        {/* The stars: a wide soft halo, a bright core, and spikes on the brightest. Each is drawn
+            around the origin at its own size, then placed and scaled by nearness with one transform. */}
+        {STARS.map((s, i) => {
+          const r = starR(s.mag);
+          return (
+            <g key={i} data-star="" transform={starAt(f.stars[i])} aria-hidden>
+              <circle r={r1(r * 9)} fill={`url(#plough-halo-${s.tint})`} />
+              <g className="plough-scint" style={SCINT[i]}>
+                {s.mag < 2.5 && (
+                  <>
+                    <rect x={-0.6} y={r1(-r * 8)} width={1.2} height={r1(r * 16)} fill="url(#plough-spike-v)" />
+                    <rect x={r1(-r * 5.5)} y={-0.5} width={r1(r * 11)} height={1} fill="url(#plough-spike-h)" />
+                  </>
+                )}
+                <circle r={r1(r * 1.6)} fill={TINT[s.tint]} opacity={0.35} />
+                <circle r={r1(r * 0.85)} fill="#fff" />
+              </g>
+            </g>
+          );
+        })}
+
+        {/* Each step's number beside its star, the hint that there is more there. */}
+        <g aria-hidden>
+          {STEPS.map((step, i) => {
+            const p = numAt(f.stars[step.star]);
+            return (
+              <text key={i} data-num="" className="plough-num fill-primary font-mono text-[10px] tracking-[0.1em]" x={p.x} y={p.y}>
+                0{i + 1}
+              </text>
+            );
+          })}
+        </g>
+
+        {/* What the pointer and the keyboard reach: one target per star. */}
+        {STEPS.map((step, i) => {
+          const s = f.stars[step.star];
+          return (
+            <circle
+              key={i}
+              data-hit=""
+              tabIndex={0}
+              role="button"
+              aria-label={`Step ${i + 1} of 7: ${step.title}. ${step.line}.`}
+              className="plough-hit"
+              cx={r1(s.x)}
+              cy={r1(s.y)}
+              r={18}
+              fill="transparent"
+            />
+          );
+        })}
       </svg>
 
-      {/* Every stage is a button over its star: one keyboard stop, arrows between them. */}
-      <div role="group" aria-label="The stages of a task: use the arrow keys to move between them" className="absolute inset-0">
-        {SPOTS.map((s, i) => (
-          <button
-            key={s.label}
-            ref={(el) => {
-              buttons.current[i] = el;
-            }}
-            type="button"
-            tabIndex={i === cursor ? 0 : -1}
-            aria-label={i < STARS.length ? `Stage ${i + 1} of ${STARS.length}: ${s.label}` : "The North Star: paid on proof"}
-            aria-describedby={active === i ? cardId : undefined}
-            onPointerEnter={(e) => e.pointerType === "mouse" && open(i, e.currentTarget)}
-            onPointerLeave={(e) => e.pointerType === "mouse" && setActive((a) => (a === i ? null : a))}
-            onFocus={(e) => open(i, e.currentTarget)}
-            onBlur={() => setActive((a) => (a === i ? null : a))}
-            onClick={(e) => (active === i ? setActive(null) : open(i, e.currentTarget))}
-            onKeyDown={(e) => onKey(e, i)}
-            className="plough-hit absolute size-12 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full outline-none"
-            style={{ left: pct(s.x / W), top: pct(s.y / H) }}
-          />
+      {/* What the opening is loading, in one quiet line at the foot of the screen. */}
+      <p
+        data-boot=""
+        role="status"
+        className="plough-boot pointer-events-none fixed inset-x-0 bottom-8 z-50 flex flex-col items-center gap-2.5 font-mono text-[11px] tracking-[0.16em] text-muted-foreground uppercase"
+      >
+        <span className="flex items-center gap-3">
+          <span data-label="">Preparing boreal.work</span>
+          <span data-pct="" className="w-[4ch] text-right text-primary tabular-nums">0%</span>
+        </span>
+        <span aria-hidden className="h-px w-40 overflow-hidden bg-foreground/15">
+          <span data-bar="" className="block h-full origin-left bg-primary" style={{ scale: "0 1" }} />
+        </span>
+      </p>
+
+      {/* The steps' cards, each set in the model's space beside its star; one shows at a time. */}
+      <ol aria-hidden className="plough-cards pointer-events-none absolute inset-0 @container">
+        {STEPS.map((step, i) => (
+          <li key={step.title} data-card="" className="plough-card absolute" style={cardStyle(f.cards[i], step)}>
+            <span className="cmap-card flex w-[19.5cqw] flex-col gap-0.5 rounded-lg border px-[1.5cqw] py-[1cqw]">
+              <span className="font-mono text-[max(9px,1.3cqw)] tracking-[0.14em] text-primary uppercase">
+                0{i + 1} · {step.title}
+              </span>
+              <span className="text-[max(11px,1.65cqw)] leading-snug text-foreground/85">{step.line}</span>
+            </span>
+          </li>
         ))}
-      </div>
-
-      {spot && stage && (
-        <div
-          key={active}
-          id={cardId}
-          role="tooltip"
-          className="plough-pop cmap-card pointer-events-none absolute z-10 flex w-[17.5rem] flex-col gap-2 rounded-2xl border p-4"
-          data-east={east || undefined}
-          style={{
-            ...(east ? { right: `calc(${pct(1 - spot.x / W)} + 34px)` } : { left: `calc(${pct(spot.x / W)} + 34px)` }),
-            ...(low ? { bottom: `calc(${pct(1 - spot.y / H)} - 18px)` } : { top: `calc(${pct(spot.y / H)} - 18px)` }),
-          }}
-        >
-          <span className="flex items-center justify-between gap-3 font-mono text-[11px] tracking-[0.14em] uppercase">
-            <span className="text-primary">{active! < STARS.length ? `0${active! + 1} ${spot.label}` : "The North Star"}</span>
-            <span className="text-muted-foreground">{stage.who}</span>
-          </span>
-          <span className="text-sm leading-relaxed text-foreground/90">{stage.body}</span>
-        </div>
-      )}
-
-      {/* A quiet invitation, where it never moves anything. */}
-      <figcaption aria-hidden className="plough-hint pointer-events-none absolute -bottom-2 left-[6%] font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">
-        Point at a star to see each stage
-      </figcaption>
-    </figure>
+      </ol>
+    </div>
   );
 }

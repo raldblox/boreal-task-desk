@@ -144,31 +144,44 @@ export function galaxy(t: number) {
  * Grouped by brightness (and the few warm giants apart) into one path each.
  */
 /** `top`: how far above the frame (in its own units, negative) to keep stars, for a scene that looks up. */
-export function starField(width: number, height: number, horizonY: number, top = -4): { opacity: number; warm: boolean; d: string }[] {
+/** One star as the backdrop draws it: where (in the scene's units), how big, how bright, its
+ *  index in catalog() (the bright named stars come first) and whether it is warm. */
+export type SkyPoint = { i: number; x: number; y: number; r: number; opacity: number; warm: boolean };
+
+/** Every star the backdrop draws, where it draws it (night-land.tsx), one by one. The home hero
+ *  uses these to lift the stars out of the sky (components/plough-art.tsx). */
+export function starPoints(width: number, height: number, horizonY: number, top = -4): SkyPoint[] {
   const pitch = 10 * RAD;
   const f = (horizonY - height / 2) / Math.tan(pitch);
   const cp = Math.cos(pitch);
   const sp = Math.sin(pitch);
   const lst = siderealAngle(0);
-  const r1 = (n: number) => Math.round(n * 10) / 10;
-  const groups = new Map<string, { opacity: number; warm: boolean; d: string }>();
-  for (const s of catalog()) {
+  const points: SkyPoint[] = [];
+  catalog().forEach((s, i) => {
     const [x, y, z] = horizontal(s.ra, s.dec, lst);
     const depth = y * sp + z * cp;
-    if (y < 0.02 || depth <= 0.05) continue;
+    if (y < 0.02 || depth <= 0.05) return;
     const px = width / 2 + (f * x) / depth;
     const py = height / 2 - (f * (y * cp - z * sp)) / depth;
-    if (px < -20 || px > width + 20 || py < top || py > horizonY) continue;
+    if (px < -20 || px > width + 20 || py < top || py > horizonY) return;
     const el = Math.asin(y);
     const X = 1 / (Math.sin(el) + 0.50572 * Math.pow(el / RAD + 6.07995, -1.6364));
     const flux = s.flux * Math.pow(10, -0.08 * X);
     const a = Math.min(1, 0.075 * flux);
-    if (a < 0.06) continue;
+    if (a < 0.06) return;
     const opacity = a < 0.14 ? 0.14 : a < 0.26 ? 0.26 : a < 0.45 ? 0.45 : a < 0.7 ? 0.7 : 1;
-    const warm = s.tint[2] < 0.8;
+    const r = Math.min(0.42 + 0.17 * Math.sqrt(flux), 2.4) / 1.4;
+    points.push({ i, x: px, y: py, r, opacity, warm: s.tint[2] < 0.8 });
+  });
+  return points;
+}
+
+export function starField(width: number, height: number, horizonY: number, top = -4): { opacity: number; warm: boolean; d: string }[] {
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const groups = new Map<string, { opacity: number; warm: boolean; d: string }>();
+  for (const { x: px, y: py, r, opacity, warm } of starPoints(width, height, horizonY, top)) {
     const key = `${opacity}${warm}`;
     const group = groups.get(key) ?? { opacity, warm, d: "" };
-    const r = Math.min(0.42 + 0.17 * Math.sqrt(flux), 2.4) / 1.4;
     group.d +=
       r < 0.55
         ? `M${r1(px - r)},${r1(py - r)}h${r1(2 * r)}v${r1(2 * r)}h${r1(-2 * r)}z`

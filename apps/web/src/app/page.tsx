@@ -8,7 +8,7 @@ import { ClosingBand } from "@/components/closing-band";
 import { ConstellationMap } from "@/components/constellation-map";
 import { InView } from "@/components/in-view";
 import { Container, Cta, Kicker, MoreLink, Section, SectionHead } from "@/components/page";
-import { Needles, PloughArt, type PloughStage } from "@/components/plough-art";
+import { Needles, PloughArt } from "@/components/plough-art";
 import { RuleRef } from "@/components/rule-refs";
 import { SITE } from "@/content/agent-guide";
 import { WORK_SKY } from "@/content/constellations";
@@ -134,31 +134,9 @@ function doors(concordium: boolean): Door[] {
   return out;
 }
 
-/* ---------------------------------------------------------------- the stages (the hero's chart) */
-
-// What happens at each of the Plough's stars, then at the North Star: the hero's chart opens these
-// on hover or focus (components/plough-art.tsx). Numbers come from POLICY.
-const STAGES: PloughStage[] = [
-  { who: "You, or your agent", body: "Say what to check, what counts as done, the pay and a deadline. Those criteria are fixed from here on." },
-  { who: "You, or your agent", body: "The pay and one fee are held up front. Nothing is screened, by a person or an AI, until the money is held." },
-  { who: "boreal.work", body: "Checked against the public rulebook. A brief that needs work comes back for edits; a refused one is released in full." },
-  {
-    who: "A verified person",
-    body: `One verified person claims it and has ${HOURS(POLICY.claimDurationMs)} hours. If they let it go, it opens again for someone else.`,
-  },
-  { who: "The verified person", body: "They go and look, or work from a screen, and send back what the task asks for. Photos carry the task's challenge word." },
-  { who: "The reviewer", body: "Each criterion is judged met or not met, on the evidence alone. A fail names the rule it rests on." },
-  {
-    who: "Settlement",
-    body: `A pass is paid when you accept it, or once the ${HOURS(POLICY.objectionWindowMs)}-hour window to dispute closes. Either side can dispute once.`,
-  },
-  { who: "The verified person", body: "They keep all of the pay. Every step leaves a record anyone can check." },
-];
-
 /* ---------------------------------------------------------------- how it ends */
 
-// "How it works" answers the question the hero's chart doesn't: what happens to the money in each
-// way a task can end. Each ending branches off the path at the stage where it happens (the glyph),
+// "How it works" shows what happens to the money in each way a task can end. Each ending branches off the path at the stage where it happens (the glyph),
 // and says who gets what. Facts from packages/core (transitions) and packages/desk (money.ts).
 const PATH_STAGES = ["Fund", "Screen", "Claim", "Proof", "Verdict"] as const;
 
@@ -332,9 +310,9 @@ export default function Home() {
               </a>
             </p>
           </div>
-          {/* The picture: the Plough, a task's seven stages, pointing to where the pay lands. */}
-          <InView live className="plough-live hidden w-full justify-self-end lg:block lg:w-[112%] lg:-translate-y-28">
-            <PloughArt className="rise-in [--i:3]" stages={STAGES} />
+          {/* The picture: the Plough in three dimensions, its stars at their real distances. */}
+          <InView live className="plough-live absolute top-[4svh] right-[max(1.5rem,calc(50vw-720px))] hidden aspect-[800/480] w-[min(54vw,820px)] max-h-[60svh] lg:block">
+            <PloughArt />
           </InView>
         </Container>
       </section>
@@ -435,8 +413,7 @@ export default function Home() {
         </ul>
       </Section>
 
-      {/* How it ends: the hero's chart shows the path; this shows every way off it, and where the
-          money goes each time. */}
+      {/* How it ends: every way off a task's path, and where the money goes each time. */}
       <Section
         kicker="How it works"
         title="Every way a task can end, settled before it starts."

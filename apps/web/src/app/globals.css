@@ -554,14 +554,14 @@ body > main {
 }
 
 /* ------------------------------------------------------------------ the plough
-   The home hero's picture (components/plough-art.tsx), a star chart. On arrival the route comes up a
-   segment at a time, each star brightening as its turn comes, then the dotted pointer leads on to
-   the North Star. After that a light travels the route from Brief to the North Star, and each
-   stage's glow flares as the light reaches it (the same round for every star, started when the light
-   gets there: --at, the share of the route already run); then it rests and goes round again. A few
-   of the faint stars twinkle. It only runs while the hero is on screen (data-live, from InView).
-   Opacity, scale and a dash along a path only; still under reduced motion, where the light is
-   hidden. */
+   The home hero's picture (components/plough-art.tsx): the Plough in three dimensions, its stars
+   at their real distances. The turning is set in the component; here only the scintillation of the
+   stars, which runs while the hero is on screen (data-live, from InView) and holds under reduced
+   motion. The keyframes below are shared with the constellation map and the agents picture. */
+@keyframes plough-pulse {
+  from { scale: 0.7; opacity: 1; }
+  to { scale: 1.9; opacity: 0; }
+}
 @keyframes plough-light {
   from { opacity: 0; scale: 0.6; }
 }
@@ -571,106 +571,132 @@ body > main {
 @keyframes plough-twinkle {
   50% { opacity: 0.72; }
 }
-@keyframes plough-run {
-  0% { stroke-dashoffset: 5; opacity: 0; }
-  2% { opacity: 1; }
+/* Scintillation: brightness flickers a few tenths of a magnitude, unevenly. */
+@keyframes plough-scint {
+  0%, 100% { opacity: 1; }
+  18% { opacity: 0.8; }
+  31% { opacity: 0.96; }
+  52% { opacity: 0.74; }
   70% { opacity: 1; }
-  72%, 100% { stroke-dashoffset: -100; opacity: 0; }
+  84% { opacity: 0.86; }
 }
-@keyframes plough-flash {
-  0% { opacity: 0.55; scale: 1; }
-  3% { opacity: 1; scale: 1.35; }
-  14%, 100% { opacity: 0.55; scale: 1; }
-}
-/* Star names keep a soft dark halo, so they read over the brightest aurora without cutting a
-   hard dark shape out of it. */
-.plough text,
+/* Labels on the constellation map keep a soft dark halo, so they read over the brightest aurora
+   without cutting a hard dark shape out of it. */
 .cmap-label {
   paint-order: stroke;
   stroke: color-mix(in oklab, var(--background) 45%, transparent);
   stroke-width: 2px;
   stroke-linejoin: round;
 }
-.plough-flare {
+.plough-3d {
+  cursor: grab;
+  touch-action: pan-y;
+}
+.plough-3d[data-dragging] {
+  cursor: grabbing;
+}
+/* One step lit at a time (data-on): its card, its lead, its number; the path to it brightens. */
+.plough-card,
+.plough-lead {
+  opacity: 0;
+  transition: opacity 420ms var(--ease-north);
+}
+.plough-card[data-on],
+.plough-lead[data-on] {
+  opacity: 1;
+}
+.plough-num {
   opacity: 0.55;
-  transform-box: fill-box;
-  transform-origin: center;
+  transition: opacity 600ms var(--ease-north);
 }
-.plough-light {
-  display: none;
-}
-/* The chart as the hero's explainer: the star someone points at flares and its name brightens;
-   the rest of the chart steps back; its card rises in beside it. The hint makes way. */
-.plough-star > :is(circle, g, text),
-.plough-polaris > :is(g, text),
-.plough-seg,
-.plough-pointer,
-.plough-hint {
-  transition: opacity var(--dur-base) var(--ease-north);
-}
-.plough[data-focus] :is(.plough-star, .plough-polaris):not([data-on]) > :is(g, text),
-.plough[data-focus] :is(.plough-seg, .plough-pointer),
-.plough[data-focus] .plough-light {
-  opacity: 0.4;
-}
-.plough[data-focus] .plough-hint {
+/* The numbers come in once the opening has settled, not while the stars are in flight. */
+.plough-stage:not([data-settled]) .plough-num {
   opacity: 0;
 }
-.plough [data-on] .plough-flare {
-  animation: none;
+.plough-num[data-on] {
   opacity: 1;
-  scale: 1.5;
-  transition: scale var(--dur-base) var(--ease-north), opacity var(--dur-base) var(--ease-north);
 }
-.plough [data-on] text {
-  fill: var(--foreground);
+.plough-line {
+  transition:
+    stroke 420ms var(--ease-north),
+    stroke-opacity 420ms var(--ease-north);
+}
+.plough-line[data-walked] {
+  stroke: var(--primary);
+  stroke-opacity: 0.95;
+}
+.plough-marker {
+  opacity: 0;
+  transition: opacity 300ms var(--ease-north);
+}
+.plough-marker[data-on] {
+  opacity: 1;
+}
+.plough-hit {
+  cursor: pointer;
+  outline: none;
 }
 .plough-hit:focus-visible {
-  box-shadow: 0 0 0 2px var(--background), 0 0 0 4px color-mix(in oklab, var(--ring) 70%, transparent);
+  stroke: var(--ring);
+  stroke-width: 1.5;
 }
-.plough-pop {
-  border-color: color-mix(in oklab, var(--primary) 32%, var(--border));
-  box-shadow: 0 24px 48px -20px rgb(0 0 0 / 0.75);
+/* The opening's loading line: only while it plays. */
+.plough-boot {
+  opacity: 0;
+  transition: opacity 500ms var(--ease-north);
+}
+.plough-boot[data-on] {
+  opacity: 1;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .plough-star,
-  .plough-polaris {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: plough-light 700ms var(--ease-north) both;
-    animation-delay: calc(500ms + var(--i, 0) * 180ms);
+  .plough-scint {
+    animation: plough-scint var(--t, 2.4s) linear var(--d, 0s) infinite;
   }
-  .plough-seg,
-  .plough-pointer {
-    animation: plough-fade 600ms var(--ease-north) both;
-    animation-delay: calc(500ms + var(--i, 0) * 180ms);
-  }
-  .plough-light {
-    display: inline;
-  }
-  .plough-trail {
-    stroke-dashoffset: 5;
-    opacity: 0;
-    animation: plough-run 10s linear 2.6s infinite;
-  }
-  .plough-star .plough-flare,
-  .plough-polaris .plough-flare {
-    animation: plough-flash 10s ease-out infinite;
-    animation-delay: calc(2.6s + var(--at, 0) * 7.2s);
-  }
-  .plough-dust-twinkle {
-    animation: plough-twinkle 5s ease-in-out var(--d, 0ms) infinite;
-  }
-  .plough-pop {
-    animation: cmap-pop 320ms var(--ease-north) both;
-  }
-  .plough-pop[data-east] {
-    animation-name: cmap-pop-east;
-  }
-  /* Off screen, the loops hold still. */
-  .plough-live:not([data-live]) :is(.plough-trail, .plough-flare, .plough-dust-twinkle) {
+  .plough-live:not([data-live]) :is(.plough-scint, .plough-pulse) {
     animation-play-state: paused;
   }
+  /* The lit step's ring breathes outward, so the star reads as something to point at. */
+  .plough-pulse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: plough-pulse 1.8s var(--ease-north) infinite;
+  }
+}
+
+/* ------------------------------------------------------------------ the opening
+   The home page's first visit of a session (components/intro.ts, plough-art.tsx): the header
+   and the hero's words wait while the Plough comes in from the sky; the picture itself waits for
+   its script (data-ready) and shows anyway if that never comes. A later visit, a skip, reduced
+   motion or a small screen cancels all of it. */
+@keyframes intro-in {
+  from { opacity: 0; translate: 0 10px; }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 64rem) {
+  /* Until the opening reveals them (data-intro-reveal); if its script never runs, after 7s. */
+  body:has(.intro-stage) [data-site-header] {
+    animation: rise-in 900ms var(--ease-north) 7s both;
+  }
+  body:has(.intro-stage) [data-hero] .rise-in {
+    animation-delay: calc(7s + min(var(--i, 0), 8) * 110ms);
+  }
+  .intro-stage:not([data-ready]) {
+    animation: rise-in 600ms var(--ease-north) 7s both;
+  }
+  html[data-intro-reveal] body:has(.intro-stage) [data-site-header] {
+    animation: intro-in 900ms var(--ease-north) 500ms both;
+  }
+  html[data-intro-reveal] body:has(.intro-stage) [data-hero] .rise-in {
+    animation: intro-in 800ms var(--ease-north) both;
+    animation-delay: calc(min(var(--i, 0), 8) * 110ms);
+  }
+}
+
+/* The stars the hero gathers up leave the sky behind it; the faintest dust stays. */
+.sky-stars path {
+  transition: opacity 1.2s var(--ease-north);
+}
+html[data-stars-taken] .sky-stars path:not([data-o="0.14"]) {
+  opacity: 0;
 }
 
 /* ------------------------------------------------------------------ agent reach

@@ -36,6 +36,9 @@ const STARS = starField(W, H, Y_HORIZON);
 // The home page looks up as it scrolls (components/aurora-sky.tsx): it needs the stars above the
 // first frame too.
 const STARS_ABOVE = starField(W, H, Y_HORIZON, -560);
+/** The live sky's stars, the ones the home hero lifts (components/plough-art.tsx). */
+export const SKY_TOP = -560;
+export const SKY_HORIZON = Y_HORIZON;
 
 /**
  * One depth of the scene. On most pages it slides down by `depth` of the scroll over the first
@@ -67,9 +70,13 @@ export function NightLand({ id, sky }: { id: string; sky?: ReactNode }) {
     <div className="absolute inset-x-0 top-0 h-[min(100%,100svh)]">
       <Layer depth={0.38} follow={0.9}>
         <Art overflow={!!sky}>
-          {(sky ? STARS_ABOVE : STARS).map((group) => (
-            <path key={`${group.opacity}${group.warm}`} d={group.d} fill={group.warm ? "#ffdcb8" : "#e6eefb"} opacity={group.opacity} />
-          ))}
+          {/* On the home page the hero gathers these up (components/plough-art.tsx), and the
+              brighter ones leave the sky (globals.css: data-stars-taken). */}
+          <g className="sky-stars" data-sky={sky ? "live" : "still"}>
+            {(sky ? STARS_ABOVE : STARS).map((group) => (
+              <path key={`${group.opacity}${group.warm}`} d={group.d} fill={group.warm ? "#ffdcb8" : "#e6eefb"} opacity={group.opacity} data-o={group.opacity} />
+            ))}
+          </g>
         </Art>
       </Layer>
 
