@@ -423,6 +423,10 @@ export function PloughArt({ className = "" }: { className?: string }) {
       }
     };
 
+    // Ready first: until then the stage's fallback entrance (globals.css, .intro-stage) holds it
+    // 10px low, and the opening below measures where the sky's stars fall on it.
+    box.dataset.ready = "";
+
     // The opening plays each time the page loads at its top, on a screen that shows the model.
     let intro: Opening | null = null;
     const shown = root.getClientRects().length > 0;
@@ -601,7 +605,6 @@ export function PloughArt({ className = "" }: { className?: string }) {
     };
 
     if (intro) draw({ yaw: 0, pitch: 0 }, performance.now());
-    box.dataset.ready = "";
 
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
