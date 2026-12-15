@@ -1081,3 +1081,14 @@ html:has(.plough-boot[data-on]) .deck-rail {
     display: none;
   }
 }
+
+/* The home page's aurora comes up over a few seconds as a real one does: a fade on its canvas, so
+   the shader draws it once instead of every frame (components/aurora-sky.tsx). */
+@media (prefers-reduced-motion: no-preference) {
+  .aurora-canvas {
+    animation: aurora-rise 4.5s ease-in-out both;
+  }
+}
+@keyframes aurora-rise {
+  from { opacity: 0; }
+}

@@ -738,7 +738,9 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
     // The aurora comes up over a few seconds from its first frame, as a real one does, and with it
     // everything it lights: the glow in the low air, the lake, the snow. The rise counts frames,
     // not the wall clock, at most 1/20 s each: a page busy hydrating can't make it leap ahead.
-    let rise = calm ? 1 : 0;
+    // On the home page the aurora is drawn full and faded in by CSS instead (globals.css,
+    // .aurora-canvas), so the GPU isn't redrawing it while the hero's opening plays.
+    let rise = calm || live ? 1 : 0;
     let lastNow = -1;
     // Looking up (live, on the home page): the night stays behind the whole page, and as it
     // scrolls the camera tilts up, so the land sinks out of the frame and the sky above comes into
@@ -975,6 +977,10 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
     let frozen = false;
     let lookAt = -1;
     let lookShown = "";
+    // Until the finale comes up the aurora rests: one still frame, redrawn only when the camera
+    // tilts with the scroll. The hero's opening, its picture and the reading in between get the
+    // GPU; the aurora moves (and answers the pointer) as the reward at the page's end.
+    let drawnDrop = Number.NaN;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       if (!visible || document.hidden) {
@@ -1011,6 +1017,14 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
         for (const { el, k } of layers) el.style.translate = `0 ${(drop * k).toFixed(1)}px`;
       }
       shade(p, end);
+      if (live && end < 0.3 && reward === 0) {
+        if (Math.abs(drop - drawnDrop) < 0.5 || (last && now - last < frameGap)) return;
+        last = now;
+        drawnDrop = drop;
+        draw(t, now / 1000);
+        return;
+      }
+      drawnDrop = Number.NaN;
       if (last && now - last < frameGap) return;
       const gap = last ? now - last : frameGap;
       const dt = last ? Math.min(gap / 1000, 0.1) : 0;
@@ -1107,7 +1121,7 @@ export function AuroraSky({ live = false, className = "" }: { live?: boolean; cl
 
   return (
     <div className={className}>
-      <canvas ref={ref} className="absolute inset-0 size-full" />
+      <canvas ref={ref} className={`absolute inset-0 size-full ${live ? "aurora-canvas" : ""}`} />
     </div>
   );
 }

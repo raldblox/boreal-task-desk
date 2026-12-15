@@ -427,6 +427,11 @@ export function PloughArt({ className = "" }: { className?: string }) {
     // 10px low, and the opening below measures where the sky's stars fall on it.
     box.dataset.ready = "";
 
+    // Nothing lit to start with: coming back to the home page can reuse the last visit's elements,
+    // still marked with the step that was lit then.
+    light(-1);
+    delete box.dataset.settled;
+
     // The opening plays each time the page loads at its top, on a screen that shows the model.
     let intro: Opening | null = null;
     const shown = root.getClientRects().length > 0;
