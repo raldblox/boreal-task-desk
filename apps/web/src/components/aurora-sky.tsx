@@ -687,8 +687,11 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
     movedAt = performance.now();
   };
   if (live) window.addEventListener("scroll", onMoved, { passive: true });
-  /** Whether the page rests on its finale: all of it up, and no scroll for a moment. */
-  const atFinale = (now: number) => finale() > 0.985 && now - movedAt > 160;
+  /** Whether the page is on its finale slide: where the deck lands it (flush under the header),
+   *  give or take a few pixels; not before, and not once the footer slide rises over it. */
+  const onFinale = () => Math.abs(window.scrollY - finaleStop) < Math.max(8, viewH * 0.02);
+  /** On the finale and at rest: no scroll for a moment. */
+  const atFinale = (now: number) => onFinale() && now - movedAt > 160;
   const showSky = (on: boolean) => {
     if (!veil || on === shownSky) return;
     shownSky = on;
@@ -951,13 +954,13 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
         drop = heroDrop() * (1 - down);
         placeLook(drop);
         shade(scrolled(), finale());
-        if (finale() < 0.985) showSky(false);
+        if (!onFinale()) showSky(false);
         canvas.style.translate = `0 ${(drop - drawnAt).toFixed(1)}px`;
         clearTimeout(rest);
         // Once the page rests: drawn where the camera now is, and shown if that is the finale.
         rest = window.setTimeout(() => {
           redraw();
-          showSky(finale() > 0.985);
+          showSky(onFinale());
         }, 160);
       };
       if (live) {
@@ -1081,7 +1084,7 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
         drawnDrop = drop;
         draw(t, now / 1000);
         showSky(true);
-      } else if (!home && end < 0.985) showSky(false);
+      } else if (!home && !onFinale()) showSky(false);
       if (live && unseen(now)) {
         reward = 0;
         breakAt = -1;
