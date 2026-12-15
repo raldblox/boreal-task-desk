@@ -993,7 +993,7 @@ html[data-stars-taken] .sky-stars path:not([data-o="0.14"]) {
 .deck-rail {
   transition: opacity 600ms var(--ease-north);
 }
-html:has(.plough-boot[data-on]) .deck-rail {
+html[data-booting] .deck-rail {
   opacity: 0;
   pointer-events: none;
 }

@@ -464,7 +464,12 @@ export function PloughArt({ className = "" }: { className?: string }) {
     const bar = status.querySelector<HTMLElement>("[data-bar]");
     let loaded = 0;
     let shownLoad = 0;
-    if (intro) status.dataset.on = "";
+    // html[data-booting] hides the deck's rail meanwhile: a flag on the root, not a :has() rule
+    // on [data-on], which every lit step would make the browser restyle the whole page for.
+    if (intro) {
+      status.dataset.on = "";
+      html.dataset.booting = "";
+    }
     void boot(bootTasks((href) => router.prefetch(href)), (share) => {
       // The opening's own loop draws the line; nothing to wake here.
       loaded = share;
@@ -477,6 +482,7 @@ export function PloughArt({ className = "" }: { className?: string }) {
       if (!intro) return;
       intro = null;
       delete status.dataset.on;
+      delete html.dataset.booting;
       // Played through, the header and words are already coming in: let them finish. Skipped
       // before that, show them at once.
       if (!("introReveal" in html.dataset)) {
@@ -763,6 +769,7 @@ export function PloughArt({ className = "" }: { className?: string }) {
     wake();
     return () => {
       cancelAnimationFrame(raf);
+      delete html.dataset.booting;
       window.removeEventListener("scroll", onScroll);
       clearTimeout(still_);
       io.disconnect();
