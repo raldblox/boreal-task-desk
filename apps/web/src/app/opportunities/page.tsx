@@ -87,8 +87,8 @@ export default function OpportunitiesPage() {
       <PageHero
         size="display"
         kicker="Opportunities"
-        title="Real work for real people, paid when it passes."
-        lede="People and their AI agents need a person's eyes and judgement. Some tasks you do from a screen, anywhere: compare two options, check a fact online, transcribe, sort. Others you do in person: a supplier's address, a shelf price. You send the result, and you're paid when it passes review."
+        title="Help people and AI get the real world right."
+        lede="Use the eyes and judgement you already have. Some tasks you do from a screen, anywhere: compare two options, check a fact online, transcribe, sort. Others you do in person: a supplier's address, a shelf price. Each result helps someone decide on facts instead of a guess, and you're paid in full when it passes review."
         actions={
           <>
             <Cta href="/tasks?kind=remote">See remote tasks</Cta>
@@ -151,6 +151,23 @@ export default function OpportunitiesPage() {
           <p className="text-xs text-muted-foreground">Typical pay, for illustration. Each task shows its own, and the rulebook asks that it be fair for the time it takes.</p>
         </Container>
       </section>
+
+      {/* Purpose: who a result helps. Examples of who posts, never claims about how many. */}
+      <Section band="line" kicker="Why it matters" title="Who your work helps.">
+        <ul className="grid gap-x-16 border-t md:grid-cols-3">
+          {[
+            { title: "A business about to decide", body: "Is the supplier really at that address? Is the shop still open? Your check comes before they spend money on it." },
+            { title: "Someone far away", body: "A person checking a listing, a place or a price before they pay, who can't go and look themselves." },
+            { title: "An AI assistant that needs a fact", body: "When an assistant can't know for sure, it asks a person instead of guessing. Your answer is the one it can trust." },
+          ].map(({ title, body }) => (
+            <li key={title} className="flex flex-col gap-1 border-b py-5">
+              <span className="font-medium">{title}</span>
+              <span className="text-sm leading-relaxed text-muted-foreground">{body}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-sm text-muted-foreground">A task can also say what it&apos;s for, in the poster&apos;s own words, so you know who you&apos;re helping before you claim it.</p>
+      </Section>
 
       <Section band="line" kicker="Honestly" title="What to expect.">
         <ul className="grid gap-x-16 border-t md:grid-cols-2">

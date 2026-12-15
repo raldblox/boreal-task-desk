@@ -15,6 +15,15 @@ export const postTaskInput = z.object({
     .min(20)
     .max(4_000)
     .describe("What the human should do, in plain words a stranger can follow."),
+  purpose: z
+    .string()
+    .trim()
+    .min(10)
+    .max(280)
+    .optional()
+    .describe(
+      "Optional, one sentence: what the result is for and who it helps, so the worker knows why their work matters (e.g. \"So we don't sign a lease on a shop that has closed.\"). Shown to workers and screened with the task; never part of the checks.",
+    ),
   acceptanceCriteria: z
     .array(z.string().min(5).max(500))
     .min(1)

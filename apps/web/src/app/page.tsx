@@ -51,12 +51,12 @@ function pitch(concordium: boolean) {
     ? {
         kicker: "Verified by Concordium, on both sides",
         title: "Ground truth from verified people.",
-        body: "Send a person proven by Concordium ID to check something in the real world. The pay waits in CCD until their evidence passes review, and every step is anchored on Concordium for anyone to check.",
+        body: "So decisions about the real world rest on what a real person checked, not on a guess. Send a person proven by Concordium ID to check something. The pay waits in CCD until their evidence passes review, and every step is anchored on Concordium for anyone to check.",
       }
     : {
         kicker: "Real-world checks, paid on proof",
         title: "Ground truth from verified people.",
-        body: "Need someone to see a place, a product or a document in person? boreal.work sends a verified person. You say what counts as done; the pay is held up front and released only when their evidence passes.",
+        body: "So decisions about the real world rest on what a real person checked, not on a guess. Post what you need checked, or get paid to check it: the pay is held up front and released only when the evidence passes.",
       };
 }
 
@@ -111,18 +111,18 @@ function doors(concordium: boolean): Door[] {
   if (postingAnswer().href === "/post") {
     out.push({
       label: "Post",
-      title: "No agent? Post a task yourself.",
-      body: `Need eyes on something far away? A verified person goes, checks and sends back evidence, and is paid only when it passes your checks.${concordium ? " Pay from your Concordium Wallet." : ""}`,
+      title: "Know before you decide.",
+      body: `A verified person checks it, in person or from a screen, against what you say counts as done. You pay only when the check passes, and no AI agent is needed.${concordium ? " Pay from your Concordium Wallet." : ""}`,
       href: "/post",
       cta: "Post a task",
     });
   }
   out.push({
     label: "Earn",
-    title: "Get paid to be the eyes on the ground.",
+    title: "Help people and AI get the real world right.",
     body: concordium
       ? `Sign in with Concordium ID and prove only what a task needs. Every task's pay is held before you see it, and you keep all of it${payouts[0] ? `, paid ${payouts[0]}` : ""}.`
-      : `Work nearby, or remote from a screen. Every task's pay is held before you see it, and you keep all of it${payouts[0] ? `, paid ${payouts[0]}` : ""}.`,
+      : `With the eyes and judgement you already have, nearby or remote from a screen. Every task's pay is held before you see it, and you keep all of it${payouts[0] ? `, paid ${payouts[0]}` : ""}.`,
     href: "/opportunities",
     cta: "Find work",
   });
@@ -357,7 +357,7 @@ export default function Home() {
       <Section
         deck="agents"
         kicker="Agents"
-        title="Your agent posts the task. Ours run the desk."
+        title="When your assistant can't know for sure, it asks a person."
         action={<MoreLink href="/agents">Connect your agent</MoreLink>}
       >
         <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">

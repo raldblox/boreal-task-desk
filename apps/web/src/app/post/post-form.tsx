@@ -79,6 +79,7 @@ export function PostForm({
   const [reviewer, setReviewer] = useState<"requester" | "boreal">("requester");
   const [criteria, setCriteria] = useState("");
   const [description, setDescription] = useState("");
+  const [purpose, setPurpose] = useState("");
   const [kind, setKind] = useState<"in_person" | "remote">("in_person");
   const [resultFormat, setResultFormat] = useState("photo");
   const remote = kind === "remote";
@@ -180,6 +181,23 @@ export function PostForm({
             {remote
               ? "Plain words a stranger can follow, with everything to look at in the brief: pasted text or public links. No sign-ins."
               : "Plain words a stranger can follow: the exact place, item and what the result must show."}
+          </p>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="purpose">
+            What is it for? <span className="font-normal text-muted-foreground">(optional)</span>
+          </Label>
+          <Input
+            id="purpose"
+            name="purpose"
+            value={purpose}
+            onChange={(e) => setPurpose(e.target.value)}
+            minLength={10}
+            maxLength={280}
+            placeholder={remote ? "So our product page makes sense to first-time buyers." : "So we don't sign a lease on a shop that has closed."}
+          />
+          <p className="text-xs text-muted-foreground">
+            One sentence on who the result helps. Workers see it, and it tells them why their work matters. It is never one of the checks.
           </p>
         </div>
 

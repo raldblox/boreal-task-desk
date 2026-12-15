@@ -26,6 +26,7 @@ export function taskInputFromForm(form: FormData): { input: Record<string, unkno
   return {
     input: {
       description: text("description"),
+      ...(text("purpose") ? { purpose: text("purpose") } : {}),
       acceptanceCriteria: text("criteria")
         .split("\n")
         .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
@@ -48,6 +49,8 @@ export function taskInputFromForm(form: FormData): { input: Record<string, unkno
 export function readableTaskError(message: string): string {
   return message
     .replace(/\bdescription: Too small: expected string to have >=20 characters/g, "Describe the task in at least 20 characters")
+    .replace(/\bpurpose: Too small: expected string to have >=10 characters/g, "Say what it's for in at least 10 characters, or leave it empty")
+    .replace(/\bpurpose: Too big: expected string to have <=280 characters/g, "Keep what it's for to one sentence (280 characters)")
     .replace(/\bacceptanceCriteria: Too small: expected array to have >=1 items/g, "Add at least one check")
     .replace(/\bacceptanceCriteria: Too big: expected array to have <=10 items/g, "Use at most 10 checks")
     .replace(/\bacceptanceCriteria\.\d+: Too small: expected string to have >=5 characters/g, "Each check needs at least 5 characters")

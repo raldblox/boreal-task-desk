@@ -95,6 +95,8 @@ export interface PublicProfile {
   /** The month they joined. */
   since: string;
   passed: number;
+  /** Different people and businesses (owners of the posting agents) whose public tasks they passed. */
+  helped: number;
   failed: number;
   /** Passed out of judged, in whole percent; null before any verdict. */
   passRate: number | null;
@@ -286,6 +288,12 @@ export function hireCommands(db: Database, now: () => Date, deps: HireDeps) {
         .from(tasks)
         .where(and(eq(tasks.claimedBy, w.id), eq(tasks.status, "final_pass"), publicTask()))
         .orderBy(desc(tasks.updatedAt));
+      // Who they helped: one count per owner behind the posting agents, so a business with several agents counts once.
+      const [helpedRow] = await db
+        .select({ n: sql<number>`count(distinct ${agents.ownerId})::int` })
+        .from(tasks)
+        .innerJoin(agents, eq(agents.id, tasks.agentId))
+        .where(and(eq(tasks.claimedBy, w.id), eq(tasks.status, "final_pass"), publicTask()));
       const areas = new Set<string>();
       const attributes = new Map<string, { attribute: string; value?: string }>();
       let remote = 0;
@@ -301,6 +309,7 @@ export function hireCommands(db: Database, now: () => Date, deps: HireDeps) {
         proof: counts.proof === "tester" ? null : counts.proof,
         since: w.createdAt.toISOString().slice(0, 7),
         passed: counts.passed,
+        helped: helpedRow?.n ?? 0,
         failed: counts.failed,
         passRate: judged ? Math.round((counts.passed / judged) * 100) : null,
         lapsed: counts.lapsed,

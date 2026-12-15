@@ -264,6 +264,8 @@ export const tasks = pgTable(
       .references(() => agents.id),
     status: taskStatus("status").notNull().default("awaiting_funding"),
     description: text("description").notNull(),
+    /** Optional: what the task is for, in the poster's words, so the worker knows who it helps. Screened with the task; never judged. */
+    purpose: text("purpose"),
     acceptanceCriteria: jsonb("acceptance_criteria").$type<string[]>().notNull(),
     requiredAttributes: jsonb("required_attributes")
       .$type<{ attribute: string; value?: string }[]>()

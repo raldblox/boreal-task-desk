@@ -394,6 +394,12 @@ async function PostedTask({ params, searchParams }: Props) {
             ))}
           </div>
           <h1 className="text-3xl leading-tight font-light tracking-[-0.03em] text-balance sm:text-4xl">{task.description}</h1>
+          {task.purpose && (
+            <p className="max-w-[60ch] border-l-2 border-primary/60 pl-3 text-foreground/85">
+              <span className="text-sm text-muted-foreground">What this is for: </span>
+              {task.purpose}
+            </p>
+          )}
           <p className="text-sm text-muted-foreground">
             Posted {when(task.createdAt)} · deadline {when(task.deadline)}
           </p>

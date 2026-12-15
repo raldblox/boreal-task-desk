@@ -11,6 +11,7 @@ export function workView(task: Task & { requesterKind?: string }) {
     id: task.id,
     status: task.status,
     description: task.description,
+    purpose: task.purpose,
     acceptanceCriteria: task.acceptanceCriteria,
     kind: task.kind,
     resultFormat: task.resultFormat,

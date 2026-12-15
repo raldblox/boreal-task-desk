@@ -845,6 +845,7 @@ export function createDesk({
           .values({
             agentId: agent.id,
             description: data.description,
+            purpose: data.purpose ?? null,
             acceptanceCriteria: data.acceptanceCriteria,
             requiredAttributes: data.requiredAttributes,
             resultFormat: data.resultFormat,

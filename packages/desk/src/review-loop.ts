@@ -55,7 +55,10 @@ export async function runAiReview(
   for (const task of options.screen === false ? [] : await desk.aiQueue("screen", options.limit)) {
     await guarded(async () => {
       const result = await reviewer.screen({
-        description: task.description,
+        // The purpose is shown to workers, so it is screened with the brief.
+        description: task.purpose ? `${task.description}
+
+What this is for: ${task.purpose}` : task.description,
         acceptanceCriteria: task.acceptanceCriteria,
         requiredAttributes: task.requiredAttributes,
         resultFormat: task.resultFormat,

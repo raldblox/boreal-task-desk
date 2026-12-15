@@ -129,7 +129,7 @@ describe("public profiles", () => {
     expect(workerRow.pseudonym).not.toContain(handle);
 
     const profile = (await desk.publicProfile(handle))!;
-    expect(profile).toMatchObject({ passed: 2, failed: 0, passRate: 100, lapsed: 0, proof: "paypal", kinds: { remote: 1, inPerson: 1 }, areas: ["Northvale, Westshire"] });
+    expect(profile).toMatchObject({ passed: 2, helped: 1, failed: 0, passRate: 100, lapsed: 0, proof: "paypal", kinds: { remote: 1, inPerson: 1 }, areas: ["Northvale, Westshire"] });
     expect(profile.tasks.map((t) => t.id)).toContain(publicId);
     expect(profile.tasks.map((t) => t.id)).not.toContain(teamTask.id);
 

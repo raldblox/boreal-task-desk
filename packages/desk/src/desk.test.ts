@@ -229,6 +229,15 @@ describe("listing", () => {
   });
 });
 
+describe("purpose", () => {
+  it("keeps what a task is for, trimmed, and leaves it out when not given", async () => {
+    const { task } = await desk.postTask(requester, taskInput({ purpose: "  So we don't sign a lease on a closed shop.  " }));
+    expect(task.purpose).toBe("So we don't sign a lease on a closed shop.");
+    expect((await desk.postTask(requester, taskInput())).task.purpose).toBeNull();
+    await expectDeskError(desk.postTask(requester, taskInput({ purpose: "Too short" })), "invalid");
+  });
+});
+
 describe("funding", () => {
   it("rejects a payment that doesn't match the quote", async () => {
     const { task, quote } = await desk.postTask(requester, taskInput());

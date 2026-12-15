@@ -53,7 +53,10 @@ export function TaskCard({
       className="brand-card group flex flex-col gap-5 rounded-2xl border bg-card p-6 transition-colors hover:border-primary/40 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
     >
       <div className="flex items-start justify-between gap-6">
-        <p className="line-clamp-3 text-lg leading-snug text-balance">{task.description}</p>
+        <span className="flex min-w-0 flex-col gap-2">
+          <p className="line-clamp-3 text-lg leading-snug text-balance">{task.description}</p>
+          {task.purpose && <p className="line-clamp-2 text-sm text-muted-foreground">Why: {task.purpose}</p>}
+        </span>
         <p className="flex shrink-0 flex-col items-end text-3xl font-light tracking-[-0.03em] tabular-nums text-primary">
           {moneyParts(task.budget).main}
           {moneyParts(task.budget).aside && <span className="text-xs font-normal tracking-normal text-muted-foreground">{moneyParts(task.budget).aside}</span>}

@@ -38,7 +38,8 @@ async function Profile({ params }: Props) {
   return (
     <div className="flex flex-col gap-10">
       <Panel className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        <Figure label="Tasks passed" value={p.passed} />
+        {/* Purpose as a track record: how much they checked, and for how many different people and businesses. */}
+        <Figure label="Tasks passed" value={p.passed} hint={p.helped ? `For ${p.helped} ${p.helped === 1 ? "person or business" : "different people and businesses"}` : undefined} />
         <Figure label="Pass rate" value={p.passRate === null ? "—" : `${p.passRate}%`} hint={`${p.failed} failed`} />
         <Figure label="Lapsed or handed back" value={p.lapsed} />
         <Figure label="Overturned on dispute" value={p.overturnedAgainst + p.overturnedFor} hint={`${p.overturnedAgainst} passes reversed, ${p.overturnedFor} fails reversed`} />

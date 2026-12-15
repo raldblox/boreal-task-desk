@@ -101,6 +101,7 @@ function summary(task: Task) {
     status: task.status,
     stage: taskStage(task),
     description: task.description,
+    purpose: task.purpose,
     acceptanceCriteria: task.acceptanceCriteria,
     kind: task.kind,
     resultFormat: task.resultFormat,

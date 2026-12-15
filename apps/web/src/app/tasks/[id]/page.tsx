@@ -361,6 +361,13 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
       <div className="flex flex-col gap-6 lg:order-1">
         <div className="flex flex-col gap-3">
           <h1 className="text-3xl leading-tight font-light tracking-[-0.03em] text-balance sm:text-4xl">{task.description}</h1>
+          {/* Who the work helps, in the poster's words: the reason, never one of the checks. */}
+          {task.purpose && (
+            <p className="max-w-[60ch] border-l-2 border-primary/60 pl-3 text-foreground/85">
+              <span className="text-sm text-muted-foreground">What this is for: </span>
+              {task.purpose}
+            </p>
+          )}
           {/* Then when it's due and the quiet facts on one line, and what it needs with the needle's point. */}
           {(() => {
             const facts = [
