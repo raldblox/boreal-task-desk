@@ -224,6 +224,7 @@ const RESUME_MS = 1800;
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
+const half = (n: number) => Math.round(n * 2) / 2;
 const starR = (mag: number) => 3.5 * 10 ** (-0.16 * (mag - 1.8));
 /** Stars far out from the middle fade, so the field has no edge. */
 const edge = (x: number, y: number) => 1 - smooth(clamp((Math.hypot(x - CX, (y - CY) * 1.3) - 250) / 240, 0, 1));
@@ -380,8 +381,18 @@ export function PloughArt({ className = "" }: { className?: string }) {
     const marker = root.querySelector<SVGGElement>("[data-marker]");
     const status = box.querySelector<HTMLElement>("[data-boot]");
     if (!floor || !lines || !tracer || !marker || !status) return;
+    // Only what changed is written: at rest most values hold from frame to frame, and the field's
+    // few hundred stars would otherwise restyle every frame.
+    const written = new WeakMap<Element, Record<string, string>>();
     const set = (el: Element, attrs: Record<string, number | string>) => {
-      for (const k in attrs) el.setAttribute(k, String(attrs[k]));
+      let had = written.get(el);
+      if (!had) written.set(el, (had = {}));
+      for (const k in attrs) {
+        const v = String(attrs[k]);
+        if (had[k] === v) continue;
+        had[k] = v;
+        el.setAttribute(k, v);
+      }
     };
     const flag = (el: Element, name: string, on: boolean) => (on ? el.setAttribute(name, "") : el.removeAttribute(name));
     const html = document.documentElement;
@@ -529,7 +540,9 @@ export function PloughArt({ className = "" }: { className?: string }) {
           set(fieldEls[i], { cx: r1(q.x), cy: r1(q.y), r: r3(lerp(src.r, p.r, go)), opacity: r3(lerp(src.o, p.o, go)) });
         } else {
           const o = intro ? p.o * smooth(clamp((t - T.turn) / 900, 0, 1)) : p.o;
-          set(fieldEls[i], { cx: r1(p.x), cy: r1(p.y), r: r3(p.r), opacity: r3(o) });
+          // To half a unit: the field's faint dots move too slowly to show finer steps, and each
+          // step is a write.
+          set(fieldEls[i], { cx: half(p.x), cy: half(p.y), r: r3(p.r), opacity: r3(o) });
         }
       });
       floor.setAttribute("opacity", String(r3(f.away)));
@@ -551,7 +564,15 @@ export function PloughArt({ className = "" }: { className?: string }) {
       }
     };
 
+    let drawn = 0;
     const tick = (now: number) => {
+      // Turning slowly on its own, 30 frames a second is enough; the opening and a hand on it get
+      // every frame.
+      if (!intro && !drag && !held && now - drawn < 31) {
+        raf = visible && !document.hidden ? requestAnimationFrame(tick) : 0;
+        return;
+      }
+      drawn = now;
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
       if (intro && shownLoad < 0.9995) {
@@ -611,10 +632,15 @@ export function PloughArt({ className = "" }: { className?: string }) {
 
     if (intro) draw({ yaw: 0, pitch: 0 }, performance.now());
 
-    const io = new IntersectionObserver(([e]) => {
-      visible = e.isIntersecting;
-      wake();
-    });
+    // It runs while the hero is mostly on screen: once a slide turn has taken most of it away, it
+    // stops where it is.
+    const io = new IntersectionObserver(
+      ([e]) => {
+        visible = e.isIntersecting && e.intersectionRatio >= 0.3;
+        wake();
+      },
+      { threshold: [0, 0.3] },
+    );
     io.observe(root);
     document.addEventListener("visibilitychange", wake);
 
