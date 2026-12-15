@@ -55,9 +55,10 @@ function Layer({ depth, follow, children }: { depth: number; follow: number; chi
   );
 }
 
-function Art({ children, overflow = false }: { children: ReactNode; overflow?: boolean }) {
+function Art({ children, overflow = false, turn = false }: { children: ReactNode; overflow?: boolean; turn?: boolean }) {
   return (
-    <div className="absolute -inset-x-10 inset-y-0">
+    // data-sky-turn: the home page's opening turns the night about the pole (plough-art.tsx).
+    <div className="absolute -inset-x-10 inset-y-0" data-sky-turn={turn ? "" : undefined}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice" className="size-full" overflow={overflow ? "visible" : undefined}>
         {children}
       </svg>
@@ -74,7 +75,7 @@ export function NightLand({ id, sky }: { id: string; sky?: ReactNode }) {
         {/* On the home page the sky's own light moves with them: the glow low over the horizon
             goes down out of the frame when the camera looks up, and the zenith's dark comes in. */}
         {sky && <div className="sky-depth absolute inset-x-0 -top-[80%] bottom-0" />}
-        <Art overflow={!!sky}>
+        <Art overflow={!!sky} turn={!!sky}>
           {/* On the home page the hero gathers these up (components/plough-art.tsx), and the
               brighter ones leave the sky (globals.css: data-stars-taken). */}
           <g className="sky-stars" data-sky={sky ? "live" : "still"}>

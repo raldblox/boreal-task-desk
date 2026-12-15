@@ -176,6 +176,16 @@ export function starPoints(width: number, height: number, horizonY: number, top 
   return points;
 }
 
+/** Where the celestial pole (by the pole star) falls in the backdrop's frame, through the same lens
+ *  as starPoints: the point the night turns about. */
+export function poleAt(width: number, height: number, horizonY: number) {
+  const pitch = 10 * RAD;
+  const f = (horizonY - height / 2) / Math.tan(pitch);
+  const [, y, z] = horizontal(0, Math.PI / 2, 0);
+  const depth = y * Math.sin(pitch) + z * Math.cos(pitch);
+  return { x: width / 2, y: height / 2 - (f * (y * Math.cos(pitch) - z * Math.sin(pitch))) / depth };
+}
+
 export function starField(width: number, height: number, horizonY: number, top = -4): { opacity: number; warm: boolean; d: string }[] {
   const r1 = (n: number) => Math.round(n * 10) / 10;
   const groups = new Map<string, { opacity: number; warm: boolean; d: string }>();

@@ -34,14 +34,16 @@ const PROMISES = [
 
 /**
  * The home page's last slide (app/page.tsx, the finale), where the aurora comes into its full form.
- * The top of the screen is left to the sky; the invitation sits in the middle, under the aurora,
- * with what is promised on every task; the ways in (to post, through an agent, or to earn) stand
+ * The top of the screen is left to the sky; the invitation sits in the middle, under the aurora
+ * (which answers the pointer, no click or label needed), with what is promised on every task; the ways in (to post, through an agent, or to earn) stand
  * along the foot as frosted cards, so the sky still shows through them.
  */
 export function ClosingBand() {
   return (
     <div className="flex flex-1 flex-col justify-between gap-12">
-      <div className="mx-auto flex max-w-2xl flex-col items-center gap-5 text-center">
+      {/* The words sit under the aurora on a soft shade of the night (globals.css, .finale-words),
+          so they read however bright it gets. */}
+      <div className="finale-words relative isolate mx-auto flex max-w-2xl flex-col items-center gap-5 text-center">
         <h2 className="text-4xl font-light tracking-[-0.035em] text-balance sm:text-5xl lg:text-6xl">See it for yourself.</h2>
         <p className="max-w-lg text-lg leading-relaxed text-foreground/85">
           Post a task and its money is held until the result passes. Or take one, and be paid when it does.
@@ -54,11 +56,6 @@ export function ClosingBand() {
             </li>
           ))}
         </ul>
-        {/* The sky here answers the pointer (components/aurora-sky.tsx); a mouse or trackpad is
-            told so. */}
-        <p aria-hidden className="mt-1 hidden font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase [@media(pointer:fine)]:block">
-          Move across the sky, or click it
-        </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         {PATHS.map(({ href, icon: Icon, label, title, body }) => (

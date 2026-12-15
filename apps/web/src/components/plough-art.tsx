@@ -8,7 +8,7 @@ import { boot, bootTasks } from "@/components/boot";
 import { H as SKY_H, W as SKY_W } from "@/components/boreal-backdrop";
 import { INTRO_OFF_ID, introOff } from "@/components/intro";
 import { SKY_HORIZON, SKY_TOP } from "@/components/night-land";
-import { starPoints } from "@/components/night-stars";
+import { poleAt, starPoints } from "@/components/night-stars";
 
 /*
  * The home hero's picture: the Plough in three dimensions, each of its seven stars at its real
@@ -18,10 +18,11 @@ import { starPoints } from "@/components/night-stars";
  *
  * The opening (components/intro.ts) plays each time the home page loads, before the words arrive,
  * and holds nearly all the motion:
- *   1. the Plough lights up where it really is in the sky behind, and its lines draw in;
- *   2. it zooms into the hero, still as seen from Earth, while the sky's other stars lift off and
- *      stream after it to become the stars around the model (the backdrop gives them up:
- *      data-stars-taken on <html>, globals.css);
+ *   1. the night sky turns slowly about the pole star, as a star map does, and the Plough lights
+ *      up where it really is in it while its lines draw in;
+ *   2. the turn runs back, and the Plough flies into the hero, still as seen from Earth, while the
+ *      sky's other stars lift off and stream after it to become the stars around the model (the
+ *      backdrop gives them up: data-stars-taken on <html>, globals.css);
  *   3. the model turns to its resting view and the floor grid comes up under it. Then the header
  *      and the hero's words come in.
  * Meanwhile it does the loading the page needs (components/boot.ts: the fonts, the aurora's first
@@ -55,8 +56,10 @@ export function Needles({ x, y, r }: { x: number; y: number; r: number }) {
 const RAD = Math.PI / 180;
 const W = 800;
 const H = 480;
-const CX = 424;
-const CY = 226;
+// The figure's middle: turned to its resting view it stands tall (Dubhe lies well behind and
+// rises), so the centre sits low enough to keep it all in the middle of the box.
+const CX = 440;
+const CY = 292;
 /** Pixels per light-year at the model's centre. */
 const K = 11;
 
@@ -79,7 +82,7 @@ const LINES: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5
 /** The order the opening traces the figure: down the handle from Alkaid, round the bowl to
  *  Dubhe, and closing the bowl back to Megrez. Each is [from, to]. */
 const TRACE: [number, number][] = [[6, 5], [5, 4], [4, 3], [3, 2], [2, 1], [1, 0], [0, 3]];
-const TRACE_MS = 140; // 7 lines from T.lines: done by 1330 ms, before T.frame
+const TRACE_MS = 140; // 7 lines from T.lines: done by 1330 ms, before the sky turns back
 const TRACE_OF = LINES.map(([a, b]) => {
   const k = TRACE.findIndex(([f, t]) => (f === a && t === b) || (f === b && t === a));
   return { k, flip: TRACE[k][0] === b };
@@ -107,8 +110,8 @@ const STEPS: Step[] = [
   { star: 3, title: "Claim", line: "A verified person takes it", off: UP, ax: -12, ay: -100 },
   { star: 2, title: "Evidence", line: "They go and see for you", off: [4.5, -6.5, 0], ax: -12, ay: 0 },
   { star: 1, title: "Verdict", line: "Judged on the evidence", off: UP, ax: -12, ay: -100 },
-  // The lip of the bowl is the right-most star: its card opens up and to the left.
-  { star: 0, title: "Paid", line: "Released when it passes", off: [-4.5, 6.5, 0], ax: -88, ay: -100 },
+  // The lip of the bowl stands highest: its card opens out to its left, level with it.
+  { star: 0, title: "Paid", line: "Released when it passes", off: [-6, -1, 0], ax: -100, ay: -50 },
 ];
 const STEP_OF = new Map(STEPS.map((s, i) => [s.star, i]));
 /** Lines on the path from the first step to step `k`: those joining consecutive steps. */
@@ -207,15 +210,15 @@ function rest(t: number): View {
 // The opening, in milliseconds from its start.
 const T = {
   light: 200, // the Plough as the sky shows it; each star glows up as the trace reaches it
-  lines: 350, // its lines are traced, one after the next, finishing before the push-in
-  frame: 1400, // then the Plough alone is pushed in to the centre of the screen
-  frameFor: 1200,
-  zoom: 2500, // it flies into the hero, on the opposite side (each star a beat after the last)
-  field: 2300, // the sky's stars lift off, nearest the hero first, over `spread`
+  lines: 350, // its lines are traced, one after the next, while the sky turns
+  back: 1650, // the sky turns back the other way, as everything gathers into the hero
+  backFor: 1900,
+  zoom: 1750, // the Plough flies into the hero (each star a beat after the last)
+  field: 1600, // the sky's stars lift off, nearest the hero first, over `spread`
   spread: 1300,
-  turn: 3700, // the model turns from Earth's view to its resting view
+  turn: 3000, // the model turns from Earth's view to its resting view
   turnFor: 1600,
-  end: 5400,
+  end: 4700,
   /** On a slow network, the longest the words wait for the loading after the picture is ready. */
   wait: 2200,
 };
@@ -296,8 +299,10 @@ const SCINT = STARS.map((_, i) => ({ "--t": `${(2.1 + ((i * 0.37) % 1.3)).toFixe
 /** Where things start on the opening, in the model's units: the sky's stars, where they are drawn. */
 type Opening = {
   start: number;
-  /** The establishing shot: the Plough's centre in the sky, where it is framed, and the push-in. */
-  shot: { cx: number; cy: number; tx: number; ty: number; push: number };
+  /** The pole star, in the model's units: the sky turns about it. */
+  pole: { x: number; y: number };
+  /** The sky's own turning, on the compositor; the model's copies of its stars turn the same. */
+  spin: Animation | null;
   plough: { x: number; y: number; s: number }[];
   field: ({ x: number; y: number; r: number; o: number; at: number } | null)[];
 };
@@ -326,13 +331,25 @@ function opening(root: SVGSVGElement): Opening | null {
     return { x: q.x, y: q.y, s: Math.max((p.r * k) / starR(s.mag), 0.12) };
   });
 
-  // The establishing shot: the Plough starts where the sky has it (near the upper-left third) and
-  // is pushed in to the centre of the screen, before it flies to its place in the hero. Only the
-  // Plough moves; the sky's other stars stay put until they lift off.
-  const cx = plough.slice(0, 7).reduce((n, p) => n + p.x, 0) / 7;
-  const cy = plough.slice(0, 7).reduce((n, p) => n + p.y, 0) / 7;
-  const mid = new DOMPoint(innerWidth / 2, innerHeight * 0.42).matrixTransform(to);
-  const shot = { cx, cy, tx: mid.x, ty: mid.y, push: 1.7 };
+  // The sky turns about the pole star while the figure is traced, then back as it is gathered in.
+  // The backdrop's layer is turned on the compositor (keyframes sampled from skyTurn, so the
+  // model's copies of its stars, turned by the same function each frame, stay on top of it).
+  const poleSky = poleAt(SKY_W, SKY_H, SKY_HORIZON);
+  const pole = place(poleSky.x, poleSky.y);
+  const start = performance.now();
+  let spin: Animation | null = null;
+  const layer = document.querySelector<HTMLElement>("[data-sky-turn]");
+  if (layer?.animate) {
+    const box = layer.getBoundingClientRect();
+    const at = new DOMPoint(poleSky.x, poleSky.y).matrixTransform(from);
+    layer.style.transformOrigin = `${r1(at.x - box.left)}px ${r1(at.y - box.top)}px`;
+    const n = 48;
+    const span = T.back + T.backFor;
+    spin = layer.animate(
+      Array.from({ length: n + 1 }, (_, i) => ({ rotate: `${r3(skyTurn((i / n) * span))}deg` })),
+      { duration: span, fill: "none" },
+    );
+  }
 
   // The brighter stars on screen, nearest the hero first, become the field's brighter stars.
   const centre = new DOMPoint(CX, CY).matrixTransform(mine);
@@ -351,14 +368,26 @@ function opening(root: SVGSVGElement): Opening | null {
   sources.forEach((s, n) => {
     field[order[n]] = { x: s.x, y: s.y, r: s.r, o: s.o, at: T.field + (s.d / farthest) * T.spread + (n % 7) * 24 };
   });
-  return { start: performance.now(), shot, plough, field };
+  return { start, pole, spin, plough, field };
 }
 
-/** Where a point of the sky is in the establishing shot, k of the way through it. */
-function shoot(o: Opening, p: { x: number; y: number }, k: number) {
-  const { cx, cy, tx, ty, push } = o.shot;
-  const z = lerp(1, push, k);
-  return { x: cx + (p.x - cx) * z + (tx - cx) * k, y: cy + (p.y - cy) * z + (ty - cy) * k, z };
+/** How far the sky has turned (degrees, on screen) t ms into the opening: the way the night turns,
+ *  anticlockwise about the pole as you face north, easing in and out; then back again. */
+const TURN_DEG = 5;
+function skyTurn(t: number) {
+  if (t <= 0) return 0;
+  if (t < T.back) return -TURN_DEG * (1 - Math.cos((Math.PI * t) / T.back)) * 0.5;
+  const u = clamp((t - T.back) / T.backFor, 0, 1);
+  return -TURN_DEG * (1 + Math.cos(Math.PI * u)) * 0.5;
+}
+/** A point of the sky, turned with it about the pole. */
+function turned(o: Opening, p: { x: number; y: number }, t: number) {
+  const a = skyTurn(t) * RAD;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const dx = p.x - o.pole.x;
+  const dy = p.y - o.pole.y;
+  return { x: o.pole.x + dx * c - dy * s, y: o.pole.y + dx * s + dy * c };
 }
 
 /** A curve from a to b, bowed upward, eased: where something is at progress t. */
@@ -502,6 +531,7 @@ export function PloughArt({ className = "" }: { className?: string }) {
 
     const finish = () => {
       if (!intro) return;
+      intro.spin?.cancel();
       intro = null;
       delete status.dataset.on;
       delete html.dataset.booting;
@@ -519,14 +549,12 @@ export function PloughArt({ className = "" }: { className?: string }) {
     const draw = (view: View, now: number) => {
       const f = frame(view);
       const t = intro ? now - intro.start : Infinity;
-      // The establishing shot's progress: a slow ease in and out, as a camera move.
-      const cam = intro ? inOut(clamp((t - T.frame) / T.frameFor, 0, 1)) : 1;
       const stars: Pt[] = f.stars.map((s, i) => {
         if (!intro) return s;
         // Light up where it is in the sky, then fly into the model, a beat after the last.
         const sky = intro.plough[i];
-        const from = shoot(intro, sky, cam);
-        const lit = lerp(sky.s, Math.max(sky.s * 2.2, 0.32), smooth(clamp((t - T.lines - ARRIVE[i]) / GLOW_MS, 0, 1))) * from.z;
+        const from = turned(intro, sky, t);
+        const lit = lerp(sky.s, Math.max(sky.s * 2.2, 0.32), smooth(clamp((t - T.lines - ARRIVE[i]) / GLOW_MS, 0, 1)));
         const go = inOut(clamp((t - T.zoom - i * 50) / 1300, 0, 1));
         const p = fly(from, s, go);
         const scale = lerp(lit, s.scale, go);
@@ -564,7 +592,7 @@ export function PloughArt({ className = "" }: { className?: string }) {
         const src = intro?.field[i];
         if (intro && src) {
           const go = inOut(clamp((t - src.at) / 1100, 0, 1));
-          const q = fly(src, p, go);
+          const q = fly(turned(intro, src, t), p, go);
           set(fieldEls[i], { cx: r1(q.x), cy: r1(q.y), r: r3(lerp(src.r, p.r, go)), opacity: r3(lerp(src.o, p.o, go)) });
         } else {
           const o = intro ? p.o * smooth(clamp((t - T.turn) / 900, 0, 1)) : p.o;
@@ -767,6 +795,7 @@ export function PloughArt({ className = "" }: { className?: string }) {
     wake();
     return () => {
       cancelAnimationFrame(raf);
+      intro?.spin?.cancel();
       delete html.dataset.booting;
       window.removeEventListener("scroll", onScroll);
       clearTimeout(still_);

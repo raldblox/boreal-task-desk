@@ -299,6 +299,14 @@ export function ConstellationMap({
               ))}
             </g>
 
+            {/* The open star's marker: one ring that glides from star to star, as the hero's does
+                (components/plough-art.tsx), with the leader's dashed ring round it. */}
+            <g className="cmap-mark text-primary" style={{ transform: `translate(${sx}px, ${sy}px)` }}>
+              <circle r={36} fill="url(#cmap-glow)" />
+              <circle r={16} fill="none" stroke="currentColor" strokeOpacity={0.6} strokeWidth={1} />
+              <circle r={RING} className="lead-ring" />
+            </g>
+
             {sky.map((c, ci) => {
               const on = ci === stop.constellation;
               return (
@@ -321,12 +329,6 @@ export function ConstellationMap({
                       <g key={pi} className="cmap-star" data-lit={lit || undefined} style={{ "--d": `${((ci * 7 + pi * 3) % 11) * 410}ms` } as React.CSSProperties}>
                         {/* Every sample star breathes a soft light: something to point at. */}
                         <circle cx={x} cy={y} r={pi === 0 ? 20 : 15} fill="url(#cmap-soft)" className="cmap-breath" />
-                        {lit && (
-                          <g key={`halo-${active}`} className="cmap-halo">
-                            <circle cx={x} cy={y} r={36} fill="url(#cmap-glow)" />
-                            <circle cx={x} cy={y} r={16} fill="none" stroke="currentColor" strokeOpacity={0.6} strokeWidth={1} className="text-primary" />
-                          </g>
-                        )}
                         <g className={lit ? "text-primary" : "text-foreground"}>
                           <Needles x={x} y={y} r={lit ? 11 : pi === 0 ? 8.5 : 6.5} />
                         </g>
@@ -391,9 +393,9 @@ export function ConstellationMap({
             onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(true)}
             onPointerLeave={(e) => e.pointerType === "mouse" && setHovered(false)}
           >
-            {/* The leader: from the star's ring on a slant, then straight into the card, ending in a dot. */}
+            {/* The leader: from the marker's dashed ring on a slant, then straight into the card,
+                ending in a dot. */}
             <svg aria-hidden className="cmap-lead" width={BEND} height={GAP_Y} viewBox={`0 0 ${BEND} ${GAP_Y}`}>
-              <circle cx={0} cy={0} r={RING} className="lead-ring" />
               <path d={`M${RING * Math.SQRT1_2} ${RING * Math.SQRT1_2}L${BEND} ${BEND}L${BEND} ${GAP_Y}`} pathLength={1} className="lead-line" />
               <circle cx={BEND} cy={GAP_Y} r={2.5} className="lead-dot" />
             </svg>

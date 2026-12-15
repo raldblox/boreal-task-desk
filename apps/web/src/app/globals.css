@@ -175,6 +175,16 @@
 .finale-shade {
   background: linear-gradient(to bottom, transparent 0%, transparent 35%, rgb(2 10 12 / 0.42) 65%, rgb(2 10 12 / 0.58) 100%);
 }
+/* Behind the finale's words: a wide, soft shade of the night, darkest in the middle and gone well
+   before its edge, so the heading reads over the brightest aurora without a box showing. */
+.finale-words::before {
+  content: "";
+  position: absolute;
+  inset: -6rem -10rem;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgb(2 10 12 / 0.5), rgb(2 10 12 / 0.36) 40%, rgb(2 10 12 / 0.14) 70%, rgb(2 10 12 / 0.04) 88%, rgb(2 10 12 / 0) 100%);
+}
 /* The footer: a solid sheet of the night's ink, one even colour (see-through, the aurora behind
    tinted it unevenly). */
 .site-footer {
@@ -943,13 +953,21 @@ html[data-stars-taken] .sky-stars path:not([data-o="0.14"]) {
     stroke-dasharray: 1;
     animation: cmap-draw 420ms var(--ease-north) both;
   }
-  .cmap-pop .lead-ring,
   .cmap-pop .lead-dot,
   .plough-lead[data-on] .lead-dot {
-    animation: plough-fade 420ms var(--ease-north) both;
+    animation: plough-fade 420ms var(--ease-north) 300ms both;
   }
-  .cmap-pop .lead-dot,
-  .plough-lead[data-on] .lead-dot {
+  /* On the work map the marker glides to the star first; the leader and the card follow it. */
+  .cmap-mark {
+    transition: transform 520ms var(--ease-north);
+  }
+  .cmap-pop .lead-line {
+    animation-delay: 260ms;
+  }
+  .cmap-pop .lead-dot {
+    animation-delay: 560ms;
+  }
+  .cmap-pop .cmap-card {
     animation-delay: 300ms;
   }
   .cmap-card[data-open] .cmap-more {
@@ -960,11 +978,6 @@ html[data-stars-taken] .sky-stars path:not([data-o="0.14"]) {
     transform-origin: center;
     animation: cmap-breathe 3.6s ease-in-out var(--d, 0ms) infinite;
   }
-  .cmap-halo {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: plough-light 500ms var(--ease-north) both;
-  }
   .cmap[data-live] .cmap-twinkle {
     animation: plough-twinkle 5.5s ease-in-out var(--d, 0ms) infinite;
   }
@@ -972,6 +985,14 @@ html[data-stars-taken] .sky-stars path:not([data-o="0.14"]) {
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .cmap:not([data-seen]) .cmap-fig {
     opacity: 0;
+  }
+  .cmap:not([data-ready]) .cmap-mark {
+    opacity: 0;
+  }
+  .cmap-mark {
+    transition:
+      transform 520ms var(--ease-north),
+      opacity 400ms var(--ease-north);
   }
   /* The card and its leader wait until every figure has drawn in (data-ready). */
   .cmap:not([data-ready]) .cmap-pop {
@@ -1088,15 +1109,22 @@ html[data-booting] .deck-rail {
   }
 }
 
-/* The home page's aurora comes up over a few seconds as a real one does: a fade on its canvas, so
-   the shader draws it once instead of every frame (components/aurora-sky.tsx). */
-@media (prefers-reduced-motion: no-preference) {
-  .aurora-canvas {
-    animation: aurora-rise 4.5s ease-in-out both;
-  }
+/* The home page's aurora shows on its finale only (components/aurora-sky.tsx): it fades in once the
+   slide has come to rest there, and out as soon as it is left. Opacity only, no move or zoom; while
+   it is out of sight it isn't drawn at all. */
+.aurora-veil {
+  opacity: 0;
+  transition: opacity 600ms ease-in;
 }
-@keyframes aurora-rise {
-  from { opacity: 0; }
+.aurora-veil[data-shown] {
+  opacity: 1;
+  transition: opacity 1600ms cubic-bezier(0.33, 0, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .aurora-veil,
+  .aurora-veil[data-shown] {
+    transition-duration: 200ms;
+  }
 }
 
 /* The hero's picture on its own layer: a slide turn moves it without repainting its SVG. */
