@@ -54,6 +54,11 @@ export function ClosingBand() {
             </li>
           ))}
         </ul>
+        {/* The sky here answers the pointer (components/aurora-sky.tsx); a mouse or trackpad is
+            told so. */}
+        <p aria-hidden className="mt-1 hidden font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase [@media(pointer:fine)]:block">
+          Move across the sky, or click it
+        </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         {PATHS.map(({ href, icon: Icon, label, title, body }) => (

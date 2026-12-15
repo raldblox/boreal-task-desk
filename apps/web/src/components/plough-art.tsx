@@ -2,14 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, type CSSProperties } from "react";
 
 import { boot, bootTasks } from "@/components/boot";
 import { H as SKY_H, W as SKY_W } from "@/components/boreal-backdrop";
 import { INTRO_OFF_ID, introOff } from "@/components/intro";
 import { SKY_HORIZON, SKY_TOP } from "@/components/night-land";
 import { starPoints } from "@/components/night-stars";
-import { SKY_STIR, type SkyStir } from "@/components/sky-stir";
 
 /*
  * The home hero's picture: the Plough in three dimensions, each of its seven stars at its real
@@ -32,9 +31,10 @@ import { SKY_STIR, type SkyStir } from "@/components/sky-stir";
  * time lights up, the path to it brightens, and its card opens beside it, set in the model's space
  * (it turns with the model). Pointing at or focusing a star takes over from the tour.
  * The model itself barely moves: a drift of a few degrees, a lean toward the pointer, the stars'
- * scintillation. Drag it to turn it by hand (it coasts, then settles back); dragging stirs the
- * aurora (SKY_STIR, components/aurora-sky.tsx). Under reduced motion there is no opening and no
- * drift, and the tour steps without animating.
+ * scintillation. It isn't turned by hand: pointing at a star (or tapping it) opens its step.
+ * Under reduced motion there is no opening and no drift, and the tour steps without animating.
+ * A card's leader is bent: from the star it runs out on a slant, then straight up (or down) into
+ * the card, ending in a dot; the work map's cards are joined to their stars the same way.
  *
  * Frames are drawn by setting attributes directly, not through React state. The resting view is
  * rendered on the server, rounded so the browser computes the same numbers.
@@ -98,16 +98,17 @@ const TINT = { warm: "#ffd2a1", white: "#e6eeff", blue: "#c2d4ff" };
  *  A card hangs at `off` from its star, in light-years in the model's space, and `ax`/`ay` say
  *  which point of the card meets that spot (as a share of the card's own size). */
 type Step = { star: number; title: string; line: string; off: V3; ax: number; ay: number };
-const UP: V3 = [0, 5.5, 0];
+// Up and to the right of its star, the card's foot near its left corner; Evidence's hangs below.
+const UP: V3 = [4.5, 6.5, 0];
 const STEPS: Step[] = [
-  // Brief is the star nearest the headline: its card opens up and away to the right.
-  { star: 6, title: "Brief", line: "Say what counts as done", off: [1.5, 5.5, 0], ax: -8, ay: -100 },
-  { star: 5, title: "Fund", line: "The pay is held up front", off: UP, ax: -50, ay: -100 },
-  { star: 4, title: "Screen", line: "Checked against the rulebook", off: UP, ax: -50, ay: -100 },
-  { star: 3, title: "Claim", line: "A verified person takes it", off: UP, ax: -50, ay: -100 },
-  { star: 2, title: "Evidence", line: "They go and see for you", off: [0, -5.5, 0], ax: -50, ay: 0 },
-  { star: 1, title: "Verdict", line: "Judged on the evidence", off: UP, ax: -50, ay: -100 },
-  { star: 0, title: "Paid", line: "Released when it passes", off: [5.5, 0, 0], ax: 0, ay: -50 },
+  { star: 6, title: "Brief", line: "Say what counts as done", off: UP, ax: -12, ay: -100 },
+  { star: 5, title: "Fund", line: "The pay is held up front", off: UP, ax: -12, ay: -100 },
+  { star: 4, title: "Screen", line: "Checked against the rulebook", off: UP, ax: -12, ay: -100 },
+  { star: 3, title: "Claim", line: "A verified person takes it", off: UP, ax: -12, ay: -100 },
+  { star: 2, title: "Evidence", line: "They go and see for you", off: [4.5, -6.5, 0], ax: -12, ay: 0 },
+  { star: 1, title: "Verdict", line: "Judged on the evidence", off: UP, ax: -12, ay: -100 },
+  // The lip of the bowl is the right-most star: its card opens up and to the left.
+  { star: 0, title: "Paid", line: "Released when it passes", off: [-4.5, 6.5, 0], ax: -88, ay: -100 },
 ];
 const STEP_OF = new Map(STEPS.map((s, i) => [s.star, i]));
 /** Lines on the path from the first step to step `k`: those joining consecutive steps. */
@@ -262,7 +263,20 @@ function span(a: { x: number; y: number; r: number }, b: { x: number; y: number;
   const gb = Math.min(b.r, len * 0.3);
   return [a.x + (dx * ga) / len, a.y + (dy * ga) / len, b.x - (dx * gb) / len, b.y - (dy * gb) / len].map(r1);
 }
-const line = (a: Pt, b: Pt) => span(a, { ...b, r: b.r * 2.6 + 3 });
+/** How far out from a lit star its rings reach: a leader starts there. */
+const RING = 16;
+/** A card's leader: out from the star's ring on a slant, then straight into the card's edge. */
+function lead(s: { x: number; y: number }, c: { x: number; y: number }) {
+  const dx = c.x - s.x;
+  const dy = c.y - s.y;
+  const leg = Math.min(Math.abs(dx), Math.abs(dy) * 0.7);
+  const ex = c.x;
+  const ey = s.y + Math.sign(dy) * leg;
+  const len = Math.hypot(ex - s.x, ey - s.y) || 1;
+  const sx = s.x + ((ex - s.x) * RING) / len;
+  const sy = s.y + ((ey - s.y) * RING) / len;
+  return { d: `M${r1(sx)} ${r1(sy)}L${r1(ex)} ${r1(ey)}L${r1(c.x)} ${r1(c.y)}`, x: r1(c.x), y: r1(c.y) };
+}
 
 const starAt = (s: Pt) => `translate(${r1(s.x)} ${r1(s.y)}) scale(${r3(s.scale)})`;
 const dropFrom = (s: Pt) => r1(s.y + s.r * 1.6);
@@ -360,7 +374,9 @@ export function PloughArt({ className = "" }: { className?: string }) {
   const wrap = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
-  useEffect(() => {
+  // A layout effect: on a visit back to the home page it decides, before the first paint, whether
+  // the opening plays, so the header is never seen and then hidden (data-hold, globals.css).
+  useLayoutEffect(() => {
     const root = svg.current;
     const box = wrap.current;
     if (!root || !box) return;
@@ -371,7 +387,9 @@ export function PloughArt({ className = "" }: { className?: string }) {
     const dropEls = all<SVGLineElement>("[data-drop]");
     const footEls = all<SVGCircleElement>("[data-foot]");
     const fieldEls = all<SVGCircleElement>("[data-field]");
-    const leadEls = all<SVGLineElement>("[data-lead]");
+    const leadEls = all<SVGGElement>("[data-lead]");
+    const leadPaths = leadEls.map((el) => el.querySelector("path")!);
+    const leadDots = leadEls.map((el) => el.querySelector("circle")!);
     const numEls = all<SVGTextElement>("[data-num]");
     const hitEls = all<SVGCircleElement>("[data-hit]");
     const cardEls = all<HTMLElement>("[data-card]", box);
@@ -399,12 +417,8 @@ export function PloughArt({ className = "" }: { className?: string }) {
 
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     let clock = 0;
-    let offset: View = { yaw: 0, pitch: 0 };
-    let spin: View = { yaw: 0, pitch: 0 };
     let lean: View = { yaw: 0, pitch: 0 };
     let leanTo: View = { yaw: 0, pitch: 0 };
-    let drag: { x: number; y: number; t: number } | null = null;
-    let lastTouch = -1e9;
     let visible = true;
     let raf = 0;
     let last = performance.now();
@@ -453,11 +467,19 @@ export function PloughArt({ className = "" }: { className?: string }) {
       document.getElementById(INTRO_OFF_ID)?.remove();
       intro = opening(root);
     }
-    if (!intro) {
+    // The header and the hero's words wait for the opening only while it plays (data-hold on this
+    // stage, globals.css); without one they come in at once.
+    if (intro) box.dataset.hold = "";
+    else {
+      delete box.dataset.hold;
       introOff();
       box.dataset.settled = "";
     }
-    if (shown && wide) html.dataset.starsTaken = "";
+    // The sky gives up the stars the model is made of while the hero is in view, and has them back
+    // once it has gone (after the slide turn, so the sky isn't repainted while it moves).
+    const takes = shown && wide;
+    if (takes) html.dataset.starsTaken = "";
+    let giveBack = 0;
 
     // The loading the page needs, done while the opening plays (and quietly when it doesn't).
     let booted = false;
@@ -555,8 +577,9 @@ export function PloughArt({ className = "" }: { className?: string }) {
       STEPS.forEach((step, i) => {
         const s = stars[step.star];
         const c = f.cards[i];
-        const [x1, y1, x2, y2] = span(s, { ...c, r: 2 });
-        set(leadEls[i], { x1, y1, x2, y2 });
+        const l = lead(s, c);
+        set(leadPaths[i], { d: l.d });
+        set(leadDots[i], { cx: l.x, cy: l.y });
         set(numEls[i], numAt(s));
         set(hitEls[i], { cx: r1(s.x), cy: r1(s.y) });
         Object.assign(cardEls[i].style, cardStyle(c, step));
@@ -591,7 +614,7 @@ export function PloughArt({ className = "" }: { className?: string }) {
       }
       // Turning slowly on its own, 30 frames a second is enough; the opening and a hand on it get
       // every frame.
-      if (!intro && !drag && !held && now - drawn < 31) {
+      if (!intro && !held && now - drawn < 31) {
         raf = visible && !document.hidden ? requestAnimationFrame(tick) : 0;
         return;
       }
@@ -622,23 +645,12 @@ export function PloughArt({ className = "" }: { className?: string }) {
         }
       } else {
         if (!calm) clock += dt;
-        if (!drag) {
-          // Coast on what the hand gave it, slowing under friction.
-          offset = { yaw: offset.yaw + spin.yaw * dt, pitch: offset.pitch + spin.pitch * dt };
-          const k = Math.exp(-dt / 0.8);
-          spin = { yaw: spin.yaw * k, pitch: spin.pitch * k };
-          // A while after the hand lets go, settle back to rest.
-          if (now - lastTouch > 2600) {
-            const back = Math.exp(-dt / 2.2);
-            offset = { yaw: offset.yaw * back, pitch: offset.pitch * back };
-          }
-        }
         const ease = 1 - Math.exp(-dt / 0.6);
         lean = { yaw: lean.yaw + (leanTo.yaw - lean.yaw) * ease, pitch: lean.pitch + (leanTo.pitch - lean.pitch) * ease };
         const base = calm ? REST : rest(clock);
-        view = { yaw: base.yaw + offset.yaw + lean.yaw, pitch: clamp(base.pitch + offset.pitch + lean.pitch, -30 * RAD, 65 * RAD) };
+        view = { yaw: base.yaw + lean.yaw, pitch: base.pitch + lean.pitch };
         // The tour: the next step, unless someone is pointing at one.
-        if (!held && !drag && now >= heldUntil && now >= stepAt) {
+        if (!held && now >= heldUntil && now >= stepAt) {
           light((active + 1) % STEPS.length);
           stepAt = now + STEP_MS;
         }
@@ -660,6 +672,9 @@ export function PloughArt({ className = "" }: { className?: string }) {
     const io = new IntersectionObserver(
       ([e]) => {
         visible = e.isIntersecting && e.intersectionRatio >= 0.3;
+        clearTimeout(giveBack);
+        if (takes && visible) html.dataset.starsTaken = "";
+        else if (takes && !e.isIntersecting) giveBack = window.setTimeout(() => delete html.dataset.starsTaken, 1400);
         wake();
       },
       { threshold: [0, 0.3] },
@@ -667,44 +682,11 @@ export function PloughArt({ className = "" }: { className?: string }) {
     io.observe(root);
     document.addEventListener("visibilitychange", wake);
 
-    const stir = (e: PointerEvent, amount: number) => {
-      const detail: SkyStir = { x: e.clientX / window.innerWidth, y: e.clientY / window.innerHeight, amount };
-      window.dispatchEvent(new CustomEvent(SKY_STIR, { detail }));
-    };
-    const down = (e: PointerEvent) => {
-      if (e.button !== 0 || intro) return;
-      drag = { x: e.clientX, y: e.clientY, t: performance.now() };
-      spin = { yaw: 0, pitch: 0 };
-      root.setPointerCapture(e.pointerId);
-      root.dataset.dragging = "";
-      lastTouch = performance.now();
-      wake();
-    };
+    // The pointer leans the model toward it, a few degrees; that is all the hand does to it.
     const move = (e: PointerEvent) => {
-      if (intro) return;
+      if (intro || e.pointerType !== "mouse") return;
       const b = root.getBoundingClientRect();
-      if (drag) {
-        const now = performance.now();
-        const dt = Math.max((now - drag.t) / 1000, 0.008);
-        const dy = ((e.clientX - drag.x) / b.width) * Math.PI * 1.2;
-        const dp = ((e.clientY - drag.y) / b.height) * Math.PI * 0.6;
-        offset = { yaw: offset.yaw + dy, pitch: offset.pitch + dp };
-        spin = { yaw: dy / dt, pitch: dp / dt };
-        drag = { x: e.clientX, y: e.clientY, t: now };
-        lastTouch = now;
-        stir(e, Math.min(1, Math.hypot(dy, dp) * 8));
-      } else if (e.pointerType === "mouse") {
-        // The pointer leans the model toward it, a few degrees.
-        leanTo = { yaw: ((e.clientX - b.left) / b.width - 0.5) * 8 * RAD, pitch: ((e.clientY - b.top) / b.height - 0.5) * 5 * RAD };
-      }
-      wake();
-    };
-    const up = (e: PointerEvent) => {
-      if (!drag) return;
-      drag = null;
-      delete root.dataset.dragging;
-      if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId);
-      lastTouch = performance.now();
+      leanTo = { yaw: ((e.clientX - b.left) / b.width - 0.5) * 8 * RAD, pitch: ((e.clientY - b.top) / b.height - 0.5) * 5 * RAD };
       wake();
     };
     const leave = () => {
@@ -739,26 +721,42 @@ export function PloughArt({ className = "" }: { className?: string }) {
     prevEl?.addEventListener("click", prev);
     nextEl?.addEventListener("click", next);
 
+    // A tap (or click) opens its step too, and keeps it a while; the tour then carries on.
+    const pick = (k: number) => {
+      if (intro) return;
+      light(k);
+      heldUntil = performance.now() + STEP_MS * 2;
+      stepAt = heldUntil;
+      wake();
+    };
     const unhooks = hitEls.map((el, k) => {
-      const on = () => hold(k);
+      const on = (e: Event) => (e as PointerEvent).pointerType === "touch" || hold(k);
+      const focus = () => hold(k);
+      const tap = () => pick(k);
+      const key = (e: KeyboardEvent) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        pick(k);
+      };
       el.addEventListener("pointerenter", on);
-      el.addEventListener("focus", on);
+      el.addEventListener("focus", focus);
       el.addEventListener("pointerleave", release);
       el.addEventListener("blur", release);
+      el.addEventListener("click", tap);
+      el.addEventListener("keydown", key);
       return () => {
         el.removeEventListener("pointerenter", on);
-        el.removeEventListener("focus", on);
+        el.removeEventListener("focus", focus);
         el.removeEventListener("pointerleave", release);
         el.removeEventListener("blur", release);
+        el.removeEventListener("click", tap);
+        el.removeEventListener("keydown", key);
       };
     });
 
     // Any click, key or scroll during the opening skips to the end of it.
     const skip = () => finish();
-    root.addEventListener("pointerdown", down);
     root.addEventListener("pointermove", move);
-    root.addEventListener("pointerup", up);
-    root.addEventListener("pointercancel", up);
     root.addEventListener("pointerleave", leave);
     window.addEventListener("pointerdown", skip, true);
     window.addEventListener("keydown", skip, true);
@@ -776,14 +774,13 @@ export function PloughArt({ className = "" }: { className?: string }) {
       unhooks.forEach((u) => u());
       prevEl?.removeEventListener("click", prev);
       nextEl?.removeEventListener("click", next);
+      clearTimeout(giveBack);
       delete html.dataset.starsTaken;
       delete html.dataset.introReveal;
+      delete box.dataset.hold;
       document.removeEventListener("visibilitychange", wake);
       still.removeEventListener("change", wake);
-      root.removeEventListener("pointerdown", down);
       root.removeEventListener("pointermove", move);
-      root.removeEventListener("pointerup", up);
-      root.removeEventListener("pointercancel", up);
       root.removeEventListener("pointerleave", leave);
       window.removeEventListener("pointerdown", skip, true);
       window.removeEventListener("keydown", skip, true);
@@ -794,7 +791,9 @@ export function PloughArt({ className = "" }: { className?: string }) {
 
   const f = FIRST;
   return (
-    <div ref={wrap} className={`plough-stage intro-stage relative size-full ${className}`}>
+    // data-hold: rendered on, so the server's page holds the header for the opening; the effect
+    // takes it off at once when the opening doesn't play.
+    <div ref={wrap} data-hold="" className={`plough-stage intro-stage relative size-full ${className}`}>
       <svg
         ref={svg}
         viewBox={`0 0 ${W} ${H}`}
@@ -865,15 +864,21 @@ export function PloughArt({ className = "" }: { className?: string }) {
           <circle r={1.8} fill="#fff" />
         </g>
 
-        {/* The lit step: a ring that breathes around its star, and a lead out to its card. */}
+        {/* The lit step: a ring round its star and a dashed one outside it, and a bent leader out
+            to its card ending in a dot. The work map marks its stars the same way. */}
         <g data-marker="" className="plough-marker text-primary" aria-hidden>
-          <circle r={13} fill="none" stroke="currentColor" strokeWidth={1.2} className="plough-pulse" />
-          <circle r={13} fill="none" stroke="currentColor" strokeOpacity={0.5} strokeWidth={0.8} />
+          <circle r={11} fill="none" stroke="currentColor" strokeOpacity={0.6} strokeWidth={1} />
+          <circle r={RING - 1} fill="none" className="lead-ring" />
         </g>
-        <g className="text-primary" stroke="currentColor" strokeWidth={0.9} strokeOpacity={0.7} aria-hidden>
+        <g aria-hidden>
           {STEPS.map((step, i) => {
-            const [x1, y1, x2, y2] = span(f.stars[step.star], { ...f.cards[i], r: 2 });
-            return <line key={i} data-lead="" className="plough-lead" x1={x1} y1={y1} x2={x2} y2={y2} />;
+            const l = lead(f.stars[step.star], f.cards[i]);
+            return (
+              <g key={i} data-lead="" className="plough-lead">
+                <path d={l.d} pathLength={1} className="lead-line" />
+                <circle cx={l.x} cy={l.y} r={2.5} className="lead-dot" />
+              </g>
+            );
           })}
         </g>
 

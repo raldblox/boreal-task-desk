@@ -583,15 +583,17 @@ const smooth = (a: number, b: number, x: number) => {
 };
 
 /**
- * How far up to look (radians, over the hero's pitch) at a scroll position: nothing over the hero,
- * then gradually more, until (by the closing band, before the footer comes up) the horizon sits a
- * fifth of the screen below its bottom edge, so even the mountain tops have left the frame.
+ * How far the home page looks up, as a share of the screen's height: over the hero the frame is
+ * all sky (the Plough 30 to 37 degrees up in the north-north-west, Polaris near the top), the
+ * horizon a fifth of a screen below its bottom edge. The camera looks down as the page scrolls,
+ * until at the finale it rests on the land, the lake and the aurora over them.
+ *
+ * The look is a shift of the lens, not a turn of it (as a view camera's rising front): the
+ * picture slides as a whole, so the stars and the land (SVG, moved by CSS) and the aurora (drawn
+ * through the same shifted lens) always stay together. globals.css starts the hero there
+ * (.night-hero .look), before any script.
  */
-function lookTarget(p: number, cssW: number, screenH: number) {
-  const c = camera(cssW, screenH);
-  const end = Math.atan((0.72 * screenH) / c.f) - c.pitch;
-  return end * smooth(0.05, 0.8, p);
-}
+export const LOOK_UP = 0.6;
 
 /**
  * How much this device can take. Low: a software renderer, an old mobile or integrated GPU, 2 GB
@@ -618,10 +620,6 @@ function deviceTier(gl: WebGLRenderingContext): "low" | "mid" | "high" {
  */
 function runSky(canvas: HTMLCanvasElement, live: boolean) {
   const gl = canvas.getContext("webgl", { antialias: false, alpha: true, premultipliedAlpha: true, depth: false, stencil: false, powerPreference: "low-power" });
-  if (!gl) return () => {};
-  // Low-end devices, and people who ask for less motion, get the still sky: one frame, no loop.
-  const tier = deviceTier(gl);
-  const calm = !live || tier === "low" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const root = canvas.closest<HTMLElement>(".night-root");
   let dead = false;
   let stop = () => {};
@@ -630,12 +628,17 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
   // while also writing styles makes the browser lay the page out again mid-scroll.
   let docRoom = 1;
   let finaleTop = Infinity;
+  let finaleStop = 1;
   let viewH = 1;
   const measurePage = () => {
     viewH = window.innerHeight || 1;
     docRoom = Math.max(1, document.documentElement.scrollHeight - viewH);
-    const el = document.querySelector("[data-finale]");
-    finaleTop = el ? el.getBoundingClientRect().top + window.scrollY : Infinity;
+    // The finale is pinned (sticky): where it starts is where its wrapper does.
+    const el = document.querySelector<HTMLElement>("[data-finale]");
+    const box = el && "deckSticky" in el.dataset ? el.parentElement : el;
+    const header = document.querySelector("[data-site-header]")?.getBoundingClientRect().height ?? 0;
+    finaleTop = box ? box.getBoundingClientRect().top + window.scrollY : Infinity;
+    finaleStop = Math.max(1, finaleTop - header);
   };
   measurePage();
   const pageSize = new ResizeObserver(measurePage);
@@ -644,6 +647,8 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
   const scrolled = () => Math.min(1, Math.max(0, window.scrollY / docRoom));
   // How much of the page's last screen (the finale, app/page.tsx) is in view, 0 to 1.
   const finale = () => Math.min(1, Math.max(0, 1 - (finaleTop - window.scrollY) / viewH));
+  // How far the camera has come down from the hero's sky to the finale's land, 0 to 1.
+  const descent = () => Math.min(1, Math.max(0, window.scrollY / finaleStop));
 
   // What the scroll moves, written straight onto those elements (not as a custom property on the
   // night root, which would restyle its whole SVG subtree every frame): the land's depths, the
@@ -661,6 +666,45 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
     if (readShade) readShade.style.opacity = read.toFixed(3);
     if (heroScrim) heroScrim.style.opacity = (1 - smooth(0.015, 0.09, p)).toFixed(3);
   };
+
+  // Where the camera looks (live, on the home page): `drop` is how far the horizon sits below
+  // where it is at the finale, in CSS pixels; each depth of the land moves by drop × its --k.
+  let shownDrop = "";
+  const placeLook = (drop: number) => {
+    const px = drop.toFixed(1);
+    if (px === shownDrop) return;
+    shownDrop = px;
+    for (const { el, k } of layers) el.style.translate = `0 ${(drop * k).toFixed(1)}px`;
+  };
+  // The aurora is quiet over the hero, where the Plough needs the dark, and comes up as the camera
+  // comes down to it: its layer's opacity, which costs no redraw.
+  const veil = canvas.parentElement;
+  let veiled = -1;
+  const quiet = (down: number) => {
+    const o = 0.06 + 0.94 * down * down;
+    if (!veil || Math.abs(o - veiled) < 0.01) return;
+    veiled = o;
+    veil.style.opacity = o.toFixed(3);
+  };
+  const heroDrop = () => LOOK_UP * (canvas.getBoundingClientRect().height || viewH);
+
+  // No WebGL: the illustration alone, still looking down as the page scrolls.
+  if (!gl) {
+    if (!live) return () => pageSize.disconnect();
+    const onScroll = () => {
+      placeLook(heroDrop() * (1 - descent()));
+      shade(scrolled(), finale());
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      pageSize.disconnect();
+      window.removeEventListener("scroll", onScroll);
+    };
+  }
+  // Low-end devices, and people who ask for less motion, get the still sky: one frame, no loop.
+  const tier = deviceTier(gl);
+  const calm = !live || tier === "low" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const programs = {
     sky: program(gl, QUAD_VERT, SKY_FRAG, ["p"]),
@@ -689,7 +733,7 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
     gl.clearColor(0, 0, 0, 0);
 
     // Mid-range devices start a few steps down and draw fewer frames; the live loop adjusts.
-    let level = calm ? 0 : tier === "mid" ? 3 : 0;
+    let level = calm ? (tier === "low" ? 4 : 0) : tier === "mid" ? 3 : 0;
     const frameGap = tier === "mid" ? 40 : 30;
     let cssW = 0;
     let screenH = 0;
@@ -742,11 +786,14 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
     // .aurora-canvas), so the GPU isn't redrawing it while the hero's opening plays.
     let rise = calm || live ? 1 : 0;
     let lastNow = -1;
-    // Looking up (live, on the home page): the night stays behind the whole page, and as it
-    // scrolls the camera tilts up, so the land sinks out of the frame and the sky above comes into
-    // it; by the page's end there is only the aurora. `look` is the extra pitch (radians); the
-    // land drops by the horizon's drop in CSS pixels (each layer's translate), so the two never part.
-    let look = 0;
+    // Looking down (live, on the home page): the night stays behind the whole page; over the hero
+    // the camera looks up into the sky, and as the page scrolls it comes down to the land and the
+    // lake. `drop` (CSS pixels, see LOOK_UP) shifts the lens; the land's layers move by the same.
+    let drop = live ? heroDrop() * (1 - descent()) : 0;
+    // A click on the finale's sky sets off a surge where it lands: `kick` (0 to 1) fades over a
+    // few seconds; `kickX` is where along the arcs (km east).
+    let kick = 0;
+    let kickX = 0;
     // The reward for reading to the end: as the page's last screen comes up, a substorm breaks out
     // overhead, as a real one does: the arcs sweep in and flash bright, break into rays and folds,
     // a surge runs west along them, the hem turns pink under the hardest electrons, the tallest
@@ -755,10 +802,6 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
     // `reward` runs 0 to 1; what is drawn uses its eased value.
     let reward = 0;
     let breakAt = -1;
-    const lookShift = (a: number) => {
-      const c = camera(cssW, screenH);
-      return c.f * (Math.tan(c.pitch + a) - Math.tan(c.pitch));
-    };
     const draw = (t: number, now: number) => {
       if (!calm && lastNow >= 0) rise = Math.min(1, rise + Math.min(Math.max(now - lastNow, 0), 0.05) / 4.5);
       lastNow = now;
@@ -791,12 +834,19 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
               diffuse: mix(base.diffuse, 0.75),
               light: mix(base.light, Math.min(1, 0.85 * burst)),
             }
-          : base;
+          : { ...base };
+      if (kick > 0.01) {
+        const k = kick * kick;
+        state.arcI = state.arcI.map((v) => v * (1 + 0.7 * k)) as [number, number, number];
+        state.surgeX = state.surgeX + (kickX - state.surgeX) * Math.min(1, kick * 1.5);
+        state.surge = Math.max(state.surge, 0.85 * k);
+        state.rays = Math.max(state.rays, 0.8 * kick);
+        state.light = Math.min(1, state.light + 0.3 * k);
+      }
       const drift = skyDrift(t);
       const g = galaxy(t);
       const W = canvas.width;
       const H = canvas.height;
-      const drop = lookShift(look);
       const water = landUp(Y_WATER, cssW, screenH) - drop;
       const lakeBottom = landUp(Y_LAKE_BOTTOM, cssW, screenH) - drop;
 
@@ -810,9 +860,10 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
       gl.enable(gl.SCISSOR_TEST);
       gl.scissor(0, Math.max(0, Math.floor(water * scale) - 2), sky.w, sky.h);
       gl.uniform2f(u.uRes, sky.w, sky.h);
-      gl.uniform1f(u.uCy, sky.h / 2);
+      // The shifted lens: the screen's middle sees `drop` above the lens's own axis.
+      gl.uniform1f(u.uCy, sky.h / 2 - drop * (sky.h / screenH));
       gl.uniform1f(u.uF, cam.f);
-      gl.uniform1f(u.uPitch, cam.pitch + look);
+      gl.uniform1f(u.uPitch, cam.pitch);
       gl.uniform1f(u.uTime, t);
       gl.uniform1f(u.uExposure, 0.06 * up);
       gl.uniform1f(u.uRise, up);
@@ -877,25 +928,43 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
     resize();
     draw(skyTime(), calm ? 0 : performance.now() / 1000);
 
-    // Still (less motion): the sky as it was when the live one last stopped. It doesn't look up
-    // as the page scrolls, but the words over it still get their shade.
+    // Still (less motion, or a device that can't keep up): the sky as it was when the live one
+    // last stopped. On the home page the camera still comes down as the page scrolls: the land
+    // moves at once, the drawn sky slides with it and is drawn again once the page rests.
     if (calm) {
+      let drawnAt = drop;
+      const redraw = () => {
+        drawnAt = drop;
+        draw(skyTime(), 0);
+        canvas.style.translate = "";
+      };
       const ro = new ResizeObserver(() => {
         resize();
-        draw(skyTime(), 0);
+        redraw();
       });
       ro.observe(canvas);
-      const onPause = () => draw(skyTime(), 0);
-      window.addEventListener(SKY_PAUSED, onPause);
-      const onScroll = () => live && shade(scrolled(), finale());
+      window.addEventListener(SKY_PAUSED, redraw);
+      let rest = 0;
+      const onScroll = () => {
+        if (!live) return;
+        const down = descent();
+        drop = heroDrop() * (1 - down);
+        placeLook(drop);
+        quiet(down);
+        shade(scrolled(), finale());
+        canvas.style.translate = `0 ${(drop - drawnAt).toFixed(1)}px`;
+        clearTimeout(rest);
+        rest = window.setTimeout(redraw, 160);
+      };
       if (live) {
         onScroll();
         window.addEventListener("scroll", onScroll, { passive: true });
       }
       return () => {
+        clearTimeout(rest);
         ro.disconnect();
         pageSize.disconnect();
-        window.removeEventListener(SKY_PAUSED, onPause);
+        window.removeEventListener(SKY_PAUSED, redraw);
         window.removeEventListener("scroll", onScroll);
       };
     }
@@ -918,13 +987,15 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
     });
     io.observe(canvas);
 
-    // The aurora answers the pointer: where it moves, the arcs brighten and lean toward the
-    // viewer, then settle over a couple of seconds. Mouse and pen only, and only over the hero:
-    // everywhere below it, where people read, the sky keeps to itself.
+    // The aurora answers the pointer on the finale, where it is the reward: where the pointer
+    // moves, the arcs brighten and lean toward the viewer, then settle over a couple of seconds; a
+    // click or a tap on the sky (not on a link) sets off a surge there. Everywhere above it, where
+    // people read, the sky keeps to itself.
     let lastMove = 0;
+    const inFinale = (e: PointerEvent) => e.target instanceof Element && !!e.target.closest("[data-finale]");
     const onMove = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
-      if (!(e.target instanceof Element) || !e.target.closest("[data-hero]")) return;
+      if (!inFinale(e)) return;
       const rect = canvas.getBoundingClientRect();
       if (e.clientY > rect.bottom || e.clientY < rect.top) return;
       const x = (e.clientX - rect.left) / Math.max(rect.width, 1);
@@ -937,6 +1008,21 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
       stir = Math.min(1, stir + Math.min(speed * 600, 2) * 0.11);
     };
     window.addEventListener("pointermove", onMove, { passive: true });
+    const onDown = (e: PointerEvent) => {
+      if (!inFinale(e) || (e.target as Element).closest("a, button, input, textarea, select")) return;
+      const rect = canvas.getBoundingClientRect();
+      const c = camera(cssW, screenH);
+      // The bearing of the spot clicked, through the shifted lens, as km east along the arcs.
+      const across = e.clientX - rect.left - cssW / 2;
+      const up = rect.top + screenH / 2 - e.clientY + drop;
+      const bearing = across / Math.max(c.f * Math.cos(c.pitch) - up * Math.sin(c.pitch), 1);
+      kickX = bearing * 220;
+      kick = 1;
+      targetX = (e.clientX - rect.left) / Math.max(rect.width, 1);
+      targetY = (rect.bottom - e.clientY) / Math.max(rect.height, 1);
+      stir = 1;
+    };
+    window.addEventListener("pointerdown", onDown, { passive: true });
     // The hero's chart asks the sky to stir toward a star when someone points at or focuses it
     // (components/plough-art.tsx), so the picture and the aurora answer together.
     const onStir = (e: Event) => {
@@ -976,10 +1062,10 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
     let slow = 0;
     let frozen = false;
     let lookAt = -1;
-    let lookShown = "";
-    // Until the finale comes up the aurora rests: one still frame, redrawn only when the camera
-    // tilts with the scroll. The hero's opening, its picture and the reading in between get the
-    // GPU; the aurora moves (and answers the pointer) as the reward at the page's end.
+    // Until the finale comes up the aurora rests: one still frame, its clock stopped, drawn again
+    // only when the camera moves (every frame of a slide turn, so the sky never comes apart from
+    // the stars and the land around it). The hero's opening, its picture and the reading in
+    // between get the GPU's time; the aurora moves (and answers the pointer) at the page's end.
     let drawnDrop = Number.NaN;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
@@ -987,51 +1073,38 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
         last = 0;
         return;
       }
-      // Fallen back to the still sky: only the reading shade follows the scroll.
+      const p = scrolled();
+      const end = finale();
+      const down = descent();
+      // The camera follows the scroll every frame, eased like a camera on a slow head.
+      const want = heroDrop() * (1 - down);
+      const tick = lookAt < 0 ? 0 : Math.min((now - lookAt) / 1000, 0.1);
+      const step = lookAt < 0 ? 1 : Math.min(1, tick / 0.35);
+      lookAt = now;
+      drop += (want - drop) * step;
+      if (Math.abs(want - drop) < 0.3) drop = want;
+      placeLook(drop);
+      quiet(Math.max(0, 1 - drop / Math.max(heroDrop(), 1)));
+      shade(p, end);
+      // Fallen back to the still sky: drawn again only once the camera rests.
       if (frozen) {
-        shade(scrolled(), finale());
+        if (drop === want && Math.abs(drop - drawnDrop) >= 0.5) {
+          drawnDrop = drop;
+          draw(t, now / 1000);
+        }
         return;
       }
-      // The look follows the scroll every frame, eased like a camera on a slow head, so the land
-      // moves as smoothly as the page; the aurora redraws for it at its own 30 frames a second.
-      const p = scrolled();
-      // The reward builds over about 3.5 s once the page's end is reached, and fades over 7 s after.
-      const tick = lookAt < 0 ? 0 : Math.min((now - lookAt) / 1000, 0.1);
-      // It starts as soon as the finale is half way up the screen, so the sky above its words is
-      // already lighting as it comes into view, and it builds over about 3 s.
-      const end = finale();
+      // The reward starts as soon as the finale is half way up the screen, so the sky above its
+      // words is already lighting as it comes into view; it builds over about 3 s and fades over 7.
       reward = Math.min(1, Math.max(0, reward + (end > 0.5 ? tick / 3 : -tick / 7)));
       if (reward > 0 && breakAt < 0) breakAt = t;
       if (reward === 0) breakAt = -1;
-      // The breakup is watched from where the page's look ends: no further tilt toward the
-      // magnetic zenith, where lines of sight run along the sheets.
-      const want = lookTarget(p, cssW, screenH);
-      const step = lookAt < 0 ? 1 : Math.min(1, (now - lookAt) / 1000 / 0.35);
-      lookAt = now;
-      look += (want - look) * step;
-      if (Math.abs(want - look) < 1e-4) look = want;
-      const drop = lookShift(look);
-      const px = drop.toFixed(1);
-      if (px !== lookShown) {
-        lookShown = px;
-        for (const { el, k } of layers) el.style.translate = `0 ${(drop * k).toFixed(1)}px`;
-      }
-      shade(p, end);
       if (live && end < 0.3 && reward === 0) {
-        // While the camera tilts (a slide turn), the drawn frame slides with the far sky by CSS,
-        // which costs nothing; it is redrawn once the tilt settles.
-        if (look !== want && !Number.isNaN(drawnDrop)) {
-          canvas.style.translate = `0 ${((drop - drawnDrop) * 0.9).toFixed(1)}px`;
-          return;
-        }
         if (Math.abs(drop - drawnDrop) < 0.5) return;
-        last = now;
         drawnDrop = drop;
         draw(t, now / 1000);
-        canvas.style.translate = "";
         return;
       }
-      if (!Number.isNaN(drawnDrop)) canvas.style.translate = "";
       drawnDrop = Number.NaN;
       if (last && now - last < frameGap) return;
       const gap = last ? now - last : frameGap;
@@ -1059,6 +1132,7 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
       pointerX += (targetX - pointerX) * Math.min(1, dt * 3);
       pointerY += (targetY - pointerY) * Math.min(1, dt * 3);
       stir *= Math.exp(-dt / 1.8);
+      kick *= Math.exp(-dt / 2.4);
       // Time the GPU on frames 10, 20 and 30 only, to settle the starting level.
       if (frames === 10 || frames === 20 || frames === 30) measure(t, now / 1000);
       else draw(t, now / 1000);
@@ -1082,6 +1156,7 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
       ro.disconnect();
       pageSize.disconnect();
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerdown", onDown);
       window.removeEventListener(SKY_STIR, onStir);
       document.removeEventListener("visibilitychange", onHide);
       pause();

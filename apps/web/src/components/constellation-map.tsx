@@ -45,9 +45,18 @@ const DUST = (() => {
 })();
 
 const DWELL_MS = 6500;
-/** How far the card stands from its star, and how far down the card the leader meets it (px). */
-const LEAD = 60;
-const TIE_Y = 30;
+/** The leader, as on the hero's picture (components/plough-art.tsx): from the star's ring it runs
+ *  out on a slant (45°) to a point above the card, then straight down into the card's top edge,
+ *  `IN` px in from its near side. The card's near edge is GAP_X across from the star, its top
+ *  GAP_Y below it (mirrored for a card to the west, or above). */
+const GAP_X = 36;
+const GAP_Y = 84;
+const IN = 22;
+const RING = 19;
+const BEND = GAP_X + IN;
+/** How long the figures take to draw in once seen (globals.css: .cmap-fig), and so how long a
+ *  card waits before it may show. */
+const FIGURES_IN_MS = (n: number) => 900 + (n - 1) * 140;
 
 const KIND_ICON = { Remote: Monitor, "In person": MapPin } satisfies Record<TaskKindLabel, typeof Monitor>;
 
@@ -82,8 +91,10 @@ export function ConstellationMap({
   const [touching, setTouching] = useState(false);
   const [onScreen, setOnScreen] = useState(false);
   const [seen, setSeen] = useState(false);
+  // Every figure has drawn in: only then does a card open, never over stars still arriving.
+  const [ready, setReady] = useState(false);
   const [pageHidden, setPageHidden] = useState(false);
-  const running = !paused && !hovered && !focused && !touching && onScreen && !pageHidden;
+  const running = ready && !paused && !hovered && !focused && !touching && onScreen && !pageHidden;
 
   const rootRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -167,6 +178,13 @@ export function ConstellationMap({
     [active, featured, select, sky.length, stops],
   );
 
+  useEffect(() => {
+    if (!seen || ready) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t = window.setTimeout(() => setReady(true), still ? 0 : FIGURES_IN_MS(sky.length));
+    return () => window.clearTimeout(t);
+  }, [seen, ready, sky.length]);
+
   // Swiping the phone row picks the card nearest its middle, once per frame.
   useEffect(() => {
     const track = trackRef.current;
@@ -237,6 +255,7 @@ export function ConstellationMap({
       aria-label={label}
       data-running={running || undefined}
       data-seen={seen || undefined}
+      data-ready={ready || undefined}
       data-live={onScreen || undefined}
       className={cn("cmap flex min-h-[calc(100svh-var(--header-h))] flex-col justify-center gap-6 py-12 lg:h-[calc(100svh-var(--header-h))] lg:gap-4 lg:py-10", className)}
       // Keyboard focus holds the tour; a mouse click on a control doesn't (the pointer already does).
@@ -361,18 +380,22 @@ export function ConstellationMap({
             className="cmap-pop absolute z-10 w-[21rem] max-lg:hidden"
             data-east={east || undefined}
             data-low={low || undefined}
-            style={{
-              ...(east ? { right: `calc(${px100(1 - px)}% + ${LEAD}px)` } : { left: `calc(${px100(px)}% + ${LEAD}px)` }),
-              ...(low ? { bottom: `calc(${px100(1 - py)}% - ${TIE_Y}px)` } : { top: `calc(${px100(py)}% - ${TIE_Y}px)` }),
-            }}
+            style={
+              {
+                "--lead-x": `${GAP_X}px`,
+                "--lead-y": `${GAP_Y}px`,
+                ...(east ? { right: `calc(${px100(1 - px)}% + ${GAP_X}px)` } : { left: `calc(${px100(px)}% + ${GAP_X}px)` }),
+                ...(low ? { bottom: `calc(${px100(1 - py)}% + ${GAP_Y}px)` } : { top: `calc(${px100(py)}% + ${GAP_Y}px)` }),
+              } as unknown as React.CSSProperties
+            }
             onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(true)}
             onPointerLeave={(e) => e.pointerType === "mouse" && setHovered(false)}
           >
-            {/* The leader: from just outside the star's ring to the card's edge, ending in a dot. */}
-            <svg aria-hidden className="cmap-lead" width={LEAD} height={TIE_Y * 2} viewBox={`0 0 ${LEAD} ${TIE_Y * 2}`}>
-              <circle cx={0} cy={TIE_Y} r={19} className="cmap-lead-ring" />
-              <line x1={22} y1={TIE_Y} x2={LEAD} y2={TIE_Y} pathLength={1} className="cmap-lead-line" />
-              <circle cx={LEAD} cy={TIE_Y} r={2.5} className="cmap-lead-dot" />
+            {/* The leader: from the star's ring on a slant, then straight into the card, ending in a dot. */}
+            <svg aria-hidden className="cmap-lead" width={BEND} height={GAP_Y} viewBox={`0 0 ${BEND} ${GAP_Y}`}>
+              <circle cx={0} cy={0} r={RING} className="lead-ring" />
+              <path d={`M${RING * Math.SQRT1_2} ${RING * Math.SQRT1_2}L${BEND} ${BEND}L${BEND} ${GAP_Y}`} pathLength={1} className="lead-line" />
+              <circle cx={BEND} cy={GAP_Y} r={2.5} className="lead-dot" />
             </svg>
             <SampleCard id={cardId} stop={stop} sky={sky} links={links} />
           </div>

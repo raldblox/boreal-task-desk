@@ -42,9 +42,10 @@ export const SKY_HORIZON = Y_HORIZON;
 
 /**
  * One depth of the scene. On most pages it slides down by `depth` of the scroll over the first
- * screen, so it seems that much farther (.bb-par). On the home page, where the camera looks up as
- * the page scrolls, it drops with the horizon instead (aurora-sky.tsx sets its translate to the
- * horizon's drop × `follow`), nearer layers a little faster, as if the camera also rose.
+ * screen, so it seems that much farther (.bb-par). On the home page, where the camera looks up
+ * over the hero and comes down to the land as the page scrolls, it is moved with the horizon
+ * instead (aurora-sky.tsx sets its translate to the horizon's drop × `follow`), nearer layers a
+ * little more, so they leave the frame sooner as the camera looks up.
  */
 function Layer({ depth, follow, children }: { depth: number; follow: number; children: ReactNode }) {
   return (
@@ -68,7 +69,11 @@ function Art({ children, overflow = false }: { children: ReactNode; overflow?: b
 export function NightLand({ id, sky }: { id: string; sky?: ReactNode }) {
   return (
     <div className="absolute inset-x-0 top-0 h-[min(100%,100svh)]">
-      <Layer depth={0.38} follow={0.9}>
+      {/* The stars move exactly with the camera (follow 1), as the aurora drawn among them does. */}
+      <Layer depth={0.38} follow={1}>
+        {/* On the home page the sky's own light moves with them: the glow low over the horizon
+            goes down out of the frame when the camera looks up, and the zenith's dark comes in. */}
+        {sky && <div className="sky-depth absolute inset-x-0 -top-[80%] bottom-0" />}
         <Art overflow={!!sky}>
           {/* On the home page the hero gathers these up (components/plough-art.tsx), and the
               brighter ones leave the sky (globals.css: data-stars-taken). */}

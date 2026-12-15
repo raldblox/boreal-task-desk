@@ -195,6 +195,23 @@ body:has(.site-footer[data-cover]) > .site-footer:not([data-cover]) {
 }
 .night-hero .look {
   will-change: translate;
+  /* Where the hero starts: looking up into the sky, the horizon pushed LOOK_UP (0.6) of a screen
+     down (components/aurora-sky.tsx moves it from here as the page scrolls). */
+  translate: 0 calc(var(--k, 1) * 60%);
+}
+/* The sky's own light, moving with the stars: the zenith's dark over the top of the hero, the
+   airglow and the horizon's glow low over the land. It spans 1.8 screens, from 0.8 of a screen
+   above the frame; the stops below put the old fixed gradient's stops where they were. */
+.sky-depth {
+  background: linear-gradient(
+    to bottom,
+    #010509 0%,
+    #01080d 25%,
+    #020b10 44.4%,
+    #061a20 75%,
+    #0b252c 80%,
+    #071a1e 100%
+  );
 }
 /* How much aurora light the snow catches (set by components/aurora-sky.tsx). Registered so the
    browser glides between the values the sky sets instead of stepping. */
@@ -602,11 +619,7 @@ body > main {
   stroke-linejoin: round;
 }
 .plough-3d {
-  cursor: grab;
   touch-action: pan-y;
-}
-.plough-3d[data-dragging] {
-  cursor: grabbing;
 }
 /* The hero's cards: a small dark plate over the sky, see-through by opacity alone (a blur behind
    them would cost a filter pass over the live sky every frame). */
@@ -692,6 +705,9 @@ body > main {
 }
 /* The header comes from the top of the screen, so it drops down into place rather than rising.
    Two names, so the reveal restarts the animation the fallback started. */
+@keyframes rise-in-held {
+  from { opacity: 0; translate: 0 10px; }
+}
 @keyframes header-drop {
   from { opacity: 0; translate: 0 -14px; }
 }
@@ -699,21 +715,26 @@ body > main {
   from { opacity: 0; translate: 0 -14px; }
 }
 @media (prefers-reduced-motion: no-preference) and (min-width: 64rem) {
-  /* Until the opening reveals them (data-intro-reveal); if its script never runs, after 7s. */
-  body:has(.intro-stage) [data-site-header] {
+  /* Until the opening reveals them (data-intro-reveal); if its script never runs, after 7s.
+     data-hold is on the stage only while an opening is to play or playing: the server renders it,
+     the opening's effect takes it off when there is none and when the page is left, so the header
+     on other pages (where Next keeps this page mounted, hidden) never waits. A distinct animation
+     name for the words, so taking the hold off or putting it back restarts their entrance. */
+  body:has(.intro-stage[data-hold]) [data-site-header] {
     animation: header-drop 900ms var(--ease-north) 7s both;
   }
-  body:has(.intro-stage) [data-hero] .rise-in {
+  body:has(.intro-stage[data-hold]) [data-hero] .rise-in {
+    animation-name: rise-in-held;
     animation-delay: calc(7s + min(var(--i, 0), 8) * 110ms);
   }
   .intro-stage:not([data-ready]) {
     animation: rise-in 600ms var(--ease-north) 7s both;
   }
-  html[data-intro-reveal] body:has(.intro-stage) [data-site-header] {
+  html[data-intro-reveal] body:has(.intro-stage[data-hold]) [data-site-header] {
     animation: header-drop-in 900ms var(--ease-north) 500ms both;
   }
   /* The words settle in slowly, each a beat after the last, on a long soft ease-out. */
-  html[data-intro-reveal] body:has(.intro-stage) [data-hero] .rise-in {
+  html[data-intro-reveal] body:has(.intro-stage[data-hold]) [data-hero] .rise-in {
     animation: intro-in 1300ms cubic-bezier(0.16, 1, 0.3, 1) both;
     animation-delay: calc(min(var(--i, 0), 8) * 140ms);
   }
@@ -817,36 +838,44 @@ html[data-stars-taken] .sky-stars path:not([data-o="0.14"]) {
 .cmap-star[data-lit] .cmap-breath {
   opacity: 0;
 }
-/* The leader from the star to its card: a ring just outside the star, a hairline to the card's
-   edge and a dot where it lands. Drawn west to east; mirrored for a card on the star's west. */
+/* The work map's leader (components/constellation-map.tsx): a box from the star to the point on
+   the card's edge where it lands, the star at its top left. The card hangs below and to the east
+   of its star; mirrored for a card to the west (data-east) or above (data-low). */
 .cmap-lead {
   position: absolute;
-  top: 0;
-  left: calc(-1 * 60px);
+  top: calc(-1 * var(--lead-y));
+  left: calc(-1 * var(--lead-x));
   overflow: visible;
   pointer-events: none;
+  scale: var(--lead-sx, 1) var(--lead-sy, 1);
 }
 .cmap-pop[data-east] .cmap-lead {
   left: auto;
-  right: calc(-1 * 60px);
-  scale: -1 1;
+  right: calc(-1 * var(--lead-x));
+  --lead-sx: -1;
 }
 .cmap-pop[data-low] .cmap-lead {
   top: auto;
-  bottom: 0;
+  bottom: calc(-1 * var(--lead-y));
+  --lead-sy: -1;
 }
-.cmap-lead-ring {
+/* A leader, the same on the hero's picture and the work map: a dashed ring outside the lit
+   star, a hairline that leaves it on a slant and turns straight into the card, a dot where it
+   lands. */
+.lead-ring {
   fill: none;
   stroke: color-mix(in oklab, var(--primary) 45%, transparent);
   stroke-width: 1;
   stroke-dasharray: 2 4;
 }
-.cmap-lead-line {
+.lead-line {
+  fill: none;
   stroke: color-mix(in oklab, var(--primary) 75%, transparent);
   stroke-width: 1.25;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.cmap-lead-dot {
+.lead-dot {
   fill: var(--primary);
 }
 /* The sample's card: the same small dark plate as the hero's cards (.plough-card), see-through
@@ -909,15 +938,18 @@ html[data-stars-taken] .sky-stars path:not([data-o="0.14"]) {
   .cmap-pop[data-east] .cmap-card {
     animation-name: cmap-pop-east;
   }
-  .cmap-pop .cmap-lead-line {
+  .cmap-pop .lead-line,
+  .plough-lead[data-on] .lead-line {
     stroke-dasharray: 1;
     animation: cmap-draw 420ms var(--ease-north) both;
   }
-  .cmap-pop .cmap-lead-ring,
-  .cmap-pop .cmap-lead-dot {
+  .cmap-pop .lead-ring,
+  .cmap-pop .lead-dot,
+  .plough-lead[data-on] .lead-dot {
     animation: plough-fade 420ms var(--ease-north) both;
   }
-  .cmap-pop .cmap-lead-dot {
+  .cmap-pop .lead-dot,
+  .plough-lead[data-on] .lead-dot {
     animation-delay: 300ms;
   }
   .cmap-card[data-open] .cmap-more {
@@ -940,6 +972,10 @@ html[data-stars-taken] .sky-stars path:not([data-o="0.14"]) {
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .cmap:not([data-seen]) .cmap-fig {
     opacity: 0;
+  }
+  /* The card and its leader wait until every figure has drawn in (data-ready). */
+  .cmap:not([data-ready]) .cmap-pop {
+    visibility: hidden;
   }
   .cmap[data-seen] .cmap-fig {
     animation: plough-fade 900ms var(--ease-north) both;
