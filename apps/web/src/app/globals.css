@@ -201,6 +201,11 @@ body:has(.site-footer[data-cover]) > .site-footer:not([data-cover]) {
   .site-footer[data-cover] {
     min-height: calc(100svh - var(--header-h));
     border-top: 0;
+    /* A little see-through, one even tint: the finale's aurora still glows faintly behind it (its
+       words and cards fade out under the footer, components/aurora-sky.tsx). The tint reaches up
+       under the header too, so no seam of bare sky shows between them. */
+    background-color: rgb(3 11 13 / 0.8);
+    box-shadow: 0 -2rem 0 rgb(3 11 13 / 0.8);
   }
 }
 .night-hero .look {

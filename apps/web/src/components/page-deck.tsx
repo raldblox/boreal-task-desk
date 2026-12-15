@@ -23,6 +23,9 @@ const SETTLE_MS = 180;
  *  rest is brought into view in one glide, and the next move turns to the next slide. */
 const MOST = 0.85;
 
+/** Sent on window as a slide turn starts: `detail.to` is the scroll position it glides to. */
+export const DECK_GLIDE = "deck:glide";
+
 export type DeckSlide = { id: string; label: string };
 
 export function PageDeck({ slides }: { slides: DeckSlide[] }) {
@@ -77,6 +80,9 @@ export function PageDeck({ slides }: { slides: DeckSlide[] }) {
       cancelAnimationFrame(glide);
       clearTimeout(unlock);
       const from = scrollY;
+      // Says where it is going as the turn starts, so what waits for a slide (the finale's aurora,
+      // components/aurora-sky.tsx) can come in with the turn rather than after it.
+      window.dispatchEvent(new CustomEvent(DECK_GLIDE, { detail: { to } }));
       const done = () => {
         // Wait for the trackpad to stop sending its momentum before letting go.
         const settle = () => {

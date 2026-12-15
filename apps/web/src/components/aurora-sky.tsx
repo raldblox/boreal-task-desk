@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { OPENING_TIME, skyDrift, skyState } from "@/components/aurora-activity";
 import { H as LAND_H, W as LAND_W, Y_LAKE_BOTTOM, Y_WATER } from "@/components/boreal-backdrop";
 import { galaxy } from "@/components/night-stars";
+import { DECK_GLIDE } from "@/components/page-deck";
 import { SKY_STIR, type SkyStir } from "@/components/sky-stir";
 
 /*
@@ -630,11 +631,14 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
   let finaleTop = Infinity;
   let finaleStop = 1;
   let viewH = 1;
+  // The finale, when it is pinned and the see-through footer rises over it (desktop).
+  let pinned: HTMLElement | null = null;
   const measurePage = () => {
     viewH = window.innerHeight || 1;
     docRoom = Math.max(1, document.documentElement.scrollHeight - viewH);
     // The finale is pinned (sticky): where it starts is where its wrapper does.
     const el = document.querySelector<HTMLElement>("[data-finale]");
+    pinned = el && getComputedStyle(el).position === "sticky" ? el : null;
     const box = el && "deckSticky" in el.dataset ? el.parentElement : el;
     const header = document.querySelector("[data-site-header]")?.getBoundingClientRect().height ?? 0;
     finaleTop = box ? box.getBoundingClientRect().top + window.scrollY : Infinity;
@@ -667,6 +671,19 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
     if (heroScrim) heroScrim.style.opacity = (1 - smooth(0.015, 0.09, p)).toFixed(3);
   };
 
+  // As the footer rises over the pinned finale, the finale's words and cards fade out under it, so
+  // only the sky shows through the footer's tint (globals.css, .site-footer[data-cover]) and
+  // nothing reads behind its text.
+  let covered = -1;
+  const cover = () => {
+    if (!pinned) return;
+    const k = Math.min(1, Math.max(0, (window.scrollY - finaleStop) / (viewH * 0.45)));
+    const o = 1 - k * k * (3 - 2 * k);
+    if (o === covered) return;
+    covered = o;
+    pinned.style.opacity = o === 1 ? "" : o.toFixed(3);
+  };
+
   // Where the camera looks (live, on the home page): `drop` is how far the horizon sits below
   // where it is at the finale, in CSS pixels; each depth of the land moves by drop × its --k.
   let shownDrop = "";
@@ -687,11 +704,22 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
     movedAt = performance.now();
   };
   if (live) window.addEventListener("scroll", onMoved, { passive: true });
-  /** Whether the page is on its finale slide: where the deck lands it (flush under the header),
-   *  give or take a few pixels; not before, and not once the footer slide rises over it. */
-  const onFinale = () => Math.abs(window.scrollY - finaleStop) < Math.max(8, viewH * 0.02);
-  /** On the finale and at rest: no scroll for a moment. */
-  const atFinale = (now: number) => onFinale() && now - movedAt > 160;
+  /** Whether the page is at its finale or past it (the footer slide is see-through over it): where
+   *  the deck lands it, flush under the header, give or take a few pixels. A slide turn toward it
+   *  counts from the moment it starts, so the aurora comes in with the turn. */
+  let heading: number | null = null;
+  const onGlide = (e: Event) => {
+    heading = (e as CustomEvent<{ to: number }>).detail.to;
+  };
+  if (live) window.addEventListener(DECK_GLIDE, onGlide);
+  const there = (y: number) => y >= finaleStop - Math.max(8, viewH * 0.02);
+  const onFinale = () => {
+    // A turn that has landed (or been taken over by an ordinary scroll) no longer decides.
+    if (heading !== null && Math.abs(window.scrollY - heading) < 2) heading = null;
+    return there(heading ?? window.scrollY);
+  };
+  /** Shown now: on the finale or on the way there. */
+  const atFinale = (now: number) => onFinale() && (heading !== null || now - movedAt > 160);
   const showSky = (on: boolean) => {
     if (!veil || on === shownSky) return;
     shownSky = on;
@@ -711,12 +739,14 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
     const onScroll = () => {
       placeLook(heroDrop() * (1 - descent()));
       shade(scrolled(), finale());
+      cover();
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       pageSize.disconnect();
       window.removeEventListener("scroll", onMoved);
+      window.removeEventListener(DECK_GLIDE, onGlide);
       window.removeEventListener("scroll", onScroll);
     };
   }
@@ -954,7 +984,12 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
         drop = heroDrop() * (1 - down);
         placeLook(drop);
         shade(scrolled(), finale());
+        cover();
         if (!onFinale()) showSky(false);
+        else if (heading !== null && !shownSky) {
+          redraw();
+          showSky(true);
+        }
         canvas.style.translate = `0 ${(drop - drawnAt).toFixed(1)}px`;
         clearTimeout(rest);
         // Once the page rests: drawn where the camera now is, and shown if that is the finale.
@@ -974,6 +1009,7 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
         window.removeEventListener(SKY_PAUSED, redraw);
         window.removeEventListener("scroll", onScroll);
         window.removeEventListener("scroll", onMoved);
+        window.removeEventListener(DECK_GLIDE, onGlide);
       };
     }
 
@@ -1077,10 +1113,11 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
       if (Math.abs(want - drop) < 0.3) drop = want;
       placeLook(drop);
       shade(p, end);
-      // Shown once the page rests on the finale (drawn first, where the camera now is); hidden as
-      // soon as it is left.
+      cover();
+      // Shown as the turn to the finale starts (drawn first, where the camera now is; while it
+      // fades in it follows the camera every frame); hidden as soon as the page heads back up.
       const home = atFinale(now);
-      if (home && !shownSky && drop === want) {
+      if (home && !shownSky) {
         drawnDrop = drop;
         draw(t, now / 1000);
         showSky(true);
@@ -1160,6 +1197,7 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
       pageSize.disconnect();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("scroll", onMoved);
+      window.removeEventListener(DECK_GLIDE, onGlide);
       window.removeEventListener(SKY_STIR, onStir);
       document.removeEventListener("visibilitychange", onHide);
       pause();
@@ -1170,6 +1208,7 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
   return () => {
     dead = true;
     stop();
+    pinned?.style.removeProperty("opacity");
   };
 }
 
