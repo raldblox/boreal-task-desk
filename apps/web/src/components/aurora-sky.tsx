@@ -1018,12 +1018,20 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
       }
       shade(p, end);
       if (live && end < 0.3 && reward === 0) {
-        if (Math.abs(drop - drawnDrop) < 0.5 || (last && now - last < frameGap)) return;
+        // While the camera tilts (a slide turn), the drawn frame slides with the far sky by CSS,
+        // which costs nothing; it is redrawn once the tilt settles.
+        if (look !== want && !Number.isNaN(drawnDrop)) {
+          canvas.style.translate = `0 ${((drop - drawnDrop) * 0.9).toFixed(1)}px`;
+          return;
+        }
+        if (Math.abs(drop - drawnDrop) < 0.5) return;
         last = now;
         drawnDrop = drop;
         draw(t, now / 1000);
+        canvas.style.translate = "";
         return;
       }
+      if (!Number.isNaN(drawnDrop)) canvas.style.translate = "";
       drawnDrop = Number.NaN;
       if (last && now - last < frameGap) return;
       const gap = last ? now - last : frameGap;

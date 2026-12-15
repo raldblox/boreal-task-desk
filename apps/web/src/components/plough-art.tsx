@@ -565,7 +565,24 @@ export function PloughArt({ className = "" }: { className?: string }) {
     };
 
     let drawn = 0;
+    // While the page moves it holds still: a redrawn SVG is repainted whole, which a slide turn
+    // can't afford; held, the browser just moves its layer.
+    // Its twinkles pause too (globals.css: data-moving): any change inside the SVG repaints it all.
+    let movedAt = -1e9;
+    let still_ = 0;
+    const onScroll = () => {
+      movedAt = performance.now();
+      if (!("moving" in box.dataset)) box.dataset.moving = "";
+      clearTimeout(still_);
+      still_ = window.setTimeout(() => delete box.dataset.moving, 220);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
     const tick = (now: number) => {
+      if (!intro && now - movedAt < 160) {
+        raf = visible && !document.hidden ? requestAnimationFrame(tick) : 0;
+        last = now;
+        return;
+      }
       // Turning slowly on its own, 30 frames a second is enough; the opening and a hand on it get
       // every frame.
       if (!intro && !drag && !held && now - drawn < 31) {
@@ -746,6 +763,8 @@ export function PloughArt({ className = "" }: { className?: string }) {
     wake();
     return () => {
       cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+      clearTimeout(still_);
       io.disconnect();
       unhooks.forEach((u) => u());
       prevEl?.removeEventListener("click", prev);
@@ -938,11 +957,11 @@ export function PloughArt({ className = "" }: { className?: string }) {
       <ol aria-hidden className="plough-cards pointer-events-none absolute inset-0 hidden @container lg:block">
         {STEPS.map((step, i) => (
           <li key={step.title} data-card="" className="plough-card absolute" style={cardStyle(f.cards[i], step)}>
-            <span className="cmap-card flex w-[19.5cqw] flex-col gap-0.5 rounded-lg border px-[1.5cqw] py-[1cqw]">
-              <span className="font-mono text-[max(9px,1.3cqw)] tracking-[0.14em] text-primary uppercase">
+            <span className="cmap-card flex w-[14cqw] flex-col gap-0.5 rounded-md border px-[1.1cqw] py-[0.75cqw]">
+              <span className="font-mono text-[max(8px,1.05cqw)] tracking-[0.14em] text-primary uppercase">
                 0{i + 1} · {step.title}
               </span>
-              <span className="text-[max(11px,1.65cqw)] leading-snug text-foreground/85">{step.line}</span>
+              <span className="text-[max(10px,1.3cqw)] leading-snug text-foreground/80">{step.line}</span>
             </span>
           </li>
         ))}

@@ -63,7 +63,7 @@ function TestnetBanner() {
 
 export function SiteHeader() {
   return (
-    <header data-site-header className="sticky top-0 z-40 border-b border-white/8 bg-background/55 text-foreground backdrop-blur-xl backdrop-saturate-150 supports-[backdrop-filter]:bg-background/30">
+    <header data-site-header className="sticky top-0 z-40 border-b border-white/8 bg-[rgb(3_11_13/0.82)] text-foreground">
       <Container className="flex h-16 items-center justify-between gap-4">
         <div className="flex items-center gap-6 xl:gap-8">
           <BorealLogo />

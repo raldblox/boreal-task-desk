@@ -115,12 +115,19 @@ export function ConstellationMap({
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
+    // It starts (the figures drawing in, the tour, the breathing stars) once it has mostly come
+    // on screen, so a slide turn on the way to it isn't also rendering and animating the map; it
+    // stops once it has gone.
     const io = new IntersectionObserver(
       ([entry]) => {
-        setOnScreen(entry.isIntersecting);
-        if (entry.isIntersecting) setSeen(true);
+        const mostly = entry.intersectionRatio >= 0.8 || entry.intersectionRect.height >= window.innerHeight * 0.7;
+        if (!entry.isIntersecting) setOnScreen(false);
+        else if (mostly) {
+          setOnScreen(true);
+          setSeen(true);
+        }
       },
-      { threshold: 0.3 },
+      { threshold: [0, 0.4, 0.6, 0.8, 1] },
     );
     io.observe(el);
     const onVisibility = () => setPageHidden(document.visibilityState === "hidden");
@@ -471,21 +478,21 @@ function SampleCard({
       aria-label={slide}
       data-active={active || undefined}
       data-open={open || undefined}
-      className={cn("cmap-card relative flex flex-col rounded-2xl border p-5", className)}
+      className={cn("cmap-card relative flex flex-col rounded-lg border px-4 py-3.5", className)}
     >
-      <div className="flex items-center justify-between gap-3 font-mono text-[11px] tracking-[0.14em] uppercase">
-        <span className="flex items-center gap-2 text-muted-foreground">
+      <div className="flex items-center justify-between gap-3 font-mono text-[10px] tracking-[0.14em] uppercase">
+        <span className="flex items-center gap-2 text-primary">
           <Icon className="size-3.5 text-primary" aria-hidden />
           {c.name}
         </span>
         <span className="text-muted-foreground/80">Example</span>
       </div>
       {/* The moment someone needs it, first: that is what the card is for. */}
-      <p className="mt-4 text-[15px] leading-snug text-balance text-foreground">{c.when}</p>
-      <div className="mt-4 flex items-end justify-between gap-4 border-t border-dashed border-foreground/15 pt-4">
+      <p className="mt-2.5 text-sm leading-snug text-balance text-foreground/85">{c.when}</p>
+      <div className="mt-3 flex items-end justify-between gap-4 border-t border-dashed border-foreground/12 pt-3">
         <h3 className="text-sm leading-snug font-normal text-muted-foreground">{stop.task.title}</h3>
         <p className="flex shrink-0 items-baseline gap-1.5">
-          <span className="text-2xl leading-none font-light tracking-[-0.025em] tabular-nums text-primary">{pay.main}</span>
+          <span className="text-xl leading-none font-light tracking-[-0.025em] tabular-nums text-primary">{pay.main}</span>
           <span className="font-mono text-[11px] text-muted-foreground">{pay.aside ? `${pay.aside} est.` : "est."}</span>
         </p>
       </div>

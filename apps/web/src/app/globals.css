@@ -608,15 +608,11 @@ body > main {
 .plough-3d[data-dragging] {
   cursor: grabbing;
 }
-/* The hero's cards are frosted glass over the sky: the stars and aurora show through, softened. */
+/* The hero's cards: a small dark plate over the sky, see-through by opacity alone (a blur behind
+   them would cost a filter pass over the live sky every frame). */
 .plough-card .cmap-card {
-  background: color-mix(in oklab, var(--card) 42%, transparent);
-  border-color: color-mix(in oklab, var(--foreground) 16%, transparent);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
-  backdrop-filter: blur(12px) saturate(140%);
-}
-.plough-card .cmap-card::after {
-  display: none;
+  background: rgb(3 11 13 / 0.72);
+  border-color: color-mix(in oklab, var(--foreground) 12%, transparent);
 }
 /* One step lit at a time (data-on): its card, its lead, its number; the path to it brightens. */
 .plough-card,
@@ -853,41 +849,17 @@ html[data-stars-taken] .sky-stars path:not([data-o="0.14"]) {
 .cmap-lead-dot {
   fill: var(--primary);
 }
-/* The sample's card: solid night, a star-chart frame. A faint wash of the sky at its top, a
-   hairline of the aurora's green along its top edge, and registration ticks in two corners. */
+/* The sample's card: the same small dark plate as the hero's cards (.plough-card), see-through
+   by opacity alone, with a plain hairline edge. No blur, no frame ornaments. */
 .cmap-card {
-  background:
-    linear-gradient(180deg, color-mix(in oklab, var(--primary) 7%, var(--card)) 0%, var(--card) 45%) padding-box,
-    var(--card);
-  border-color: color-mix(in oklab, var(--foreground) 14%, transparent);
+  background: rgb(3 11 13 / 0.72);
+  border-color: color-mix(in oklab, var(--foreground) 12%, transparent);
   transition:
     opacity var(--dur-base) var(--ease-north),
     border-color var(--dur-base) var(--ease-north);
 }
-.cmap-card::before,
-.cmap-card::after {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-}
-.cmap-card::before {
-  inset: -1px 1.25rem auto;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--primary) 80%, transparent), transparent);
-}
-.cmap-card::after {
-  inset: 7px;
-  border-radius: 0.75rem;
-  background:
-    linear-gradient(var(--primary), var(--primary)) top left / 7px 1px no-repeat,
-    linear-gradient(var(--primary), var(--primary)) top left / 1px 7px no-repeat,
-    linear-gradient(var(--primary), var(--primary)) bottom right / 7px 1px no-repeat,
-    linear-gradient(var(--primary), var(--primary)) bottom right / 1px 7px no-repeat;
-  opacity: 0.45;
-}
 .cmap-pop .cmap-card {
-  border-color: color-mix(in oklab, var(--primary) 32%, var(--border));
-  box-shadow: 0 24px 48px -20px rgb(0 0 0 / 0.75);
+  border-color: color-mix(in oklab, var(--primary) 28%, transparent);
 }
 .cmap-card[data-open] .cmap-chev {
   rotate: 180deg;
@@ -1063,8 +1035,6 @@ html:has(.plough-boot[data-on]) .deck-rail {
 .finale-card {
   background: color-mix(in oklab, var(--background) 40%, transparent);
   border-color: color-mix(in oklab, var(--foreground) 12%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  backdrop-filter: blur(14px) saturate(140%);
 }
 .finale-card:hover {
   background: color-mix(in oklab, var(--background) 60%, transparent);
@@ -1091,4 +1061,14 @@ html:has(.plough-boot[data-on]) .deck-rail {
 }
 @keyframes aurora-rise {
   from { opacity: 0; }
+}
+
+/* The hero's picture on its own layer: a slide turn moves it without repainting its SVG. */
+.plough-3d {
+  will-change: transform;
+}
+/* While the page moves, its twinkles and pulse hold (components/plough-art.tsx sets data-moving):
+   any change inside the SVG repaints the whole picture, every frame of a slide turn. */
+.plough-stage[data-moving] * {
+  animation-play-state: paused !important;
 }
