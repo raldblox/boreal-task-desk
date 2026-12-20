@@ -181,7 +181,7 @@ describe("admin views", () => {
 
     const money = await desk.adminMoney();
     const sum = (to: string) => money.totals.filter((t) => t.from === "escrow" && t.to === to).reduce((s, t) => s + t.amount, 0);
-    expect(sum("operating")).toBe(quote.platformFee);
+    expect(sum("operating")).toBe(quote.platformFee + quote.processingFee);
     expect(sum("worker")).toBe(quote.budget);
     expect(money.unsettled).toHaveLength(3);
     expect(money.recent[0]?.taskId).toBe(id);

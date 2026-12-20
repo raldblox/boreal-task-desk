@@ -24,7 +24,7 @@ const remoteInput = (overrides: Record<string, unknown> = {}) => ({
   description: "Read the two product descriptions below and pick the one a first-time buyer would understand faster. A: ... B: ...",
   acceptanceCriteria: ["The answer names A or B", "The answer gives at least one reason from the chosen description"],
   resultFormat: "text",
-  budget: 150,
+  budget: 300,
   deadline: new Date(clock.getTime() + 24 * HOUR).toISOString(),
   ...overrides,
 });
@@ -64,7 +64,7 @@ afterEach(() => close());
 
 describe("remote tasks", () => {
   it("posts as in person by default, and remote when asked", async () => {
-    const { task: inPerson } = await desk.postTask(requester, remoteInput({ kind: undefined }));
+    const { task: inPerson } = await desk.postTask(requester, remoteInput({ kind: undefined, budget: 500 }));
     expect(inPerson.kind).toBe("in_person");
     expect(isRemoteTask(inPerson)).toBe(false);
     const { task: remote } = await desk.postTask(requester, remoteInput());
@@ -116,14 +116,14 @@ describe("remote tasks", () => {
     expect(await desk.closeObjectionWindows()).toBe(1);
     expect((await desk.getTask(requester, task.id)).status).toBe("final_pass");
 
-    const fees = quoteFees(150);
+    const fees = quoteFees(300);
     const payouts = (await db.select().from(ledgerEntries).where(eq(ledgerEntries.taskId, task.id)).orderBy(asc(ledgerEntries.id))).filter(
       (r) => r.fromAccount === "escrow",
     );
     expect(payouts.map((r) => [r.toAccount, r.amount])).toEqual([
       ["worker", fees.budget],
       ["reviewer", fees.reviewFee],
-      ["operating", fees.platformFee],
+      ["operating", fees.platformFee + fees.processingFee],
     ]);
   });
 

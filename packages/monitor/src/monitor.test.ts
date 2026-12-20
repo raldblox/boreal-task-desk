@@ -1,3 +1,4 @@
+import { taskTotal } from "@boreal/desk";
 import type { Reviewer } from "@boreal/brain";
 import { agents, type Database, eq, leases, outbox, owners, sql, workers } from "@boreal/db";
 import { createTestDb } from "@boreal/db/testing";
@@ -65,7 +66,7 @@ describe("tick", () => {
     });
     // Nothing to screen until it's funded.
     expect((await monitor(passAll).tick()).ai).toMatchObject({ screened: 0 });
-    await desk.fundTask(requester, task.id, { txHash: "t", amount: task.budget + task.platformFee + task.reviewFee });
+    await desk.fundTask(requester, task.id, { txHash: "t", amount: taskTotal(task) });
     clock = new Date(clock.getTime() + 61_000);
     const report = await monitor(passAll).tick();
     expect(report.ai).toMatchObject({ screened: 1 });
@@ -87,7 +88,7 @@ describe("tick", () => {
       budget: 500,
       deadline: new Date(clock.getTime() + 48 * 3600_000).toISOString(),
     });
-    await desk.fundTask(requester, task.id, { txHash: "t", amount: task.budget + task.platformFee + task.reviewFee });
+    await desk.fundTask(requester, task.id, { txHash: "t", amount: taskTotal(task) });
     const report = await monitor(broken).tick();
     expect(report.ran).toBe(true);
     expect(report.errors).toEqual(["ai-review: boom"]);
@@ -134,7 +135,7 @@ describe("escrow and the outbox", () => {
     const totals = { near: 0, paypal: 0 };
     for (const [name, rail] of [["near", near], ["paypal", paypal]] as const) {
       const { task } = await railDesk.postTask(requester, input());
-      totals[name] = task.budget + task.platformFee + task.reviewFee;
+      totals[name] = taskTotal(task);
       await railDesk.fundTask(requester, task.id, { confirm: async () => rail.confirmPayment(task.id, { amount: totals[name] }) }, { rail: name });
       await railDesk.cancelTask(requester, task.id);
       rail.balance = totals[name];
@@ -207,7 +208,7 @@ describe("overdue work", () => {
       budget: 500,
       deadline: new Date(clock.getTime() + 48 * 3600_000).toISOString(),
     });
-    await desk.fundTask(requester, task.id, { txHash: "t", amount: task.budget + task.platformFee + task.reviewFee });
+    await desk.fundTask(requester, task.id, { txHash: "t", amount: taskTotal(task) });
     const reviewer: Caller = { role: "reviewer", reviewerRef: "boreal-ai-reviewer" };
     await desk.screenTask(reviewer, task.id, { outcome: "ok" });
     await desk.claimTask(worker, task.id);

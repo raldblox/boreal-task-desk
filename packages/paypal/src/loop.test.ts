@@ -115,7 +115,7 @@ describe("PayPal rail", () => {
     expect(paypal.payouts).toEqual([]);
     expect(await desk.drainOutbox()).toMatchObject({ sent: 2, failed: 0 });
     expect(paypal.payouts.map((p) => [p.senderBatchId, p.receiver, p.value])).toEqual([
-      [`${task.id}:pay-worker`, "maria@example.com", "10.00"],
+      [`${task.id}:pay-worker`, "maria@example.com", "8.00"],
       [`${task.id}:pay-reviewer`, "reviews@boreal.example", toUsd(quote.reviewFee)],
     ]);
     // A repeated drain sends nothing again.
@@ -207,14 +207,14 @@ describe("PayPal rail", () => {
     expect(paypal.calls.filter((c) => c === "POST /v2/checkout/orders").length).toBe(before);
   });
 
-  it("captures only the review fee on a fail and lets the rest of the hold go", async () => {
+  it("captures only the review fee and the processing fee on a fail and lets the rest of the hold go", async () => {
     const { task, quote } = await fundedTask();
     await submitted(task.id);
     await desk.recordVerdict(reviewer, task.id, { outcome: "fail", ruleIds: ["R4.2"], reasoning: "Tag unreadable" });
     clock = new Date(clock.getTime() + 49 * HOUR);
     await desk.closeObjectionWindows();
     await desk.drainOutbox();
-    expect(paypal.authorizations.get(task.fundingHold!)).toMatchObject({ status: "PARTIALLY_CAPTURED", captured: toUsd(quote.reviewFee) });
+    expect(paypal.authorizations.get(task.fundingHold!)).toMatchObject({ status: "PARTIALLY_CAPTURED", captured: toUsd(quote.reviewFee + quote.processingFee) });
     await desk.drainOutbox();
     expect(paypal.payouts.map((p) => p.senderBatchId)).toEqual([`${task.id}:pay-reviewer`]);
     const refund = (await ledger(task.id)).find((e) => e.toAccount === "requester");

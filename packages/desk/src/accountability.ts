@@ -71,7 +71,7 @@ const textHash = (value: unknown) => (typeof value === "string" && value.trim() 
 /** What kind of money movement a ledger key is. */
 function movementKind(key: string): string {
   const tail = key.slice(key.indexOf(":") + 1);
-  return { fund: "funding", "pay-worker": "payout_worker", "pay-reviewer": "payout_reviewer", "platform-fee": "platform_fee", refund: "refund" }[tail] ?? tail;
+  return { fund: "funding", "pay-worker": "payout_worker", "pay-reviewer": "payout_reviewer", "platform-fee": "platform_fee", "processing-fee": "processing_fee", refund: "refund" }[tail] ?? tail;
 }
 
 export interface RecordOptions {

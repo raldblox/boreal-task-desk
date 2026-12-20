@@ -8,8 +8,10 @@ import {
   challengeWord,
   isRemoteTask,
   kindProblem,
+  minimumPrice,
   postTaskInput,
   POLICY,
+  priceOf,
   quoteFees,
   type TaskEvent,
   type TaskKind,
@@ -70,6 +72,9 @@ import { badgeCommands, badgeHolds, badgeStatusOf, lapsedRefusal } from "./badge
 import { isTeamMember, teamCommands, teamIdsOf } from "./teams";
 import { HIRE_LIMITS, hireCommands, queueHirePush } from "./hire";
 import { queueWorkPush, workAlertCommands, workEventOf } from "./work-alerts";
+import { queueBuyerEmail, queueOperatorAlert, queueWorkEmail } from "./notify";
+import { warningFlagCommands } from "./warning-flags";
+import { assertClaimAllowed, assertNotDisputePaused, liftDisputePause, ownerOfAgent, pairCapMessage, pairCapReached, pauseOnLostDisputes } from "./launch-guards";
 
 export type Caller =
   | { role: "requester"; agentId: string }
@@ -293,7 +298,11 @@ export function createDesk({
         taskId,
         type: event.type,
         actor: actorOf(caller),
-        payload: typeof options.payload === "function" ? options.payload() : (options.payload ?? event),
+        // A lapsed or released claim names its worker, so dropped claims can be counted (RS-22).
+        payload:
+          typeof options.payload === "function"
+            ? options.payload()
+            : (options.payload ?? (event.type === "claim_expired" || event.type === "release" ? { ...event, workerId: task.claimedBy } : event)),
         at,
       });
       await options.after?.(tx, updated!, at);
@@ -301,7 +310,13 @@ export function createDesk({
       if (task.status === "posted" && next.status === "open") await queueJobAlert(tx, updated!, at);
       // The worker hears about their own work: a verdict, a dispute decided, a team task assigned.
       const workEvent = workEventOf(event.type, updated!);
-      if (workEvent) await queueWorkPush(tx, updated!.claimedBy, updated!.id, workEvent, at);
+      if (workEvent) {
+        await queueWorkPush(tx, updated!.claimedBy, updated!.id, workEvent, at);
+        await queueWorkEmail(tx, updated!.claimedBy, updated!, workEvent, at);
+      }
+      // The person who posted it hears when a result is in, and when nobody took it.
+      if (next.status === "submitted") await queueBuyerEmail(tx, updated!, "buyer_result_ready", at);
+      if (next.status === "expired" && task.status === "open") await queueBuyerEmail(tx, updated!, "buyer_expired", at);
       // A task offered to one worker tells only them.
       if (task.status === "posted" && next.status === "open" && updated!.offeredTo) await queueHirePush(tx, updated!.offeredTo, { offer: updated!.id }, at);
 
@@ -312,7 +327,18 @@ export function createDesk({
       // screening releases the money in full, like an expiry or a cancel once open.
       // An offered task declined or lapsed after it was accepted (claimed) is released in full too.
       if (next.status === "expired" || next.status === "refused" || (next.status === "cancelled" && (task.status === "open" || task.status === "posted" || task.status === "claimed"))) {
-        await settle(tx, updated!, "refund", at);
+        // The $0.50 processing fee: to the worker whose claim the buyer cancelled; kept by
+        // boreal.work when a task expires after someone held it; otherwise back to the buyer.
+        let processingTo: "requester" | "worker" | "operating" = "requester";
+        if (event.type === "cancel" && task.status === "claimed") processingTo = "worker";
+        else if (next.status === "expired") {
+          const [held] = await tx
+            .select({ n: sql<number>`count(*)::int` })
+            .from(taskEvents)
+            .where(and(eq(taskEvents.taskId, taskId), inArray(taskEvents.type, ["claim", "assign"])));
+          if ((held?.n ?? 0) > 0) processingTo = "operating";
+        }
+        await settle(tx, updated!, "refund", at, processingTo);
       }
 
       return updated!;
@@ -707,6 +733,8 @@ export function createDesk({
     if (how === "claim" && !task.teamId && (active?.n ?? 0) >= worker.maxActiveClaims) {
       throw new DeskError("limit", "finish your current task before claiming another");
     }
+    // Claim and drop (RS-22): open claims only; a team's own work and offered tasks don't count.
+    if (how === "claim" && !task.teamId && !task.offeredTo && !worker.testMode) await assertClaimAllowed(tx, worker.id, task.id, at);
     // Independent checks need different people: anyone who held or handed in another task of
     // this group, ever, can't take this one.
     if (task.groupId) {
@@ -754,6 +782,7 @@ export function createDesk({
     ...badgeCommands(db, now),
     ...accountabilityCommands(db, now, { network: network ?? borealNetwork(process.env) }),
     ...moneyViews(db),
+    ...warningFlagCommands(db, now),
 
     /** post_task: validates, applies the agent's limits and quotes fees. Screening comes next. */
     async postTask(
@@ -773,6 +802,7 @@ export function createDesk({
       if (agent.pausedAt) throw new DeskError("forbidden", "your owner has paused you; they can resume you on My account");
       const lapsed = lapsedRefusal(agent);
       if (lapsed) throw lapsed;
+      await assertNotDisputePaused(db, agent.id);
       const verified = await requesterVerified(agent);
       if (concordium && requireBadge) {
         // A person proves themselves with Concordium ID; an agent with its registry badge.
@@ -795,6 +825,11 @@ export function createDesk({
       }
       const kindIssue = kindProblem(data);
       if (kindIssue) throw new DeskError("invalid", kindIssue);
+      // The buyer sets the price; below the minimum the worker's 80% isn't worth the trip.
+      const floor = minimumPrice(data.kind);
+      if (data.budget < floor && !agent.testMode) {
+        throw new DeskError("invalid", `budget: the lowest price for ${data.kind === "remote" ? "a remote" : "an in-person"} task is $${(floor / 100).toFixed(2)} (the worker gets 80%)`);
+      }
       // An agent can't prove an attribute, take a photo or go somewhere: those stay with people.
       if (data.fulfillers === "people_or_agents" && (data.requiredAttributes.length > 0 || data.resultFormat !== "text")) {
         throw new DeskError("invalid", "only text tasks with no required attributes can be open to agents; this one stays with verified people");
@@ -816,7 +851,7 @@ export function createDesk({
               : `unverified agents can post up to ${POLICY.unverifiedTaskBudget} cents a task; ${verification.paypal ? "your owner can verify their PayPal account with PayPal" : "ask your owner to add the Verified by Concordium badge"}`,
           );
         }
-        throw new DeskError("limit", "budget exceeds this agent's per-task limit");
+        throw new DeskError("limit", "price exceeds this agent's per-task limit");
       }
 
       const quote = quoteFees(data.budget, { reviewer: data.reviewer });
@@ -852,6 +887,8 @@ export function createDesk({
             budget: quote.budget,
             platformFee: quote.platformFee,
             reviewFee: quote.reviewFee,
+            processingFee: quote.processingFee,
+            videoRequired: data.video,
             rulebookVersion: POLICY.rulebookVersion,
             deadline: new Date(data.deadline),
             kind: data.kind,
@@ -933,6 +970,7 @@ export function createDesk({
             throw new DeskError("forbidden", agent!.kind === "personal" ? "posting is paused on your account" : "agent is frozen");
           }
           if (agent!.pausedAt) throw new DeskError("forbidden", "your owner has paused you; they can resume you on My account");
+          await assertNotDisputePaused(tx, agent!.id);
           // A badge that lapsed since posting pauses new spending too.
           const lapsed = lapsedRefusal(agent!);
           if (lapsed) throw lapsed;
@@ -942,8 +980,8 @@ export function createDesk({
             throw new DeskError("unavailable", `the ${rail} rail isn't taking new payments right now; fund on another rail`);
           }
           const limits = effectiveLimits(agent!, await requesterVerified(agent!, tx));
-          if (task.budget > limits.maxTaskBudget) {
-            throw new DeskError("limit", `this task pays $${(task.budget / 100).toFixed(2)}, over the per-task limit in force now ($${(limits.maxTaskBudget / 100).toFixed(2)}); cancel it and post one within the limit`);
+          if (priceOf(task) > limits.maxTaskBudget) {
+            throw new DeskError("limit", `this task's price is $${(priceOf(task) / 100).toFixed(2)}, over the per-task limit in force now ($${(limits.maxTaskBudget / 100).toFixed(2)}); cancel it and post one within the limit`);
           }
           const since = new Date(at.getTime() - 24 * 60 * 60 * 1000);
           const [spent] = await tx
@@ -1072,6 +1110,11 @@ export function createDesk({
       return { funded, failed };
     },
 
+    /** An operator lifts an owner's pause after lost disputes. */
+    async liftDisputePause(ownerId: string) {
+      return liftDisputePause(db, ownerId, now());
+    },
+
     async cancelTask(caller: Caller, taskId: string) {
       requireRole(caller, "requester");
       return mutate(taskId, caller, { type: "cancel" });
@@ -1127,6 +1170,10 @@ export function createDesk({
           if (task.resultFormat === "text" ? !text : fileUrls.length === 0) {
             throw new DeskError("invalid", `this task needs a ${task.resultFormat} result`);
           }
+          // A video the buyer asked for (always on site checks) comes with the photos.
+          if (task.videoRequired && !fileUrls.some((p) => /\.(webm|mp4)$/.test(p))) {
+            throw new DeskError("invalid", "this task needs a short video as well as the photos: record one of up to 15 seconds showing the challenge word, then the place and a street sign or landmark");
+          }
           // Files are stored per task; a submission can only point at its own task's files.
           if (fileUrls.some((path) => !path.startsWith(`submissions/${task.id}/`) || path.includes(".."))) {
             throw new DeskError("invalid", "files must be uploaded for this task");
@@ -1175,6 +1222,7 @@ export function createDesk({
     async acceptEarly(caller: Caller, taskId: string) {
       requireRole(caller, "requester");
       await requireNotPaused(caller.agentId);
+      await assertNotDisputePaused(db, caller.agentId);
       return mutate(taskId, caller, { type: "accept_early" });
     },
 
@@ -1186,6 +1234,9 @@ export function createDesk({
           if (task.verdictAt && at.getTime() - task.verdictAt.getTime() > POLICY.objectionWindowMs) {
             throw new DeskError("conflict", `the ${POLICY.objectionWindowMs / 3_600_000} hours to dispute this verdict have ended`);
           }
+        },
+        async after(tx, task, at) {
+          await queueOperatorAlert(tx, { kind: "dispute_opened", text: `the ${caller.role} disputed task ${task.id.slice(0, 8)} ($${(task.budget / 100).toFixed(2)} pay); decide within ${POLICY.disputeDecisionMs / 3_600_000} hours`, path: "/admin/review" }, at);
         },
       });
     },
@@ -1217,6 +1268,10 @@ export function createDesk({
             aiVote,
             // When the two agree it's unanimous; when they don't, the person's verdict stands.
             agreed: aiVote && aiVote.outcome !== "unsure" ? aiVote.outcome === decision.outcome : null,
+          },
+          // RS-23: the third dispute decided against a buyer in 30 days pauses them.
+          async after(tx, task, at) {
+            await pauseOnLostDisputes(tx, task.agentId, at);
           },
         },
       );
@@ -1825,6 +1880,21 @@ export function createDesk({
         throw new DeskError("invalid", "a fail must cite at least one rule (R5.3)");
       }
       if (verdict.reasoning.trim().length < 5) throw new DeskError("invalid", "explain the verdict for the worker");
+      const owner = await ownerOfAgent(db, caller.agentId);
+      if (owner?.disputePausedAt && task.status === "submitted") {
+        // Paused for lost disputes: their review goes to boreal.work's reviewers, so the worker isn't left waiting.
+        if (!task.needsHuman) await this.flagForHuman({ role: "system" }, taskId, "the requester is paused after lost disputes; boreal.work reviews this result");
+        await assertNotDisputePaused(db, caller.agentId);
+      }
+      // Instant pay stays, up to $50 a day self-approved from one owner to one worker. Past that,
+      // the pass waits for boreal.work's review (a person), and the requester is told why.
+      if (verdict.outcome === "pass" && owner && task.claimedBy && task.status === "submitted") {
+        const cap = await pairCapReached(db, owner.id, task.claimedBy, task.budget, now());
+        if (cap.over) {
+          const held = task.needsHuman ? task : await this.flagForHuman({ role: "system" }, taskId, `self-approval cap: the requester passed it, but has approved $${(cap.already / 100).toFixed(2)} to this worker in 24 hours; confirm the pass`);
+          return Object.assign(held, { heldForReview: pairCapMessage(cap.already) });
+        }
+      }
       const reviewer: Caller = { role: "reviewer", reviewerRef: `requester:${caller.agentId}` };
       const judged = await mutate(
         taskId,
@@ -1840,8 +1910,8 @@ export function createDesk({
       // The requester judged it themselves: a pass has no one left to object, so it is final
       // and the worker is paid now, not after the objection window. A fail keeps its window
       // for the worker's one dispute.
-      if (verdict.outcome === "pass") return mutate(taskId, caller, { type: "accept_early" });
-      return judged;
+      if (verdict.outcome === "pass") return Object.assign(await mutate(taskId, caller, { type: "accept_early" }), { heldForReview: null as string | null });
+      return Object.assign(judged, { heldForReview: null as string | null });
     },
 
     /**

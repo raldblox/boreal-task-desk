@@ -67,7 +67,9 @@ const TRANSITIONS: Record<TaskEventType, Transition> = {
   fund: { from: ["awaiting_funding"], to: "posted", by: ["requester"] },
   screen_ok: { from: ["posted"], to: "open", by: ["reviewer"] },
   screen_refused: { from: ["posted"], to: "refused", by: ["reviewer", "system"] },
-  cancel: { from: ["awaiting_funding", "posted", "open"], to: "cancelled", by: ["requester"] },
+  // A buyer may cancel even once a worker has claimed it; that worker then gets the $0.50
+  // processing fee (decided Dec 19, 2026). Never once a result is in.
+  cancel: { from: ["awaiting_funding", "posted", "open", "claimed"], to: "cancelled", by: ["requester"] },
   deadline_passed: { from: ["posted", "open"], to: "expired", by: ["system"] },
   claim: { from: ["open"], to: "claimed", by: ["worker"] },
   assign: { from: ["open"], to: "claimed", by: ["requester", "system"] },

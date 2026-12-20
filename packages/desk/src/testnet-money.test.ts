@@ -151,7 +151,7 @@ describe("testnet money path through the desk", () => {
 
     expect((await desk.drainOutbox(100)).failed).toBe(0);
     expect(sent.map((s) => s.split(" ")[0]).sort()).toEqual(["boreal-operating", "reviewer-account", "worker-account"]);
-    expect(balances.get("worker-account")).toBe(1_000n * 10_000n);
+    expect(balances.get("worker-account")).toBe(800n * 10_000n);
     expect(await desk.reconcileEscrow()).toMatchObject({ expected: 0, actual: 0, gap: 0, short: 0 });
 
     // Every payout is journaled on its outbox row and settled in the ledger with its chain hash.

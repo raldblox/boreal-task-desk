@@ -171,7 +171,7 @@ describe("job alerts: sending", () => {
     expect(got("far")).toEqual([]);
     // Only the pay and how it matched; never the task's words or place.
     const near = sender.sent.find((s) => s.endpoint === sub("near").endpoint)!.payload;
-    expect(near).toMatchObject({ title: "New paid task: $9.00", manageUrl: "/alerts" });
+    expect(near).toMatchObject({ title: "New paid task: $7.20", manageUrl: "/alerts" });
     expect(near.body).toContain("km from Ermita");
     expect(JSON.stringify(sender.sent)).not.toMatch(/shop|opening hours|return policy/i);
   });
@@ -242,13 +242,13 @@ describe("job alerts: sending", () => {
   it("caps each subscription per hour, and skips tasks that closed before their alert went", async () => {
     const sender = fakeSender();
     await desk.saveAlerts(null, sub("a"), remoteOnly);
-    for (let i = 0; i <= ALERT_LIMITS.perHour; i++) await openTask(remote({ budget: 100 }));
+    for (let i = 0; i <= ALERT_LIMITS.perHour; i++) await openTask(remote({ budget: 300 }));
     await drain(sender);
     expect(sender.sent).toHaveLength(ALERT_LIMITS.perHour);
     expect((await db.select().from(pushDeliveries)).filter((d) => d.status === "capped")).toHaveLength(1);
 
     clock = new Date(clock.getTime() + HOUR + 1);
-    const id = await openTask(remote({ budget: 100 }));
+    const id = await openTask(remote({ budget: 300 }));
     // Fanned out, then cancelled before its push went: the push is skipped, not sent.
     await fanOutJobAlert(db, id, clock);
     await desk.cancelTask(requester, id);

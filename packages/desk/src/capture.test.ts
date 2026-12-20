@@ -1,3 +1,4 @@
+import { taskTotal } from "./money";
 import type { Reviewer, ReviewInput } from "@boreal/brain";
 import type { CaptureRecord } from "@boreal/core";
 import { agents, type Database, owners, taskEvents, workers } from "@boreal/db";
@@ -38,7 +39,7 @@ async function claimedTask() {
     deadline: new Date(clock.getTime() + 24 * 3600_000).toISOString(),
     place,
   });
-  await desk.fundTask(requester, task.id, { txHash: `t-${task.id}`, amount: task.budget + task.platformFee + task.reviewFee });
+  await desk.fundTask(requester, task.id, { txHash: `t-${task.id}`, amount: taskTotal(task) });
   await desk.screenTask(AI_REVIEWER, task.id, { outcome: "ok" });
   return desk.claimTask(worker, task.id);
 }

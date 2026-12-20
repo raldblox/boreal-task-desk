@@ -40,6 +40,10 @@ export const outboxKind = pgEnum("outbox_kind", [
   // Job alerts: a task opened to workers fans out to one `push` per matching subscription.
   "job_alert",
   "push",
+  // A transactional email (a verdict, pay sent) through Resend; skipped when no key is set.
+  "email",
+  // One message to the operator (Telegram): a failed payout, a dispute, a pause, a warning flag.
+  "operator_alert",
 ]);
 export const reviewMode = pgEnum("review_mode", ["boreal", "requester"]);
 export const paymentRail = pgEnum("payment_rail", ["concordium", "paypal", "near", "evm"]);
@@ -81,6 +85,11 @@ export const owners = pgTable("owners", {
    * and check digits are checked; it is shown on the owner's accountability records, never on-chain.
    */
   lei: text("lei"),
+  /**
+   * Set when this owner lost `POLICY.lostDisputesBeforePause` disputes within the window: they can't
+   * post or review their own tasks until an operator lifts it. Open tasks and held money are untouched.
+   */
+  disputePausedAt: timestamp("dispute_paused_at", { withTimezone: true }),
   ...timestamps,
 });
 
@@ -274,6 +283,14 @@ export const tasks = pgTable(
     budget: integer("budget").notNull(),
     platformFee: integer("platform_fee").notNull(),
     reviewFee: integer("review_fee").notNull(),
+    /**
+     * The $0.50 processing fee the buyer pays on top of the price (0 on tasks posted before it).
+     * Refunded if nobody ever claimed the task, paid to the worker if the buyer cancels their
+     * claim, otherwise kept by boreal.work.
+     */
+    processingFee: integer("processing_fee").notNull().default(0),
+    /** In person: the worker must send a short video (up to 15 s) with the photos. Always on for site checks. */
+    videoRequired: boolean("video_required").notNull().default(false),
     rulebookVersion: text("rulebook_version").notNull(),
     deadline: timestamp("deadline", { withTimezone: true }).notNull(),
     fundedAt: timestamp("funded_at", { withTimezone: true }),
@@ -811,4 +828,26 @@ export const pushDeliveries = pgTable(
     uniqueIndex("push_deliveries_once_idx").on(t.subscriptionId, t.taskId, t.event),
     index("push_deliveries_sent_idx").on(t.subscriptionId, t.sentAt),
   ],
+);
+
+/**
+ * Collusion warning flags for /admin (decided Dec 19, 2026): patterns between a requester's owner
+ * and a worker. A flag blocks no one and holds no pay; it is only shown, and sent to the operator
+ * once. `key` makes each pattern one flag however often the scan sees it.
+ */
+export const warningFlags = pgTable(
+  "warning_flags",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    key: text("key").notNull(),
+    kind: text("kind").$type<"repeat_pair" | "instant_self_pass" | "shared_payout_email" | "overturned_fails">().notNull(),
+    ownerId: uuid("owner_id").references(() => owners.id),
+    workerId: uuid("worker_id").references(() => workers.id),
+    /** What the scan saw, for the admin: counts, task ids, times. Nothing personal. */
+    details: jsonb("details").$type<Record<string, unknown>>().notNull(),
+    /** Set when an operator marks it looked at. */
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("warning_flags_key_idx").on(t.key)],
 );

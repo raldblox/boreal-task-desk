@@ -64,7 +64,9 @@ describe("transition", () => {
 
   it("lets the requester withdraw a task before it is funded", () => {
     expect(transition(at("posted"), { type: "cancel" }, "requester").status).toBe("cancelled");
-    expect(() => transition(at("claimed"), { type: "cancel" }, "requester")).toThrow(TransitionError);
+    // Once claimed it can still be cancelled (the worker then gets the $0.50 processing fee), but never once a result is in.
+    expect(transition(at("claimed"), { type: "cancel" }, "requester").status).toBe("cancelled");
+    expect(() => transition(at("submitted"), { type: "cancel" }, "requester")).toThrow(TransitionError);
   });
 
   it("reopens a task when a claim expires", () => {

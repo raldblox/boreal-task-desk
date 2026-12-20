@@ -106,7 +106,7 @@ describe("money console", () => {
         held: 0,
         received: paid.quote.total + held.quote.total,
         paidToWorkers: paid.quote.budget,
-        platformFees: paid.quote.platformFee,
+        platformFees: paid.quote.platformFee + paid.quote.processingFee,
         balance: held.quote.total,
       }),
     ]);

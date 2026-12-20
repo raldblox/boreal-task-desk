@@ -1,3 +1,4 @@
+import { taskTotal } from "./money";
 import { quoteFees } from "@boreal/core";
 import type { Payments } from "@boreal/concordium";
 import { agents, and, type Database, inArray, isNotNull, outbox, owners, pushDeliveries, workers } from "@boreal/db";
@@ -69,7 +70,7 @@ const remoteTask = (overrides: Record<string, unknown> = {}) => ({
 /** Posted, funded, screened, claimed and submitted by the worker. */
 async function submitted(overrides: Record<string, unknown> = {}) {
   const { task } = await desk.postTask(requester, remoteTask(overrides));
-  await desk.fundTask(requester, task.id, { txHash: `tx-${task.id}`, amount: quoteFees(task.budget).total });
+  await desk.fundTask(requester, task.id, { txHash: `tx-${task.id}`, amount: taskTotal(task) });
   await desk.screenTask(reviewer, task.id, { outcome: "ok" });
   await desk.claimTask(worker, task.id);
   await desk.submitResult(worker, task.id, { text: "Listing B: it gives the return window and who pays postage." });
@@ -114,7 +115,7 @@ describe("notifications about a worker's own work", () => {
     await desk.recordVerdict(reviewer, id, { outcome: "pass", ruleIds: ["R4.1"], reasoning: "Names a listing and says why" });
     await drain(sender);
     expect(sender.sent).toHaveLength(1);
-    expect(sender.sent[0]!.payload).toMatchObject({ title: "Your result passed: $9.00", url: `/tasks/${id}`, manageUrl: "/alerts" });
+    expect(sender.sent[0]!.payload).toMatchObject({ title: "Your result passed: $7.20", url: `/tasks/${id}`, manageUrl: "/alerts" });
     expect(JSON.stringify(sender.sent)).not.toMatch(/listing|return policy/i);
   });
 
@@ -125,7 +126,7 @@ describe("notifications about a worker's own work", () => {
     await desk.disputeVerdict(worker, id, "The reason is in the second sentence of my answer.");
     await desk.decideDispute(panel, id, { outcome: "pass", ruleIds: ["R4.1"], reasoning: "The reason is there" });
     await drain(sender);
-    expect(titles(sender)).toEqual(expect.arrayContaining(["Your result didn't pass", "Dispute decided: passed, $9.00"]));
+    expect(titles(sender)).toEqual(expect.arrayContaining(["Your result didn't pass", "Dispute decided: passed, $7.20"]));
   });
 
   it("tells them when a result goes to a person, once", async () => {
@@ -142,10 +143,10 @@ describe("notifications about a worker's own work", () => {
     const id = await submitted();
     await desk.recordVerdict(reviewer, id, { outcome: "pass", ruleIds: ["R4.1"], reasoning: "Names a listing and says why" });
     await drain(sender);
-    expect(titles(sender)).not.toContain("Your pay is on its way: $9.00");
+    expect(titles(sender)).not.toContain("Your pay is on its way: $7.20");
     await desk.acceptEarly(requester, id);
     await drain(sender);
-    expect(titles(sender)).toContain("Your pay is on its way: $9.00");
+    expect(titles(sender)).toContain("Your pay is on its way: $7.20");
   });
 
   it("tells a team member a task was assigned to them", async () => {
@@ -165,11 +166,11 @@ describe("notifications about a worker's own work", () => {
 
     const teamAgent: Caller = { role: "requester", agentId: agent!.id };
     const { task } = await desk.postTeamTask(teamAgent, teamId, { ...remoteTask(), budget: 800 }, { assigneeId: member.id });
-    await desk.fundTask(teamAgent, task.id, { txHash: `tx-${task.id}`, amount: quoteFees(task.budget).total });
+    await desk.fundTask(teamAgent, task.id, { txHash: `tx-${task.id}`, amount: taskTotal(task) });
     await desk.screenTask(reviewer, task.id, { outcome: "ok" });
     await drain(sender);
     expect(sender.sent.filter((s) => s.endpoint === sub("member").endpoint).map((s) => s.payload)).toEqual([
-      expect.objectContaining({ title: "A team task for you: $8.00", url: `/tasks/${task.id}` }),
+      expect.objectContaining({ title: "A team task for you: $6.40", url: `/tasks/${task.id}` }),
     ]);
   });
 
@@ -184,7 +185,7 @@ describe("notifications about a worker's own work", () => {
     await desk.recordVerdict(reviewer, id, { outcome: "pass", ruleIds: ["R4.1"], reasoning: "Names a listing and says why" });
     await desk.acceptEarly(requester, id);
     await drain(sender);
-    expect(titles(sender)).toEqual(["Your pay is on its way: $9.00"]);
+    expect(titles(sender)).toEqual(["Your pay is on its way: $7.20"]);
 
     // Turned off after it was queued: still not sent.
     await desk.setWorkAlertKind(worker.workerId, "verdict", true);
@@ -192,7 +193,7 @@ describe("notifications about a worker's own work", () => {
     await desk.recordVerdict(reviewer, second, { outcome: "fail", ruleIds: ["R4.2"], reasoning: "No reason given" });
     await desk.setWorkAlertKind(worker.workerId, "verdict", false);
     await drain(sender);
-    expect(titles(sender)).toEqual(["Your pay is on its way: $9.00"]);
+    expect(titles(sender)).toEqual(["Your pay is on its way: $7.20"]);
   });
 
   it("queues no invitation or offer push once hire alerts are off", async () => {
@@ -213,7 +214,7 @@ describe("notifications about a worker's own work", () => {
     const sender = fakeSender();
     await desk.saveAlerts(worker.workerId, sub("phone"), ownWorkOnly);
     for (let i = 0; i <= ALERT_LIMITS.perHour; i++) {
-      const next = await submitted({ budget: 100 });
+      const next = await submitted({ budget: 300 });
       await desk.flagForHuman(reviewer, next, "The reviewer can't tell");
     }
     await drain(sender);

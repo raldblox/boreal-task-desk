@@ -1,3 +1,4 @@
+import { taskTotal } from "./money";
 import { POLICY, quoteFees } from "@boreal/core";
 import { agents, type Database, eq, hireInvites, ledgerEntries, outbox, owners, pushSubscriptions, tasks, workers } from "@boreal/db";
 import { createTestDb } from "@boreal/db/testing";
@@ -68,7 +69,7 @@ const taskInput = (overrides: Record<string, unknown> = {}) => ({
 
 async function fundAndScreen(taskId: string, by = posterAgent) {
   const [task] = await db.select().from(tasks).where(eq(tasks.id, taskId));
-  await desk.fundTask(by, taskId, { txHash: `tx-${taskId}`, amount: quoteFees(task!.budget).total });
+  await desk.fundTask(by, taskId, { txHash: `tx-${taskId}`, amount: taskTotal(task!) });
   return desk.screenTask(reviewer, taskId, { outcome: "ok" });
 }
 
@@ -280,7 +281,7 @@ describe("hire again: a task offered to one worker", () => {
     const declined = await desk.declineOffer(worker, task.id);
     expect(declined.status).toBe("cancelled");
     const ledger = await ledgerFor(task.id);
-    expect(ledger.find((e) => e.toAccount === "requester")?.amount).toBe(quoteFees(task.budget).total);
+    expect(ledger.find((e) => e.toAccount === "requester")?.amount).toBe(taskTotal(task));
     expect(ledger.filter((e) => e.toAccount === "worker")).toHaveLength(0);
     expect(escrowOf(ledger)).toBe(0);
     await expectDeskError(desk.declineOffer(worker, task.id), "conflict");
@@ -289,15 +290,15 @@ describe("hire again: a task offered to one worker", () => {
   it("is released in full when declined during screening, or handed back after accepting", async () => {
     const a = await offered();
     const [row] = await db.select().from(tasks).where(eq(tasks.id, a.id));
-    await desk.fundTask(posterAgent, a.id, { txHash: "tx-a", amount: quoteFees(row!.budget).total });
+    await desk.fundTask(posterAgent, a.id, { txHash: "tx-a", amount: taskTotal(row!) });
     expect((await desk.declineOffer(worker, a.id)).status).toBe("cancelled");
-    expect((await ledgerFor(a.id)).find((e) => e.toAccount === "requester")?.amount).toBe(quoteFees(a.budget).total);
+    expect((await ledgerFor(a.id)).find((e) => e.toAccount === "requester")?.amount).toBe(taskTotal(a));
 
     const { task: b } = await desk.offerTask(posterAgent, { handle: (await desk.setProfileSettings(worker.workerId, { publicProfile: true })).handle! }, taskInput());
     await fundAndScreen(b.id);
     await desk.claimTask(worker, b.id);
     expect((await desk.releaseTask(worker, b.id)).status).toBe("cancelled");
-    expect((await ledgerFor(b.id)).find((e) => e.toAccount === "requester")?.amount).toBe(quoteFees(b.budget).total);
+    expect((await ledgerFor(b.id)).find((e) => e.toAccount === "requester")?.amount).toBe(taskTotal(b));
   });
 
   it("is released in full when their claim lapses", async () => {
@@ -309,7 +310,7 @@ describe("hire again: a task offered to one worker", () => {
     const [row] = await db.select().from(tasks).where(eq(tasks.id, task.id));
     expect(row).toMatchObject({ status: "cancelled", claimedBy: null });
     const ledger = await ledgerFor(task.id);
-    expect(ledger.find((e) => e.toAccount === "requester")?.amount).toBe(quoteFees(task.budget).total);
+    expect(ledger.find((e) => e.toAccount === "requester")?.amount).toBe(taskTotal(task));
     expect(escrowOf(ledger)).toBe(0);
   });
 
@@ -339,7 +340,7 @@ describe("hire again: a task offered to one worker", () => {
     const [row] = await db.select().from(tasks).where(eq(tasks.id, task.id));
     expect(row!.status).toBe("cancelled");
     const ledger = await ledgerFor(task.id);
-    expect(ledger.find((e) => e.toAccount === "requester")?.amount).toBe(quoteFees(task.budget).total);
+    expect(ledger.find((e) => e.toAccount === "requester")?.amount).toBe(taskTotal(task));
     expect(escrowOf(ledger)).toBe(0);
     expect(await desk.expireClaims()).toBe(0);
   });

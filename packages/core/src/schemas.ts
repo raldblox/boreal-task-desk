@@ -52,7 +52,9 @@ export const postTaskInput = z.object({
     .int()
     .positive()
     .max(POLICY.maxTaskBudget)
-    .describe("Worker pay in US cents. Platform and review fees are added on top."),
+    .describe(
+      "The task's price in US cents, which you set. The worker gets 80% of it and boreal.work 20%; a $0.50 processing fee is added on top (refunded if nobody claims the task). At least 300 ($3) for a remote task and 500 ($5) in person.",
+    ),
   deadline: z.iso.datetime().describe("ISO 8601 time after which an unclaimed task is refunded. At most 14 days from now."),
   fulfillers: z
     .enum(["people", "people_or_agents"])
@@ -72,6 +74,12 @@ export const postTaskInput = z.object({
     .optional()
     .describe(
       "Post this as an independent check of another task of yours (usually the same brief): no worker may take both, so two different people verify the same thing. Each task is funded, reviewed and paid on its own.",
+    ),
+  video: z
+    .boolean()
+    .default(false)
+    .describe(
+      "In-person photo tasks only: the worker also records a video of up to 15 seconds in the page, showing the challenge word, then the place and a street sign or landmark. Site checks always need one. Suggest about $2 more on the price when you ask for it.",
     ),
   reviewer: z
     .enum(["boreal", "requester"])

@@ -1,3 +1,4 @@
+import { taskTotal } from "@boreal/desk";
 import { createDevConcordium } from "@boreal/concordium";
 import { agents, asc, type Database, eq, ledgerEntries, marketJobs, owners, tasks } from "@boreal/db";
 import { createTestDb } from "@boreal/db/testing";
@@ -87,7 +88,7 @@ beforeEach(async () => {
     agentId: agent!.id,
     near,
     treasury: createTokenSender({ chain, signer: nearSigner(TREASURY, newNearKey()), token: USDC, journal: treasuryJournal(store), now: () => clock }),
-    budget: 300,
+    budget: 500,
     fileLink: (path) => `https://boreal.example/api/market/files/${path}?sig=x`,
     now: () => clock,
   });
@@ -109,8 +110,8 @@ describe("NEAR Agent Market bridge", () => {
     expect(await bridge.tick()).toMatchObject({ taken: 1, funded: 1, errors: [] });
     const { taskId } = await job("asg-1");
     const funded = await desk.getTask(marketAgent, taskId!);
-    expect(funded).toMatchObject({ status: "posted", paymentRail: "near", budget: 300, resultFormat: "photo", acceptanceCriteria: ["The whole sign is readable in the photo", "The photo was taken today, with the storefront visible"] });
-    const total = funded.budget + funded.platformFee + funded.reviewFee;
+    expect(funded).toMatchObject({ status: "posted", paymentRail: "near", budget: 400, resultFormat: "photo", acceptanceCriteria: ["The whole sign is readable in the photo", "The photo was taken today, with the storefront visible"] });
+    const total = taskTotal(funded);
     expect(chain.balances.get(ESCROW)).toBe(BigInt(total) * BigInt("10000"));
     expect((await job("asg-1")).fundingSent?.txHash).toBe(funded.fundingTxHash);
     // Not started on the market until boreal's screening has passed the brief.
@@ -145,8 +146,8 @@ describe("NEAR Agent Market bridge", () => {
     // The outbox pays the worker, and boreal's fees go to its operating account, all in USDC on NEAR.
     // (The rest of what it sends are the trail's anchors.)
     expect(await desk.drainOutbox()).toMatchObject({ failed: 0 });
-    expect(chain.balances.get("maria.testnet")).toBe(BigInt("3000000"));
-    expect(chain.balances.get(OPERATING)).toBe(BigInt(funded.platformFee + funded.reviewFee) * BigInt("10000"));
+    expect(chain.balances.get("maria.testnet")).toBe(BigInt("4000000"));
+    expect(chain.balances.get(OPERATING)).toBe(BigInt(funded.platformFee + funded.reviewFee + funded.processingFee) * BigInt("10000"));
     const entries = await db.select().from(ledgerEntries).where(eq(ledgerEntries.taskId, taskId!)).orderBy(asc(ledgerEntries.id));
     expect(entries.every((e) => e.status === "settled")).toBe(true);
     // Escrow on NEAR matches the ledger: nothing left in it.
@@ -175,19 +176,19 @@ describe("NEAR Agent Market bridge", () => {
   });
 
   it("pays the worker what's left of the hire's price after the market's share and boreal.work's fees", async () => {
-    market.hire("asg-5", BRIEF, new Date(clock.getTime() + 24 * HOUR), "5.00");
+    market.hire("asg-5", BRIEF, new Date(clock.getTime() + 24 * HOUR), "10.00");
     await bridge.tick();
     const { taskId } = await job("asg-5");
     const [posted] = await db.select().from(tasks).where(eq(tasks.id, taskId!));
-    // $5.00: $0.25 to the market, a $1.06 service fee (15% + $0.50), $3.69 to the worker.
-    expect(posted).toMatchObject({ budget: 369, platformFee: 87, reviewFee: 19 });
+    // $10.00: $0.50 to the market, $0.50 processing, a $9.00 price: $7.20 to the worker, $1.80 to boreal.work.
+    expect(posted).toMatchObject({ budget: 720, platformFee: 135, reviewFee: 45, processingFee: 50 });
     await desk.screenTask(reviewer, taskId!, { outcome: "ok" });
     await bridge.tick();
-    expect(market.messages.at(-1)?.body).toMatch(/worker is paid \$3\.69/);
+    expect(market.messages.at(-1)?.body).toMatch(/worker is paid \$7\.20/);
   });
 
   it("turns down a hire whose price can't cover a worker and the fees", async () => {
-    market.hire("asg-6", BRIEF, new Date(clock.getTime() + 24 * HOUR), "0.30");
+    market.hire("asg-6", BRIEF, new Date(clock.getTime() + 24 * HOUR), "5.00");
     expect(await bridge.tick()).toMatchObject({ taken: 1, errors: [] });
     expect((await job("asg-6")).state).toBe("closed");
     expect(market.messages.at(-1)).toMatchObject({ assignmentId: "asg-6", body: expect.stringMatching(/doesn't cover/) });

@@ -1,4 +1,5 @@
 import type { Anchor, Concordium, PaymentRail, PaymentRails, Payments, SentTransfer, TransferJournal } from "@boreal/concordium";
+import { type EmailRow, type OperatorAlertRow, queueOperatorAlert, queueWorkEmail, sendEmailRow, sendOperatorAlert } from "./notify";
 import {
   agents,
   and,
@@ -203,8 +204,9 @@ async function drainOnce(
       continue;
     }
     try {
-      await send(db, adapters, options.addresses, row, options.now());
-      await db.update(outbox).set({ doneAt: options.now(), lastError: null }).where(eq(outbox.id, row.id));
+      const note = await send(db, adapters, options.addresses, row, options.now());
+      // A note means it was skipped on purpose (an email or alert with no key set): done, with why.
+      await db.update(outbox).set({ doneAt: options.now(), lastError: note ?? null }).where(eq(outbox.id, row.id));
       sent++;
       if (row.kind === "job_alert") fannedOut = true;
     } catch (error) {
@@ -219,6 +221,15 @@ async function drainOnce(
           lastError: error instanceof Error ? error.message : String(error),
         })
         .where(eq(outbox.id, row.id));
+      // RS-19: the first failure of money leaving escrow tells the operator, once per row.
+      if (attempts === 1 && (row.kind === "payout" || row.kind === "refund" || row.kind === "capture" || row.kind === "release")) {
+        const p = row.payload as { ledgerKey?: string; taskId?: string; amount?: number };
+        await queueOperatorAlert(db, {
+          kind: "payout_failed",
+          text: `${row.kind} ${p.ledgerKey ?? p.taskId ?? row.id} of $${((p.amount ?? 0) / 100).toFixed(2)} failed and will retry: ${(error instanceof Error ? error.message : String(error)).slice(0, 160)}`,
+          path: "/admin/money",
+        }, options.now());
+      }
     }
   }
   return { sent, failed, held, fannedOut };
@@ -240,7 +251,7 @@ async function send(
   addresses: PayoutAddresses,
   row: OutboxRow,
   at: Date,
-): Promise<void> {
+): Promise<string | null | void> {
   const needPayments = (rail: PaymentRail | null) => {
     const found = (rail && rails?.[rail]) || (rail ? null : payments);
     if (!found) throw new Error(`the ${rail ?? "default"} payment rail is not configured`);
@@ -281,7 +292,10 @@ async function send(
           .where(eq(ledgerEntries.idempotencyKey, transfer.ledgerKey))
           .returning({ taskId: ledgerEntries.taskId });
         // A worker's pay on its way: tell them, with the change that records it.
-        if (transfer.to === "worker" && row.kind === "payout" && entry?.taskId) await queueWorkPush(tx, transfer.party, entry.taskId, "paid", at);
+        if (transfer.to === "worker" && row.kind === "payout" && entry?.taskId) {
+          await queueWorkPush(tx, transfer.party, entry.taskId, "paid", at);
+          await queueWorkEmail(tx, transfer.party, { id: entry.taskId, budget: transfer.amount, test: false }, "paid", at);
+        }
       });
       return;
     }
@@ -319,12 +333,17 @@ async function send(
       // The money is back in escrow; sending it again is an operator's call, so it's loud.
       if (update.status === "failed") {
         console.error(`[outbox] ${entry.toAccount} transfer ${ledgerKey} of ${entry.amount} failed: ${update.detail}`);
+        await queueOperatorAlert(db, { kind: "payout_failed", text: `${entry.toAccount} transfer ${ledgerKey} of $${(entry.amount / 100).toFixed(2)} failed at the provider: ${update.detail.slice(0, 160)}`, path: "/admin/money" }, at);
       }
       return;
     }
     case "webhook":
       // No webhook subscribers yet; nothing to deliver.
       return;
+    case "email":
+      return sendEmailRow(db, row.payload as EmailRow, at);
+    case "operator_alert":
+      return sendOperatorAlert(row.payload as OperatorAlertRow);
     case "job_alert":
       await fanOutJobAlert(db, (row.payload as { taskId: string }).taskId, at);
       return;

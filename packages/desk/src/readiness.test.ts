@@ -282,7 +282,7 @@ describe("the EVM rail in the desk", () => {
       ].slice(0, 1)),
     );
     expect(evm.sent.reduce((sum, s) => sum + s.amount, 0)).toBe(quote.total);
-    expect(evm.sent.filter((s) => s.to === "0xOperating").reduce((sum, s) => sum + s.amount, 0)).toBe(quote.platformFee + quote.reviewFee);
+    expect(evm.sent.filter((s) => s.to === "0xOperating").reduce((sum, s) => sum + s.amount, 0)).toBe(quote.platformFee + quote.reviewFee + quote.processingFee);
 
     const second = await railDesk.postTask(requester, taskInput());
     await railDesk.fundTask(requester, second.task.id, { confirm: async () => evm.confirmPayment(second.task.id, { amount: second.quote.total }) }, { rail: "evm" });

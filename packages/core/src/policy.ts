@@ -39,7 +39,27 @@ export const POLICY = {
   unverifiedDailySpend: 5_000,
   claimDurationMs: 4 * HOUR,
   maxActiveClaimsPerNewWorker: 1,
+  /**
+   * A requester's owner who loses this many disputes within the window is paused: no posting,
+   * funding or reviewing their own tasks until an operator lifts it (RS-23, decided Dec 19, 2026).
+   * A lost dispute is one the panel decided against the requester's side: their own dispute of a
+   * verdict that stood, or their own fail the worker disputed and the panel overturned.
+   */
   lostDisputesBeforePause: 3,
   lostDisputesWindowMs: 30 * 24 * HOUR,
+  /**
+   * Self-reviewed passes pay at once (decided Dec 19, 2026), up to this much worker pay from one
+   * owner to one worker in 24 hours. A pass past it waits for boreal.work's review instead.
+   */
+  selfApprovedPairDailyCap: 5_000,
+  /**
+   * Claim and drop (RS-22): a worker who let this many claims expire within the window waits the
+   * cool-off after the latest before claiming again, and never reclaims a task they let expire.
+   */
+  expiredClaimsBeforeCoolOff: 3,
+  expiredClaimsWindowMs: 7 * 24 * HOUR,
+  claimCoolOffMs: 24 * HOUR,
+  /** Site checks: photos must be sent within this many metres of the place by default (decided Dec 19, 2026). */
+  siteCheckRadiusM: 75,
   rulebookVersion: "2.3",
 } as const;

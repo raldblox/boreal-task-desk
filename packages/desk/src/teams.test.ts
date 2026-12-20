@@ -1,3 +1,4 @@
+import { taskTotal } from "./money";
 import { POLICY, quoteFees } from "@boreal/core";
 import { agents, asc, type Database, eq, ledgerEntries, outbox, owners, taskEvents, teamInvites, workers } from "@boreal/db";
 import { createTestDb } from "@boreal/db/testing";
@@ -71,7 +72,7 @@ async function join(person: Extract<Caller, { role: "worker" }>, name: string, r
 /** Posts a team task as the owner's agent, funds it and screens it. */
 async function screenedTeamTask(options: { assigneeId?: string; projectId?: string } = {}) {
   const { task } = await desk.postTeamTask(ownerAgent, teamId, taskInput(), options);
-  const total = quoteFees(task.budget).total;
+  const total = taskTotal(task);
   await desk.fundTask(ownerAgent, task.id, { txHash: `tx-${task.id}`, amount: total });
   return desk.screenTask(reviewer, task.id, { outcome: "ok" });
 }
@@ -234,8 +235,7 @@ describe("assignment", () => {
     const toWorker = ledger.filter((e) => e.toAccount === "worker");
     expect(toWorker).toHaveLength(1);
     expect(toWorker[0]).toMatchObject({ party: member.workerId, amount: task.budget });
-    const quote = quoteFees(task.budget);
-    expect(ledger.find((e) => e.toAccount === "operating")?.amount).toBe(quote.platformFee);
+    expect(ledger.find((e) => e.toAccount === "operating")?.amount).toBe(task.platformFee + task.processingFee);
     const escrow = ledger.reduce((s, e) => s + (e.toAccount === "escrow" ? e.amount : 0) - (e.fromAccount === "escrow" ? e.amount : 0), 0);
     expect(escrow).toBe(0);
     const payouts = (await db.select().from(outbox).where(eq(outbox.kind, "payout"))).filter((o) =>
@@ -309,7 +309,7 @@ describe("tracking", () => {
       [b.id, "todo", null, "Store rooms"],
       [a.id, "in_progress", "Carla", "Store rooms"],
     ]);
-    expect(board[1]).toMatchObject({ pay: 800, deadline: a.deadline });
+    expect(board[1]).toMatchObject({ pay: 640, deadline: a.deadline });
 
     await desk.addTaskComment(member, a.id, "Back door is locked until 9am.");
     await desk.addTaskComment(ownerAgent, a.id, "Ask the guard for the key.");

@@ -151,6 +151,10 @@ export function createMonitor({
         await step("escalate-reviews", async () => {
           report.escalatedReviews = await desk.escalateSilentReviews();
         });
+        // Collusion warning flags (decided Dec 19, 2026): shown on /admin and sent to the operator once; nothing is blocked.
+        await step("warning-flags", async () => {
+          await desk.scanWarningFlags();
+        });
         await step("overdue", async () => {
           // Said on every tick until someone acts: the cron's answer, the logs and /admin all carry it.
           const overdue = await desk.overdueForPeople();

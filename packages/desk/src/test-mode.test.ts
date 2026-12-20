@@ -1,3 +1,4 @@
+import { taskTotal } from "./money";
 import { agents, type Database, eq, ledgerEntries, outbox, owners, taskEvents, workers } from "@boreal/db";
 import { createTestDb } from "@boreal/db/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -47,7 +48,7 @@ afterEach(() => close());
 
 async function fund(caller: Caller, id: string) {
   const task = await desk.getTask(caller, id);
-  return desk.fundTask(caller, id, { txHash: `test-fund-${id}`, amount: task.budget + task.platformFee + task.reviewFee });
+  return desk.fundTask(caller, id, { txHash: `test-fund-${id}`, amount: taskTotal(task) });
 }
 
 describe("test agents and workers", () => {
@@ -63,7 +64,7 @@ describe("test agents and workers", () => {
   it("walls test tasks off from real workers, and test workers off from real tasks", async () => {
     const { task: testTask } = await desk.postTask(hermes, input());
     await fund(hermes, testTask.id);
-    const { task: realTask } = await desk.postTask(realAgent, input("boreal"));
+    const { task: realTask } = await desk.postTask(realAgent, { ...input("boreal"), budget: 500 });
     await fund(realAgent, realTask.id);
     await desk.screenTask({ role: "reviewer", reviewerRef: "r" }, realTask.id, { outcome: "ok" });
 
@@ -103,10 +104,10 @@ describe("requester review", () => {
     await expect(desk.acceptEarly(hermes, id)).rejects.toThrow();
     const entries = await db.select().from(ledgerEntries).where(eq(ledgerEntries.taskId, id));
     expect(entries.every((e) => e.status === "settled" && e.txHash?.startsWith("test"))).toBe(true);
-    expect(entries.find((e) => e.toAccount === "worker")?.amount).toBe(300);
+    expect(entries.find((e) => e.toAccount === "worker")?.amount).toBe(240);
     // No review fee on requester-reviewed tasks, so nothing goes to a reviewer.
     expect(entries.find((e) => e.toAccount === "reviewer")).toBeUndefined();
-    expect(entries.find((e) => e.fromAccount === "requester")?.amount).toBe(300 + 30 + 50);
+    expect(entries.find((e) => e.fromAccount === "requester")?.amount).toBe(300 + 50);
     expect(await db.select().from(outbox).where(eq(outbox.kind, "payout"))).toHaveLength(0);
     expect(await ledgerEscrowBalance(db)).toBe(0);
   });

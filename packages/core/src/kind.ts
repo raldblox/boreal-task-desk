@@ -15,7 +15,8 @@ export function isRemoteTask(task: { kind: TaskKind | string }): boolean {
 }
 
 /** Why a task's shape doesn't fit its kind, or null when it does. */
-export function kindProblem(task: { kind: TaskKind; resultFormat: string; place?: unknown }): string | null {
+export function kindProblem(task: { kind: TaskKind; resultFormat: string; place?: unknown; video?: boolean }): string | null {
+  if (task.video && (task.kind !== "in_person" || task.resultFormat !== "photo")) return "a video can only be asked for on an in-person photo task";
   if (task.kind !== "remote") return null;
   if (task.place) return "a remote task has no place; post it in person to give one";
   if (!(REMOTE_RESULT_FORMATS as readonly string[]).includes(task.resultFormat)) {

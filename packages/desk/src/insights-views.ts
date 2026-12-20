@@ -86,7 +86,7 @@ export function insightsViews(db: Database) {
             description: t.description.slice(0, 120),
             status: t.status,
             rail: t.paymentRail ?? "unfunded",
-            total: t.fundedAt ? t.budget + t.platformFee + t.reviewFee : 0,
+            total: t.fundedAt ? t.budget + t.platformFee + t.reviewFee + t.processingFee : 0,
             budget: t.budget,
             verdict: verdict ? (verdict.type.endsWith("_pass") ? "pass" : "fail") : "",
             postedAt: t.createdAt,

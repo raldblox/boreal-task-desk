@@ -177,7 +177,7 @@ describe("agent workers", () => {
     expect(claim!.payload).toMatchObject({ fulfiller: "agent" });
 
     await desk.drainOutbox();
-    expect(chain.balances.get("summariser.testnet")).toBe(500n * near.scale);
+    expect(chain.balances.get("summariser.testnet")).toBe(400n * near.scale);
   });
 
   it("marks a task done by a person as such", async () => {

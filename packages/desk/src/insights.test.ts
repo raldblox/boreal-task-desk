@@ -90,7 +90,7 @@ describe("my insights", () => {
     expect(spending.entries.map((e) => e.kind).sort()).toEqual(["funding", "platform fee", "review fee", "worker pay"]);
 
     const earnings = await desk.myEarnings(worker);
-    expect(earnings).toEqual([expect.objectContaining({ id, state: "paid", paid: 900, requester: "an agent", rail: "concordium" })]);
+    expect(earnings).toEqual([expect.objectContaining({ id, state: "paid", paid: 720, requester: "an agent", rail: "concordium" })]);
 
     // Nothing behind a pseudonym, and no one else's tasks.
     expect(JSON.stringify({ spending, earnings })).not.toMatch(/ccdid:|acct-/);

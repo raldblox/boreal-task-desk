@@ -9,7 +9,13 @@ export const taskPlace = z.object({
   label: z.string().min(2).max(160).describe("The place as a worker would find it: an address or a landmark."),
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
-  radiusM: z.number().int().min(25).max(5_000).default(150).describe("How far from the point a photo may be taken, in metres."),
+  radiusM: z
+    .number()
+    .int()
+    .min(25)
+    .max(5_000)
+    .default(150)
+    .describe("How far from the point a photo may be taken, in metres. 150 by default; site checks start at 75 (POLICY.siteCheckRadiusM)."),
 });
 export type TaskPlace = z.infer<typeof taskPlace>;
 

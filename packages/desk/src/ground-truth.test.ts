@@ -1,3 +1,4 @@
+import { taskTotal } from "./money";
 import { agents, type Database, owners, workers } from "@boreal/db";
 import { createTestDb } from "@boreal/db/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -36,10 +37,10 @@ describe("ground truth: speed, track records and independent checks", () => {
       description: "Photograph the posted opening hours on the bank's door on the main square.",
       acceptanceCriteria: ["Hours readable"],
       resultFormat: "text",
-      budget: 300,
+      budget: 500,
       deadline: new Date(clock.getTime() + 48 * 3600_000).toISOString(),
     });
-    await desk.fundTask(requester, task.id, { txHash: "t", amount: task.budget + task.platformFee + task.reviewFee });
+    await desk.fundTask(requester, task.id, { txHash: "t", amount: taskTotal(task) });
     await desk.screenTask(AI_REVIEWER, task.id, { outcome: "ok" });
     later(30);
     await desk.claimTask(worker, task.id);
@@ -60,14 +61,14 @@ describe("ground truth: speed, track records and independent checks", () => {
       description: "Confirm the supplier runs a warehouse at its listed address: sign and street number.",
       acceptanceCriteria: ["Sign readable"],
       resultFormat: "text" as const,
-      budget: 300,
+      budget: 500,
       deadline: new Date(clock.getTime() + 48 * 3600_000).toISOString(),
     };
     const { task: first } = await desk.postTask(requester, brief);
     const { task: second } = await desk.postTask(requester, { ...brief, independentOf: first.id });
     expect(second.groupId).toBe(first.id);
     for (const t of [first, second]) {
-      await desk.fundTask(requester, t.id, { txHash: `f-${t.id}`, amount: t.budget + t.platformFee + t.reviewFee });
+      await desk.fundTask(requester, t.id, { txHash: `f-${t.id}`, amount: taskTotal(t) });
       await desk.screenTask(AI_REVIEWER, t.id, { outcome: "ok" });
     }
     await desk.claimTask(worker, first.id);
@@ -83,10 +84,10 @@ describe("ground truth: speed, track records and independent checks", () => {
       description: "Time the queue at the café on the corner from paying to getting the order.",
       acceptanceCriteria: ["Minutes given"],
       resultFormat: "text",
-      budget: 300,
+      budget: 500,
       deadline: new Date(clock.getTime() + 48 * 3600_000).toISOString(),
     });
-    await desk.fundTask(requester, task.id, { txHash: "t2", amount: task.budget + task.platformFee + task.reviewFee });
+    await desk.fundTask(requester, task.id, { txHash: "t2", amount: taskTotal(task) });
     await desk.screenTask(AI_REVIEWER, task.id, { outcome: "ok" });
     await desk.claimTask(worker, task.id);
     await desk.releaseTask(worker, task.id);

@@ -28,7 +28,7 @@ export function taskMoney(task: Task, entries: Entry[]) {
   if (funded === 0) state = task.status === "awaiting_funding" ? "not_funded" : "closed";
   else if (pending > 0) state = "settling";
   else if (inEscrow > 0) state = VERDICT_WINDOW.includes(task.status) ? "awaiting_final_verdict" : "held";
-  else state = paidOut.worker > 0 ? "paid_out" : "refunded";
+  else state = paidOut.worker > 0 && task.status !== "cancelled" ? "paid_out" : "refunded";
 
   const finalAt =
     task.verdictAt && (task.status === "passed" || task.status === "failed")

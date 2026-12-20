@@ -9,6 +9,8 @@ import { DeskError } from "./errors";
 
 export const AI_REVIEWER: Caller = { role: "reviewer", reviewerRef: "boreal-ai-reviewer" };
 
+const isVideo = (path: string) => /\.(webm|mp4)$/.test(path);
+
 export type ReadFile = (path: string) => Promise<{ bytes: Buffer; contentType: string } | null>;
 
 export interface ReviewPass {
@@ -86,6 +88,10 @@ What this is for: ${task.purpose}` : task.description,
       if (concerns.length > 0) {
         return settleUndecided(task.id, { outcome: "needs_human", reason: `capture check: ${concerns.join("; ")}` });
       }
+      // The AI reviewer reads photos, not video: a result with a video (every site check) goes to a person, who watches it.
+      if (submission.fileUrls.some(isVideo)) {
+        return settleUndecided(task.id, { outcome: "needs_human", reason: "a video came with the photos; a person watches it before the verdict" });
+      }
       const files = await Promise.all(submission.fileUrls.map((path) => options.readFile(path)));
       if (files.some((f) => f === null)) {
         return settleUndecided(task.id, { outcome: "needs_human", reason: "a submitted file could not be read" });
@@ -112,7 +118,8 @@ What this is for: ${task.purpose}` : task.description,
       const [submission, context] = await Promise.all([desk.getSubmission(AI_REVIEWER, task.id), desk.disputeContext(task.id)]);
       const unsure = (reason: string) => desk.recordPanelAiVote(AI_REVIEWER, task.id, { outcome: "unsure", reason });
       if (!submission || !context.verdict) return unsure(!submission ? "no submission found" : "no verdict found");
-      const files = await Promise.all(submission.fileUrls.map((path) => options.readFile(path)));
+      // The AI votes on the photos and text; the person on the panel watches any video.
+      const files = await Promise.all(submission.fileUrls.filter((p) => !isVideo(p)).map((path) => options.readFile(path)));
       if (files.some((f) => f === null)) return unsure("a submitted file could not be read");
       const vote = await reviewer.dispute({
         description: task.description,

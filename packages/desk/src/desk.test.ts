@@ -130,7 +130,7 @@ describe("happy path", () => {
     expect(payouts.map((r) => [r.toAccount, r.amount])).toEqual([
       ["worker", quote.budget],
       ["reviewer", quote.reviewFee],
-      ["operating", quote.platformFee],
+      ["operating", quote.platformFee + quote.processingFee],
     ]);
     expect(await escrowBalance(id)).toBe(0);
 
@@ -350,6 +350,7 @@ describe("fails and disputes", () => {
     expect(payouts.map((r) => [r.toAccount, r.amount])).toEqual([
       ["requester", quote.budget + quote.platformFee],
       ["reviewer", quote.reviewFee],
+      ["operating", quote.processingFee],
     ]);
     expect(await escrowBalance(id)).toBe(0);
   });
@@ -428,7 +429,7 @@ describe("agent account", () => {
     await db.update(agents).set({ badgeVerifiedAt: clock }).where(eq(agents.id, agentId));
     expect((await desk.getAgentAccount(requester)).limits).toEqual({ maxTaskBudget: 5_000, maxDailySpend: 50_000 });
     expect((await desk.postTask(requester, taskInput({ budget: POLICY.unverifiedTaskBudget + 500 }))).task.budget).toBe(
-      POLICY.unverifiedTaskBudget + 500,
+      quoteFees(POLICY.unverifiedTaskBudget + 500).budget,
     );
   });
 

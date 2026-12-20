@@ -14,6 +14,9 @@ const TYPES: Record<string, string> = {
   "image/png": "png",
   "image/webp": "webp",
   "application/pdf": "pdf",
+  // A short video recorded in the page (up to 15 s): WebM from most browsers, MP4 from Safari.
+  "video/webm": "webm",
+  "video/mp4": "mp4",
 };
 
 function localDir(): string | null {
@@ -31,7 +34,7 @@ export type FileBody = Uint8Array<ArrayBuffer> | ReadableStream<Uint8Array<Array
 
 export async function saveSubmissionFile(taskId: string, file: File): Promise<string> {
   const ext = TYPES[file.type];
-  if (!ext) throw new FileRejected("upload a JPEG, PNG, WebP or PDF file");
+  if (!ext) throw new FileRejected("upload a JPEG, PNG, WebP or PDF file, or a short video");
   if (file.size === 0) throw new FileRejected("the file is empty");
   if (file.size > MAX_BYTES) throw new FileRejected("the file is over 4 MB");
 
@@ -57,15 +60,20 @@ export async function saveCapturedFile(
   file: File,
   device: { lat: number; lng: number; accuracyM: number; at: string } | null,
   receivedAt: Date,
+  /** The photo's own time and place, read in the browser before it was shrunk (which drops them). */
+  photoMeta: { takenAt: string | null; lat: number | null; lng: number | null } | null = null,
 ) {
   const bytes = Buffer.from(await file.arrayBuffer());
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const path = await saveSubmissionFile(taskId, file);
   // The web form re-encodes photos in the browser (to fit the upload), which drops their own
-  // metadata, so the time and place a photo claims for itself aren't read here: the server's
-  // receipt time and the phone's location are the evidence. The fields stay for callers that
-  // send original files.
-  return { path, sha256, bytes: bytes.length, contentType: file.type, receivedAt: receivedAt.toISOString(), device, takenAt: null, exifLocation: null };
+  // metadata, so it reads the photo's time and place first and sends them alongside. They are
+  // the photo's own claim (editable, like any metadata): kept as evidence beside the server's
+  // receipt time and the phone's location, and a photo taken before the claim goes to a person.
+  const takenAt = photoMeta?.takenAt && !Number.isNaN(Date.parse(photoMeta.takenAt)) ? new Date(photoMeta.takenAt).toISOString() : null;
+  const okCoord = (v: number | null | undefined, max: number) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= max;
+  const exifLocation = okCoord(photoMeta?.lat, 90) && okCoord(photoMeta?.lng, 180) ? { lat: photoMeta!.lat!, lng: photoMeta!.lng! } : null;
+  return { path, sha256, bytes: bytes.length, contentType: file.type, receivedAt: receivedAt.toISOString(), device, takenAt, exifLocation };
 }
 
 export async function readSubmissionFile(path: string): Promise<{ body: FileBody; contentType: string } | null> {

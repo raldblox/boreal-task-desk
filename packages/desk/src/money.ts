@@ -10,7 +10,7 @@ interface Movement {
 }
 
 export function taskTotal(task: Task): number {
-  return task.budget + task.platformFee + task.reviewFee;
+  return task.budget + task.platformFee + task.reviewFee + task.processingFee;
 }
 
 /** Every entry names the rail and asset its money moves on, so no total ever mixes two. */
@@ -48,26 +48,43 @@ export async function recordFunding(
 export type Settlement = "pass" | "fail" | "refund";
 
 /**
- * Moves a final task's money out of escrow. Pass pays the worker, the reviewer and boreal.
- * Fail returns the budget and platform fee but still pays the reviewer. Refund (cancelled
- * or expired before review) returns everything.
+ * Where the $0.50 processing fee goes (decided Dec 19, 2026): back to the buyer when nobody ever
+ * claimed the task, to the worker whose claim the buyer cancelled, otherwise to boreal.work.
  */
-export function settlementMovements(task: Task, outcome: Settlement): Movement[] {
+export type ProcessingFeeTo = "requester" | "worker" | "operating";
+
+/**
+ * Moves a final task's money out of escrow. Pass pays the worker, the reviewer and boreal.
+ * Fail returns the price less the review part, and still pays the reviewer. Refund (cancelled,
+ * refused or expired before review) returns the price. The processing fee follows `processingTo`:
+ * boreal.work's on a pass or fail, the buyer's or the worker's on a refund.
+ */
+export function settlementMovements(task: Task, outcome: Settlement, processingTo: ProcessingFeeTo = outcome === "refund" ? "requester" : "operating"): Movement[] {
   const requester = { to: "requester" as const, party: task.agentId };
+  const fee = task.processingFee;
   switch (outcome) {
     case "pass":
       return [
         { key: `${task.id}:pay-worker`, to: "worker", party: task.claimedBy, amount: task.budget },
         { key: `${task.id}:pay-reviewer`, to: "reviewer", party: task.reviewerRef, amount: task.reviewFee },
-        { key: `${task.id}:platform-fee`, to: "operating", party: null, amount: task.platformFee },
+        { key: `${task.id}:platform-fee`, to: "operating", party: null, amount: task.platformFee + fee },
       ];
     case "fail":
       return [
         { key: `${task.id}:refund`, ...requester, amount: task.budget + task.platformFee },
         { key: `${task.id}:pay-reviewer`, to: "reviewer", party: task.reviewerRef, amount: task.reviewFee },
+        { key: `${task.id}:processing-fee`, to: "operating", party: null, amount: fee },
       ];
-    case "refund":
-      return [{ key: `${task.id}:refund`, ...requester, amount: taskTotal(task) }];
+    case "refund": {
+      const price = task.budget + task.platformFee + task.reviewFee;
+      if (processingTo === "requester") return [{ key: `${task.id}:refund`, ...requester, amount: price + fee }];
+      return [
+        { key: `${task.id}:refund`, ...requester, amount: price },
+        processingTo === "worker"
+          ? { key: `${task.id}:processing-fee`, to: "worker" as const, party: task.claimedBy, amount: fee }
+          : { key: `${task.id}:processing-fee`, to: "operating" as const, party: null, amount: fee },
+      ];
+    }
   }
 }
 
@@ -77,8 +94,9 @@ export async function settle(
   task: Task,
   outcome: Settlement,
   at: Date,
+  processingTo?: ProcessingFeeTo,
 ): Promise<void> {
-  const movements = settlementMovements(task, outcome).filter((m) => m.amount > 0);
+  const movements = settlementMovements(task, outcome, processingTo).filter((m) => m.amount > 0);
   if (movements.length === 0) return;
 
   const inserted = await tx

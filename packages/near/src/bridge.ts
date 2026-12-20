@@ -10,7 +10,7 @@
 //   disputes on the market costs boreal, not the worker.
 
 import type { SentTransfer, TransferJournal } from "@boreal/concordium";
-import { budgetWithin, POLICY, type PostTaskInput, quoteFees } from "@boreal/core";
+import { budgetWithin, minimumPrice, POLICY, type PostTaskInput, quoteFees } from "@boreal/core";
 import { type Caller, type Desk, DeskError } from "@boreal/desk";
 
 import { type AgentMarket, hirePaidCents, MARKET_FEE_RATE, type MarketAssignment } from "./market";
@@ -94,6 +94,7 @@ export function taskFromBrief(brief: string, options: { budget: number; deadline
     // The buyer hired boreal for its verified people, so a market job never goes to an agent.
     fulfillers: "people",
     reviewer: "boreal",
+    video: false,
   };
 }
 
@@ -126,27 +127,30 @@ export interface HireSplit {
   paid: number;
   /** Agent Market's share. */
   market: number;
-  /** boreal.work's platform and review fees. */
+  /** boreal.work's fees: its 20% of the task's price plus the $0.50 processing fee. */
   fees: number;
-  /** The worker's pay: everything else. */
+  /** The task's price as posted: what's left after the market's share and the processing fee. */
+  price: number;
+  /** The worker's pay: 80% of the price. */
   worker: number;
 }
 
 /**
  * How a hire's price splits: the market's 5%, then boreal.work's fees, and the rest to the worker.
  * The task's total (worker plus fees) never exceeds what boreal.work receives, so the treasury
- * never pays out more than a hire brings in. Null when the price can't cover the smallest task.
+ * never pays out more than a hire brings in. Null when the price can't cover the smallest in-person task.
  */
-export function splitHire(paid: number | null, fallbackBudget: number): HireSplit | null {
+export function splitHire(paid: number | null, fallbackPrice: number): HireSplit | null {
   if (paid === null) {
-    const quote = quoteFees(fallbackBudget);
-    return { paid: quote.total, market: 0, fees: quote.platformFee + quote.reviewFee, worker: fallbackBudget };
+    const quote = quoteFees(fallbackPrice);
+    return { paid: quote.total, market: 0, fees: quote.serviceFee + quote.processingFee, price: fallbackPrice, worker: quote.budget };
   }
   const market = Math.ceil(paid * MARKET_FEE_RATE);
-  const worker = budgetWithin(paid - market);
-  if (worker === null) return null;
-  const quote = quoteFees(worker);
-  return { paid, market, fees: quote.platformFee + quote.reviewFee, worker };
+  const price = budgetWithin(paid - market);
+  // A market brief is posted in person, so its price has to meet the in-person minimum.
+  if (price === null || price < minimumPrice("in_person")) return null;
+  const quote = quoteFees(price);
+  return { paid, market, fees: quote.serviceFee + quote.processingFee, price, worker: quote.budget };
 }
 
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -181,7 +185,7 @@ export function createMarketBridge(options: MarketBridgeOptions) {
       return close(job, "This hire's price doesn't cover a worker's pay and the fees. Hire again at the listed price.", "price too low");
     }
     try {
-      const { task } = await desk.postTask(caller, taskFromBrief(brief, { budget: split.worker, deadline }));
+      const { task } = await desk.postTask(caller, taskFromBrief(brief, { budget: split.price, deadline }));
       await store.update(id, { taskId: task.id });
     } catch (error) {
       if (!(error instanceof DeskError)) throw error;
@@ -262,7 +266,7 @@ export function createMarketBridge(options: MarketBridgeOptions) {
     switch (task.status) {
       case "awaiting_funding":
         if (job.state === "posted") {
-          await fund(job, task.id, task.budget + task.platformFee + task.reviewFee);
+          await fund(job, task.id, task.budget + task.platformFee + task.reviewFee + task.processingFee);
           report.funded++;
         }
         return;

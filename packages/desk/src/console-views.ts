@@ -166,7 +166,7 @@ export function consoleViews(db: Database, now: () => Date) {
           platformFee: task.platformFee,
           reviewFee: task.reviewFee,
           /** GMV counts a task's full total once it is funded. */
-          gmv: seen.has("fund") ? task.budget + task.platformFee + task.reviewFee : 0,
+          gmv: seen.has("fund") ? task.budget + task.platformFee + task.reviewFee + task.processingFee : 0,
           funded: seen.has("fund"),
           verdict: verdict ? (verdict.pass ? "pass" : "fail") : "",
           passed: verdict?.pass === true,

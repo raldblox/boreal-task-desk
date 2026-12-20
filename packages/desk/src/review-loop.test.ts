@@ -1,3 +1,4 @@
+import { taskTotal } from "./money";
 import type { Reviewer, ReviewResult, ScreenResult } from "@boreal/brain";
 import { agents, asc, type Database, eq, owners, taskEvents, workers } from "@boreal/db";
 import { createTestDb } from "@boreal/db/testing";
@@ -46,13 +47,13 @@ async function postTask() {
 /** Posted and funded: only funded tasks are screened. */
 async function fundedTask() {
   const task = await postTask();
-  await desk.fundTask(requester, task.id, { txHash: `t-${task.id}`, amount: task.budget + task.platformFee + task.reviewFee });
+  await desk.fundTask(requester, task.id, { txHash: `t-${task.id}`, amount: taskTotal(task) });
   return task;
 }
 
 async function submittedTask() {
   const task = await postTask();
-  await desk.fundTask(requester, task.id, { txHash: "t", amount: task.budget + task.platformFee + task.reviewFee });
+  await desk.fundTask(requester, task.id, { txHash: "t", amount: taskTotal(task) });
   await desk.screenTask(AI_REVIEWER, task.id, { outcome: "ok" });
   await desk.claimTask(worker, task.id);
   await desk.submitResult(worker, task.id, { fileUrls: [`submissions/${task.id}/a.jpg`] });

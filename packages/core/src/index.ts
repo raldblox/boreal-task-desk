@@ -6,3 +6,4 @@ export * from "./network";
 export * from "./addons";
 export * from "./capture";
 export * from "./kind";
+export * from "./templates";

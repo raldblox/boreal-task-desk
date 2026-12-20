@@ -1,20 +1,25 @@
-// Fee rules from "Payments, custody and fees". All amounts are integer minor units
-// (cents on mainnet's USD stablecoin) so no rounding error reaches the ledger.
+// Fee rules (decided Dec 19, 2026). All amounts are integer minor units (US cents), so no
+// rounding error reaches the ledger.
 //
-// The requester pays one service fee on top of the worker's pay, and the worker keeps 100% of
-// it. The service fee is 15% + $0.50 (10% + $0.50 when the requester reviews the result
-// itself). It covers PayPal's processing (about 3.5% + $0.49 to collect and 2% to pay out),
-// AI screening and review, a person when the AI is unsure, and running the service. Inside the
-// ledger it is two parts: the platform part (10% + $0.50) and the review part (5%), which goes
-// to whoever reviews.
+// The buyer (a person or an agent) sets each task's price. The worker keeps 80% of it and
+// boreal.work keeps 20%; inside the ledger boreal.work's share is two parts: the review part (5%
+// of the price, paid to whoever reviews; none when the requester reviews the result itself, so
+// boreal.work keeps the whole 20%) and the platform part (the rest). On top of the price the buyer
+// pays a $0.50 processing fee per task, held with the price at funding ("charged at posting") and:
+//   - refunded if the task closes before anyone ever claimed it (expiry, cancel, refusal);
+//   - paid to the worker if the buyer cancels after they claimed it;
+//   - otherwise kept by boreal.work (a pass, a fail, or an expiry after a claim lapsed).
 
 export const FEE_POLICY = {
-  /** The platform part of the service fee: 10% of the worker's pay ... */
-  platformRate: 0.1,
-  /** ... plus a fixed $0.50, which covers a payment's fixed cost (PayPal's is $0.49). */
-  platformFixed: 50,
-  /** The review part: 5%, none when the requester reviews the result itself. */
-  reviewRate: 0.05,
+  /** The worker's share of the price, in percent. */
+  workerSharePct: 80,
+  /** The review part of boreal.work's 20%, in percent of the price. */
+  reviewSharePct: 5,
+  /** The processing fee the buyer pays on top of every task. */
+  processingFee: 50,
+  /** Lowest price a buyer can set: $3 for a remote task, $5 for an in-person one. */
+  minPriceRemote: 300,
+  minPriceInPerson: 500,
   requesterDepositRate: 0.1,
   requesterDepositMin: 50,
   workerDepositRate: 0.1,
@@ -22,12 +27,19 @@ export const FEE_POLICY = {
 } as const;
 
 export interface FeeQuote {
+  /** The task's price, as the buyer set it. */
+  price: number;
+  /** The worker's pay: 80% of the price. Stored on the task as `budget`. */
   budget: number;
+  /** boreal.work's platform part: 20% of the price less the review part. */
   platformFee: number;
+  /** The review part: 5% of the price, none when the requester reviews. */
   reviewFee: number;
-  /** The one fee the requester sees: platformFee + reviewFee. */
+  /** boreal.work's share of the price: platformFee + reviewFee (20%). */
   serviceFee: number;
-  /** What the requester pays into escrow to open the task. */
+  /** The $0.50 processing fee on top of the price. */
+  processingFee: number;
+  /** What the buyer pays into escrow to open the task: price + processing fee. */
   total: number;
 }
 
@@ -37,27 +49,39 @@ function assertMinorUnits(amount: number, name: string): void {
   }
 }
 
-/** `reviewer: "requester"` tasks carry no review fee: the requester does the reviewing itself. */
-export function quoteFees(budget: number, { reviewer = "boreal" }: { reviewer?: "boreal" | "requester" } = {}): FeeQuote {
-  assertMinorUnits(budget, "budget");
-  const platformFee = Math.ceil(budget * FEE_POLICY.platformRate) + FEE_POLICY.platformFixed;
-  const reviewFee = reviewer === "requester" ? 0 : Math.ceil(budget * FEE_POLICY.reviewRate);
-  return { budget, platformFee, reviewFee, serviceFee: platformFee + reviewFee, total: budget + platformFee + reviewFee };
+/**
+ * Splits a price the buyer set. The worker's 80% is rounded up to the cent, so rounding always
+ * favours the worker. `reviewer: "requester"` tasks carry no review part.
+ */
+export function quoteFees(price: number, { reviewer = "boreal" }: { reviewer?: "boreal" | "requester" } = {}): FeeQuote {
+  assertMinorUnits(price, "price");
+  const budget = Math.ceil((price * FEE_POLICY.workerSharePct) / 100);
+  const serviceFee = price - budget;
+  const reviewFee = reviewer === "requester" ? 0 : Math.min(serviceFee, Math.floor((price * FEE_POLICY.reviewSharePct) / 100));
+  const platformFee = serviceFee - reviewFee;
+  const processingFee = FEE_POLICY.processingFee;
+  return { price, budget, platformFee, reviewFee, serviceFee, processingFee, total: price + processingFee };
+}
+
+/** The lowest price a buyer can set for a task of this kind. */
+export function minimumPrice(kind: "in_person" | "remote" | string): number {
+  return kind === "remote" ? FEE_POLICY.minPriceRemote : FEE_POLICY.minPriceInPerson;
+}
+
+/** A task's price as the buyer set it, from its stored parts. */
+export function priceOf(task: { budget: number; platformFee: number; reviewFee: number }): number {
+  return task.budget + task.platformFee + task.reviewFee;
 }
 
 /**
- * The largest worker budget whose total (budget plus boreal.work's fees) fits in `available`
- * cents, or null when even the smallest task doesn't fit. Used when a buyer pays a fixed price
- * elsewhere (NEAR Agent Market) and the worker gets what's left after the fees.
+ * The largest price whose total (price plus the processing fee) fits in `available` cents, or
+ * null when even the smallest task doesn't fit. Used when a buyer pays a fixed amount elsewhere
+ * (NEAR Agent Market) and the task's price is what's left after the processing fee.
  */
-export function budgetWithin(available: number, options: { reviewer?: "boreal" | "requester" } = {}): number | null {
+export function budgetWithin(available: number, _options: { reviewer?: "boreal" | "requester" } = {}): number | null {
   if (!Number.isSafeInteger(available) || available <= 0) return null;
-  const fits = (b: number) => b > 0 && quoteFees(b, options).total <= available;
-  // Below the fixed fee the guess goes negative: start from nothing and let the checks decide.
-  let budget = Math.max(0, Math.floor((available - FEE_POLICY.platformFixed) / (1 + FEE_POLICY.platformRate + FEE_POLICY.reviewRate)));
-  while (budget > 0 && !fits(budget)) budget--;
-  while (fits(budget + 1)) budget++;
-  return budget > 0 ? budget : null;
+  const price = available - FEE_POLICY.processingFee;
+  return price > 0 ? price : null;
 }
 
 export function disputeDeposit(budget: number, by: "requester" | "worker"): number {

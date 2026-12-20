@@ -145,7 +145,7 @@ describe("the PayPal-only configuration", () => {
     expect(paypal.authorizations.get(funded.fundingHold!)?.status).toBe("CAPTURED");
     expect(await desk.drainOutbox()).toMatchObject({ sent: 2, failed: 0 });
     expect(paypal.payouts.map((p) => [p.receiver, p.value])).toEqual([
-      ["person2@example.com", "30.00"],
+      ["person2@example.com", "24.00"],
       ["reviews@boreal.example", (quote.reviewFee / 100).toFixed(2)],
     ]);
     const entries = await db.select().from(ledgerEntries).where(eq(ledgerEntries.taskId, task.id));
