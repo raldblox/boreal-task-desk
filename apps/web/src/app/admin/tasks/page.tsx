@@ -6,9 +6,10 @@ import { LiveBadge, Mono, shortId, StatusBadge, Table } from "@/components/admin
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadingPanel } from "@/components/loader";
-import { usd, when } from "@/lib/format";
+import { usd } from "@/lib/format";
 import { requireAdmin } from "@/server/admin";
 import { getDesk } from "@/server/desk";
+import { When } from "@/components/when";
 
 type Search = { q?: string; status?: string; money?: string };
 
@@ -66,7 +67,7 @@ async function Results({ searchParams }: { searchParams: Promise<Search> }) {
             <td className="whitespace-nowrap">
               {task.paymentRail ?? "—"} <LiveBadge test={task.test} />
             </td>
-            <td className="text-xs whitespace-nowrap">{when(task.createdAt)}</td>
+            <td className="text-xs whitespace-nowrap"><When date={task.createdAt} /></td>
           </tr>
         ))}
       </Table>

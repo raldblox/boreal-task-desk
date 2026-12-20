@@ -9,8 +9,9 @@ import { Container, PageHero, Panel } from "@/components/page";
 import { LoadingPanel } from "@/components/loader";
 import { TxLink } from "@/components/tx-link";
 import { buttonVariants } from "@/components/ui/button";
-import { money, when } from "@/lib/format";
+import { money } from "@/lib/format";
 import { getDesk } from "@/server/desk";
+import { When } from "@/components/when";
 
 export const metadata: Metadata = {
   title: "Accountability record",
@@ -105,7 +106,7 @@ async function Record({ params }: Props) {
         <Row label="Pay">
           {money(r.task.amounts.budget)} to the worker, {money(r.task.amounts.platformFee)} platform fee, {money(r.task.amounts.reviewFee)} review fee
         </Row>
-        <Row label="Posted">{when(new Date(r.task.postedAt))} · rulebook v{r.task.rulebookVersion}</Row>
+        <Row label="Posted"><When date={new Date(r.task.postedAt)} /> · rulebook v{r.task.rulebookVersion}</Row>
         <Row label="Outcome">{r.outcome.replace("_", " ")}</Row>
       </Block>
 
@@ -117,7 +118,7 @@ async function Record({ params }: Props) {
               {registry.state === "verified" ? "Verified by Concordium" : "Badge lapsed"} · badge {mono(registry.badge)} ({registry.standard} {registry.contract}, {registry.network})
               {registry.lastCheck && (
                 <span className="block text-sm text-muted-foreground">
-                  Last checked {when(new Date(registry.lastCheck.at))}: {registry.lastCheck.outcome} ({registry.lastCheck.registryStatus ?? "no status"})
+                  Last checked <When date={new Date(registry.lastCheck.at)} />: {registry.lastCheck.outcome} ({registry.lastCheck.registryStatus ?? "no status"})
                 </span>
               )}
             </>
@@ -136,7 +137,7 @@ async function Record({ params }: Props) {
         <Row label="Funding">
           {r.funding ? (
             <>
-              {r.funding.amount !== null ? money(r.funding.amount) : ""} on {r.funding.rail ?? "test money"}, {when(new Date(r.funding.at))} <TxLink href={r.funding.explorer} />
+              {r.funding.amount !== null ? money(r.funding.amount) : ""} on {r.funding.rail ?? "test money"}, <When date={new Date(r.funding.at)} /> <TxLink href={r.funding.explorer} />
             </>
           ) : (
             "Not funded"
@@ -179,7 +180,7 @@ async function Record({ params }: Props) {
           const anchor = data.integrity.anchors.find((a) => a.eventHash === e.hash);
           return (
             <Row key={e.hash} label={`${i + 1}. ${e.type.replaceAll("_", " ")}`}>
-              {mono(e.hash)} <span className="text-xs text-muted-foreground">{when(new Date(e.at))} · {e.actor}</span> {anchor?.explorer && <TxLink href={anchor.explorer}>anchor</TxLink>}
+              {mono(e.hash)} <span className="text-xs text-muted-foreground"><When date={new Date(e.at)} /> · {e.actor}</span> {anchor?.explorer && <TxLink href={anchor.explorer}>anchor</TxLink>}
             </Row>
           );
         })}

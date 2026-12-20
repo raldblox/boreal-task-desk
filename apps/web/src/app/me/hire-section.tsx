@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { SITE } from "@/content/agent-guide";
 import { money, when } from "@/lib/format";
 import { getDesk } from "@/server/desk";
+import { When } from "@/components/when";
 
 // My account → Team: tasks offered to you, invitations into teams, your public profile and
 // whether posters may invite you back.
@@ -31,7 +32,7 @@ export async function HireWaiting({ workerId }: { workerId: string }) {
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <p className="line-clamp-1 text-sm">{task.description}</p>
                     <p className="text-xs text-muted-foreground">
-                      Due {when(task.deadline)} ·{" "}
+                      Due <When date={task.deadline} /> ·{" "}
                       {task.status === "open"
                         ? `Accept by ${when(task.offerAnswerBy ?? task.deadline)}`
                         : "Being checked; you'll have 48 hours to accept once it's open"}
@@ -57,7 +58,7 @@ export async function HireWaiting({ workerId }: { workerId: string }) {
                   <div className="flex flex-col gap-1">
                     <p className="font-semibold">{invite.team}</p>
                     <p className="text-xs text-muted-foreground">
-                      {invite.fromTask ? `After your task: ${invite.fromTask.description.slice(0, 90)}` : "They found your public profile"} · Open until {when(invite.expiresAt)}
+                      {invite.fromTask ? `After your task: ${invite.fromTask.description.slice(0, 90)}` : "They found your public profile"} · Open until <When date={invite.expiresAt} />
                     </p>
                   </div>
                   <div className="flex flex-wrap items-end gap-3">

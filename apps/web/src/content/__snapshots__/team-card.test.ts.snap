@@ -1,13 +1,13 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`team agent cards > keeps version 1.1.0's bytes stable 1`] = `
+exports[`team agent cards > keeps version 1.2.0's bytes stable 1`] = `
 {
   "hashes": {
-    "dispute-panelist": "6a294640bbdb740040d11a1d059bf0e0664cbb5c701d05a0badac67ec80181ae",
-    "reviewer": "154470542d033b37217691ad09559a76f543850bae48030344cfe987524839bd",
-    "screener": "25e938e5dab2bd630506c31bde51c949b098fd10423fa709b787da115e39ebc1",
+    "dispute-panelist": "7a8c76c0d2a833950d9eb87ab17e1ba240d16612b1bd746fb8311aac89b9705f",
+    "reviewer": "21ab6e94ba3714c49a5cecf98e5d4ad293421bf053e19212ceabedff6b9d7283",
+    "screener": "76e889935ddfe0636adc21120b2de544a12bbef222fe955a1a7037f7cf3d20b0",
   },
-  "rules": "6ee6b1f7c3f71bb9fb28a492f59e008633ee7b1e02efaa6ea3211bc0e09aa92d",
-  "version": "1.1.0",
+  "rules": "5761d9c69bf9d9f5cf0fa6c9bfa1cffed81eeede7b7939b280fba5f272007bbe",
+  "version": "1.2.0",
 }
 `;

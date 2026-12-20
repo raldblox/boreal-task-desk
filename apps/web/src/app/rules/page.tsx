@@ -23,6 +23,7 @@ const GROUPS: { prefix: string; stage: Rule["stage"]; icon: typeof Gavel; title:
   { prefix: "R4", stage: "review", icon: ShieldCheck, title: "R4 · Completeness and accuracy", who: "Checked on every result, one check at a time." },
   { prefix: "R5", stage: "reviewer", icon: Scale, title: "R5 · The reviewer's own rules", who: "Rules the reviewer must follow, whether it's boreal.work's AI or the person who posted the task. Breaking one voids or overturns the verdict." },
   { prefix: "R6", stage: "dispute", icon: Gavel, title: "R6 · Disputes", who: "When either side disagrees with a verdict. A panel of two decides: boreal.work's AI reviewer votes, then a person decides, and the person's verdict stands." },
+  { prefix: "R7", stage: "conduct", icon: Scale, title: "R7 · Claiming fairly", who: "Checked by the desk when a worker claims a task, so a claim holds a task only for someone who means to do it." },
 ];
 
 const SEVERITY: Record<Severity, { label: string; tone: string; meaning: string }> = {

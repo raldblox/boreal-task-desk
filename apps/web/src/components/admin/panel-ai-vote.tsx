@@ -1,6 +1,6 @@
 import { RuleRefs } from "@/components/rule-refs";
-import { when } from "@/lib/format";
 import { getDesk } from "@/server/desk";
+import { When } from "@/components/when";
 
 /**
  * The AI's vote as the dispute panel's other member, shown to the person who decides (R6.3).
@@ -33,7 +33,7 @@ export async function PanelAiVote({ taskId }: { taskId: string }) {
             {" · "}
           </>
         )}
-        {vote.model ?? "no model"} · {when(vote.at)}
+        {vote.model ?? "no model"} · <When date={vote.at} />
       </p>
     </div>
   );

@@ -5,9 +5,10 @@ import { AdminForm } from "@/components/admin/admin-form";
 import { Mono, Table } from "@/components/admin/parts";
 import { Badge } from "@/components/ui/badge";
 import { LoadingPanel } from "@/components/loader";
-import { attributeLabel, usd, when } from "@/lib/format";
+import { attributeLabel, usd } from "@/lib/format";
 import { requireAdmin } from "@/server/admin";
 import { getDesk } from "@/server/desk";
+import { When } from "@/components/when";
 
 async function Workers() {
   await requireAdmin();
@@ -43,7 +44,7 @@ async function Workers() {
             {w.passed} / {w.failed}
           </td>
           <td className="tabular-nums">{usd(w.earned)}</td>
-          <td className="text-xs whitespace-nowrap">{when(w.createdAt)}</td>
+          <td className="text-xs whitespace-nowrap"><When date={w.createdAt} /></td>
         </tr>
       ))}
     </Table>

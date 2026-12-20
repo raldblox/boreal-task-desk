@@ -71,7 +71,7 @@ Seeded on 2026-11-12. The Hermes catalog review (NousResearch/hermes-agent#15309
 - An alert when the agent reaches 80% of its daily limit, and when funding is refused.
 - Pick a channel (email to the PayPal-verified address is the obvious first one) and record the decision.
 
-**Status:** open, waiting on the owner (email provider). Briefed with RS-17 in [`docs/briefs/owner-controls.md`](briefs/owner-controls.md).
+**Status:** partly done on `launch/dec-20` (2026-12-20): Resend is the provider; worker emails (pass, fail, paid) and buyer emails (submitted, expired) go through the outbox once `RESEND_API_KEY` and `EMAIL_FROM` are set. Telling owners when their agent spends is still open. Briefed with RS-17 in [`docs/briefs/owner-controls.md`](briefs/owner-controls.md).
 
 ### RS-4 · wrong design · business · S1 — A self-reviewed pass pays out at once, which makes collusion cheap
 
@@ -88,7 +88,7 @@ Seeded on 2026-11-12. The Hermes catalog review (NousResearch/hermes-agent#15309
 - Collusion signals go to `/admin`: the same worker passed repeatedly by the same agent or owner, accounts sharing identity or payout details, self-reviewed tasks with near-instant passes, and requesters whose fails a panel keeps overturning.
 - Rulebook and spec changes must stay in sync with `packages/brain/src/rulebook.ts`.
 
-**Status:** open, by the owner's decision of 2026-11-12: a pass the requester gives or accepts releases the worker's pay at once, with no hold. What remains is making abuse visible: collusion signals in `/admin` (the same worker passed again and again by one owner's agents, near-instant self-review passes, requesters whose fails a panel overturns). Not built.
+**Status:** mostly done on `launch/dec-20` (2026-12-20). Self-review still pays at once, now capped at $50 a day per requester-worker pair (past it a pass goes to boreal.work's reviewers, R5.10); collusion warning flags show on `/admin/flags` (repeat pairs, passes under 2 minutes after the result, overturned fails, a buyer and worker sharing a PayPal email) and alert Telegram, blocking no one. Left: shared sign-in IP hashes, which need a decision on storing a salted IP hash per sign-in.
 
 ### RS-20 · defect · business · S1 (NEAR and Concordium add-ons) — Money sent to escrow for a task that then isn't funded has no way back
 
@@ -121,7 +121,7 @@ Seeded on 2026-11-12. The Hermes catalog review (NousResearch/hermes-agent#15309
 
 **Fix:** one notification path through the outbox (same transaction as the state change), email first: to workers on verdict, dispute decision and payout sent or failed; to posters on a submission to review; to operators on a new human-queue item. Same channel decision as RS-3.
 
-**Status:** open, waiting on the owner (email provider, with RS-3).
+**Status:** partly done on `launch/dec-20` (2026-12-20): workers get emails on pass, fail and payout (Resend), and browser push once the VAPID keys are set. Left: dispute decisions to workers by email, and owner spend notices (RS-3).
 
 ### RS-18 · gap · workers · S2 — A dispute nobody decides holds the money with no time limit
 
@@ -145,7 +145,7 @@ Seeded on 2026-11-12. The Hermes catalog review (NousResearch/hermes-agent#15309
 
 **Fix:** an operator alert channel (a webhook URL in the environment is enough to start) fired from the tick when: a rail is paused, an outbox row has failed 5 times, a transfer is `failed`, or the human queue or a dispute is older than 24 hours. Part of [`durable-work.md`](briefs/durable-work.md).
 
-**Status:** open, waiting on the owner (where alerts go).
+**Status:** done on `launch/dec-20` (2026-12-20), once `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set: a payout, refund, capture or release that fails its first try, a new dispute, a buyer pause and each new warning flag send one Telegram message with an `/admin` link. Without the keys they are skipped and logged.
 
 ### RS-21 · gap · production, market · S2 — No rate limits on agent keys or the worker API
 
@@ -161,7 +161,7 @@ Seeded on 2026-11-12. The Hermes catalog review (NousResearch/hermes-agent#15309
 
 **Fix:** count a worker's expired claims in the last 7 days; after three, a cooling-off period before the next claim, and never the same task twice after letting it expire. Needs a rulebook line.
 
-**Status:** open.
+**Status:** done on `launch/dec-20` (2026-12-20): after 3 expired claims in 7 days a worker waits 24 hours to claim again, and can never reclaim a task they let expire (R7.1).
 
 ### RS-23 · wrong design · business · S3 — Policy that is written down and never enforced
 
@@ -169,7 +169,7 @@ Seeded on 2026-11-12. The Hermes catalog review (NousResearch/hermes-agent#15309
 
 **Fix:** for each, either enforce it or delete it; the spec says which were meant. Free disputes are right for workers; a requester who keeps losing disputes should be paused (RS-4).
 
-**Status:** open, waiting on the owner (which of these the spec still wants).
+**Status:** partly done on `launch/dec-20` (2026-12-20): the lost-disputes pause is enforced for requesters (3 lost in 30 days pauses posting, funding and self-review until an admin lifts it on `/admin/flags`; R6.4). The dispute deposit and new-worker claim limit are still written down and not enforced.
 
 ### RS-24 · defect · production · S3 (add-ons) — A chain rail with no operating account retries its fee payout forever
 

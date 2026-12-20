@@ -4,7 +4,7 @@
 const isVideo = (path: string) => /\.(webm|mp4)$/i.test(path);
 
 export function SubmissionFiles({ paths, label = "The submitted photo" }: { paths: readonly string[]; label?: string }) {
-  let photo = 0;
+  const photos = paths.filter((p) => !p.endsWith(".pdf") && !isVideo(p));
   return (
     <>
       {paths.map((path) => {
@@ -23,7 +23,7 @@ export function SubmissionFiles({ paths, label = "The submitted photo" }: { path
             </video>
           );
         }
-        photo += 1;
+        const photo = photos.indexOf(path) + 1;
         return (
           // eslint-disable-next-line @next/next/no-img-element -- private files are served by our own route
           <img key={path} src={src} alt={`${label} ${photo}`} className="max-h-[28rem] w-full rounded-xl border object-contain" />

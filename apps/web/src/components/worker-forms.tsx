@@ -122,9 +122,9 @@ function VideoRecorder({ value, onChange }: { value: Recorded | null; onChange: 
     const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 400_000, audioBitsPerSecond: 48_000 });
     const chunks: Blob[] = [];
     recorder.ondataavailable = (e) => e.data.size > 0 && chunks.push(e.data);
-    let timer: ReturnType<typeof setInterval> | undefined;
+    const ticking: { timer?: ReturnType<typeof setInterval> } = {};
     recorder.onstop = () => {
-      clearInterval(timer);
+      clearInterval(ticking.timer);
       stream.getTracks().forEach((t) => t.stop());
       if (live.current) live.current.srcObject = null;
       const blob = new Blob(chunks, { type: type.split(";")[0] });
@@ -136,7 +136,7 @@ function VideoRecorder({ value, onChange }: { value: Recorded | null; onChange: 
     setPhase("recording");
     recorder.start(1_000);
     const began = Date.now();
-    timer = setInterval(() => {
+    ticking.timer = setInterval(() => {
       const remaining = VIDEO_MAX_SECONDS - Math.floor((Date.now() - began) / 1_000);
       setLeft(Math.max(0, remaining));
       if (remaining <= 0) stopRef.current();

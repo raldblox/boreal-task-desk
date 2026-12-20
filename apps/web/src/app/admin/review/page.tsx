@@ -6,9 +6,10 @@ import { PanelAiVote } from "@/components/admin/panel-ai-vote";
 import { ReviewControls } from "@/components/admin/review-controls";
 import { Badge } from "@/components/ui/badge";
 import { LoadingPanel } from "@/components/loader";
-import { usd, when } from "@/lib/format";
+import { usd } from "@/lib/format";
 import { requireAdmin } from "@/server/admin";
 import { getDesk } from "@/server/desk";
+import { When } from "@/components/when";
 
 const STAGE: Record<string, string> = {
   posted: "Screen",
@@ -30,7 +31,7 @@ async function Queue() {
             <LiveBadge test={task.test} />
             {task.needsHuman && <Badge variant="destructive">flagged</Badge>}
             <span className="text-muted-foreground">
-              {usd(task.budget)} · waiting since {when(task.updatedAt)}
+              {usd(task.budget)} · waiting since <When date={task.updatedAt} />
             </span>
             <Link href={`/admin/tasks/${task.id}`} className="ml-auto hover:underline">
               <Mono>{shortId(task.id)}</Mono> details →

@@ -8,8 +8,9 @@ import { Suspense } from "react";
 import { HireAgain } from "@/components/hire-again";
 import { LoadingPanel } from "@/components/loader";
 import { BlockHeading, Container, Figure, PageHero, Panel } from "@/components/page";
-import { attributeLabel, when } from "@/lib/format";
+import { attributeLabel } from "@/lib/format";
 import { getDesk } from "@/server/desk";
+import { When } from "@/components/when";
 
 // A worker's public profile: only what boreal.work can prove from public tasks, each passed task
 // linked to its accountability record. It exists only while the worker has it switched on; it
@@ -76,7 +77,7 @@ async function Profile({ params }: Props) {
                   <p className="line-clamp-2 text-sm">{t.description}</p>
                   <p className="text-xs text-muted-foreground">
                     {TASK_KIND_LABEL[t.kind]}
-                    {t.area ? ` · ${t.area}` : ""} · Passed {when(t.passedAt)}
+                    {t.area ? ` · ${t.area}` : ""} · Passed <When date={t.passedAt} />
                   </p>
                 </Link>
               </li>

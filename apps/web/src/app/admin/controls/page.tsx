@@ -8,6 +8,7 @@ import { LoadingPanel } from "@/components/loader";
 import { when } from "@/lib/format";
 import { requireAdmin } from "@/server/admin";
 import { getDesk, paymentRails } from "@/server/desk";
+import { When } from "@/components/when";
 
 async function Outbox() {
   await requireAdmin();
@@ -31,7 +32,7 @@ async function Outbox() {
               ) : null}
             </td>
             <td className="tabular-nums">{o.attempts}</td>
-            <td className="text-xs whitespace-nowrap">{when(o.nextAttemptAt)}</td>
+            <td className="text-xs whitespace-nowrap"><When date={o.nextAttemptAt} /></td>
             <td className="max-w-72 text-xs text-destructive">{o.lastError ?? ""}</td>
             <td>
               {o.lastError && (
@@ -98,7 +99,7 @@ async function Audit() {
         const [kind, id] = (a.target ?? "").split(":");
         return (
           <tr key={a.id}>
-            <td className="text-xs whitespace-nowrap">{when(a.createdAt)}</td>
+            <td className="text-xs whitespace-nowrap"><When date={a.createdAt} /></td>
             <td>
               <Mono>{a.adminRef}</Mono>
             </td>

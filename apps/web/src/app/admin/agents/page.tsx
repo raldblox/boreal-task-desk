@@ -5,9 +5,10 @@ import { AdminForm } from "@/components/admin/admin-form";
 import { Mono, StatusBadge, Table } from "@/components/admin/parts";
 import { Badge } from "@/components/ui/badge";
 import { LoadingPanel } from "@/components/loader";
-import { usd, when } from "@/lib/format";
+import { usd } from "@/lib/format";
 import { requireAdmin } from "@/server/admin";
 import { getDesk } from "@/server/desk";
+import { When } from "@/components/when";
 
 async function Agents() {
   await requireAdmin();
@@ -23,7 +24,7 @@ async function Agents() {
             </p>
             {a.kind === "personal" ? <p className="text-xs text-muted-foreground">Posts on the website; no key</p> : <Mono>{a.registryId}</Mono>}
             <p className="text-xs text-muted-foreground">
-              {a.tasks} tasks · since {when(a.createdAt)}
+              {a.tasks} tasks · since <When date={a.createdAt} />
             </p>
           </td>
           <td>

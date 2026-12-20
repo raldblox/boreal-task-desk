@@ -22,14 +22,17 @@ export const money = (cents: number) => (SHOWS_CCD ? `${ccd(cents)} (≈ ${usd(c
 export const moneyParts = (cents: number): { main: string; aside: string | null } =>
   SHOWS_CCD ? { main: ccd(cents), aside: `≈ ${usd(cents)}` } : { main: usd(cents), aside: null };
 
-const dateTime = new Intl.DateTimeFormat("en-PH", {
-  timeZone: "Asia/Manila",
+const dateTime = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
   dateStyle: "medium",
   timeStyle: "short",
 });
 
-/** Dates show in Manila time, where Phase 0's workers are. */
-export const when = (date: Date | string) => `${dateTime.format(new Date(date))} PHT`;
+/**
+ * A date in words, in UTC, for text the server writes (messages, emails, attributes). On a page,
+ * use `<When date={…} />` instead: it shows the viewer's own time zone.
+ */
+export const when = (date: Date | string) => `${dateTime.format(new Date(date))} UTC`;
 
 const ATTRIBUTES: Record<string, string> = {
   age_over_18: "18 or older",

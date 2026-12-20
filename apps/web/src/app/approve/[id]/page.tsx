@@ -9,9 +9,10 @@ import { LoadingPanel } from "@/components/loader";
 import { OwnerActionForm } from "@/components/owner-agent-controls";
 import { Container, EmptyState, MoreLink, PageHero } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
-import { money, moneyParts, when } from "@/lib/format";
+import { money, moneyParts } from "@/lib/format";
 import { getDesk } from "@/server/desk";
 import { workerFromSession } from "@/server/session";
+import { When } from "@/components/when";
 
 export const metadata: Metadata = { title: "Approve a payment", robots: { index: false, follow: false } };
 
@@ -99,7 +100,7 @@ async function Approval({ params }: Props) {
             <p className="line-clamp-4 leading-relaxed">{task.description}</p>
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
               <span className="text-muted-foreground">
-                {money(task.budget)} to the worker · due {when(task.deadline)}
+                {money(task.budget)} to the worker · due <When date={task.deadline} />
               </span>
               <span className="font-medium tabular-nums">{money(task.total)} held</span>
             </div>
@@ -119,7 +120,7 @@ async function Approval({ params }: Props) {
             <OwnerActionForm action={decideApproval.bind(null, approval.id, "decline")} label="Decline" />
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            This request waits until {when(approval.expiresAt)}, then expires and nothing is held. If you decline, your agent can&apos;t ask again
+            This request waits until <When date={approval.expiresAt} />, then expires and nothing is held. If you decline, your agent can&apos;t ask again
             for these tasks. To stop being asked, set {approval.agent.name} to Pay on its own on My account → Agents.
           </p>
         </div>

@@ -1,10 +1,10 @@
-// boreal.work rulebook v2.3, as published in the spec's "Rulebook" tab and at /rules. Verdicts may
+// boreal.work rulebook v2.4, as published in the spec's "Rulebook" tab and at /rules. Verdicts may
 // cite only these IDs; the code rejects any other. IDs are permanent: a rule's meaning never
 // changes under the same ID (old verdicts cite them), new rules get new IDs.
 
-export const RULEBOOK_VERSION = "2.3";
+export const RULEBOOK_VERSION = "2.4";
 
-export type RuleStage = "screening" | "review" | "reviewer" | "dispute";
+export type RuleStage = "screening" | "review" | "reviewer" | "dispute" | "conduct";
 
 /**
  * How serious breaking a rule is. `critical`: refused or failed outright, and may cost the account.
@@ -52,6 +52,7 @@ export const RULES: readonly Rule[] = [
   { id: "R3.2", stage: "review", severity: "critical", outcome: "Fail; account removed if fraud is proven", text: "No reused, edited or staged evidence." },
   { id: "R3.3", stage: "review", severity: "major", outcome: "Fail", text: "Evidence must fit the task's place and time: signage, branch and surroundings consistent with the place named, and reported times within the claim.", example: "A count reported for 2:00–2:30 on a task claimed at 3:00 doesn't fit." },
   { id: "R3.4", stage: "review", severity: "major", outcome: "Fail", text: "A result must agree with itself and with its evidence: numbers add up, names and prices match what the photos show." },
+  { id: "R3.5", stage: "review", severity: "critical", outcome: "Fail; account removed if fraud is proven", text: "Work done for another platform, another task or another person is never handed in here, in whole or in part.", example: "A photo first sent for a job on another site fails, even if it shows the right shelf." },
 
   // R4: completeness and accuracy. Checked on every result, criterion by criterion.
   { id: "R4.1", stage: "review", severity: "major", outcome: "Fail", text: "A result must meet every acceptance criterion." },
@@ -71,11 +72,16 @@ export const RULES: readonly Rule[] = [
   { id: "R5.7", stage: "reviewer", severity: "protective", outcome: "Verdict void; task re-reviewed", text: "A fail says what was seen and what was missing, plainly enough that the worker could do it right next time." },
   { id: "R5.9", stage: "reviewer", severity: "protective", outcome: "Verdict overturned", text: "Where a task asks for a person's opinion or judgement, judge whether the answer has the form and reasons it asks for, never whether you agree with it." },
   { id: "R5.8", stage: "reviewer", severity: "protective", outcome: "The review passes to boreal.work's reviewers", text: "A requester who reviews its own task gives its verdict within 72 hours of the submission. After that boreal.work's reviewers decide, so a worker is never left waiting on a silent requester." },
+  { id: "R5.10", stage: "reviewer", severity: "protective", outcome: "The review passes to boreal.work's reviewers", text: "A requester's own passes to one worker pay out at most $50 in a day. A pass past that goes to boreal.work's reviewers, who confirm it before it pays; the requester is told why.", example: "Self-approved $49.99 pays at once; the next $0.02 to the same worker that day waits for a reviewer." },
 
   // R6: disputes.
   { id: "R6.1", stage: "dispute", severity: "protective", outcome: "Dispute not accepted", text: "A verdict can be disputed once per task, by either side, within 48 hours, with a reason. Once one side has disputed, the other can't." },
   { id: "R6.2", stage: "dispute", severity: "protective", outcome: "Extra evidence set aside", text: "The panel sees the reviewer's evidence plus a statement from each side; new evidence is allowed only to prove fraud." },
   { id: "R6.3", stage: "dispute", severity: "protective", outcome: "Decision void; the panel decides again", text: "The panel has two members: boreal.work's AI reviewer and a person. The AI votes first, and the person decides with its vote in front of them; when the two disagree, the person's verdict stands. The panel's decision is final." },
+  { id: "R6.4", stage: "dispute", severity: "protective", outcome: "Posting and self-review paused until boreal.work lifts it", text: "A requester that loses 3 disputes in 30 days is paused: it can't post, fund or review its own results until a person at boreal.work looks and lifts the pause. Its open tasks and the money held for them are untouched, and the requester is told why." },
+
+  // R7: fair conduct when claiming. Enforced by the desk when a worker claims a task.
+  { id: "R7.1", stage: "conduct", severity: "protective", outcome: "Claiming paused for 24 hours", text: "A claim reserves a task for others' sake too. A worker who lets 3 claims expire within 7 days waits 24 hours before claiming again, and can't claim again a task they let expire.", example: "Claiming three shops in a morning and going to none of them leaves those tasks closed to others; the wait stops it." },
 ];
 
 /** Which rule wins when two meet. */

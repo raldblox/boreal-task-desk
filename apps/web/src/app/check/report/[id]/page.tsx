@@ -77,7 +77,7 @@ async function Report({ params, searchParams }: Props) {
           {videos.map((path) => (
             <video key={path} controls playsInline preload="metadata" className="max-h-[32rem] w-full rounded-xl border bg-black">
               <source src={fileUrl(path)} type={types.get(path) || undefined} />
-              Your browser can't play this video.
+              Your browser can&apos;t play this video.
             </video>
           ))}
           <div className="grid gap-4 sm:grid-cols-2">

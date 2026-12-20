@@ -6,8 +6,9 @@ import Link from "next/link";
 
 import { PointMark } from "@/components/brand";
 import { Badge } from "@/components/ui/badge";
-import { attributeLabel, moneyParts, when, WORKER_STATUS } from "@/lib/format";
+import { attributeLabel, moneyParts, WORKER_STATUS } from "@/lib/format";
 import { RAIL_LABEL } from "@/lib/rails";
+import { When } from "@/components/when";
 
 const FORMAT = {
   photo: { icon: Camera, label: "Photo" },
@@ -79,7 +80,7 @@ export function TaskCard({
           <format.icon className="size-4" aria-hidden /> {format.label}
         </span>
         <span className="flex items-center gap-1.5">
-          <Clock className="size-4" aria-hidden /> Due {when(task.deadline)}
+          <Clock className="size-4" aria-hidden /> Due <When date={task.deadline} />
         </span>
         {postedBy && (
           <span className="flex items-center gap-1.5">

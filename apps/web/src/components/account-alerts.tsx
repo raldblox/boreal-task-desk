@@ -10,6 +10,7 @@ import { describeAlerts } from "@/lib/alerts";
 
 import { JobAlerts } from "./job-alerts";
 import { WorkAlertSwitches } from "./work-alert-switches";
+import { When } from "@/components/when";
 
 /** My account: the browsers this person gets job alerts in, each with a way to stop, and this browser's switch. */
 export async function AccountAlerts() {
@@ -27,7 +28,7 @@ export async function AccountAlerts() {
               <span className="flex flex-col gap-0.5">
                 <span className="text-sm font-medium">{a.browser ?? "A browser"}</span>
                 <span className="text-sm text-muted-foreground">
-                  {describeAlerts(a)}. On since {when(a.createdAt)}
+                  {describeAlerts(a)}. On since <When date={a.createdAt} />
                   {a.lastSentAt ? `, last alert ${when(a.lastSentAt)}` : ""}.
                 </span>
               </span>

@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { when } from "@/lib/format";
 import { requireAdmin } from "@/server/admin";
 import { getDesk } from "@/server/desk";
+import { When } from "@/components/when";
 
 const yesNo = (on: boolean) => (on ? <Badge>yes</Badge> : <Badge variant="destructive">no</Badge>);
 
@@ -31,7 +32,7 @@ async function Flags() {
           <td>{f.ownerId ? <Mono title={f.ownerId}>{shortId(f.ownerId)}</Mono> : "—"}</td>
           <td>{f.workerId ? <Mono title={f.workerId}>{shortId(f.workerId)}</Mono> : "—"}</td>
           <td className="max-w-64 text-xs text-muted-foreground">{detailText(f.details)}</td>
-          <td className="text-xs whitespace-nowrap">{when(f.createdAt)}</td>
+          <td className="text-xs whitespace-nowrap"><When date={f.createdAt} /></td>
           <td>
             <AdminForm
               action={dismissWarningFlag.bind(null, f.id)}

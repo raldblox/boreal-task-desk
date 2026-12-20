@@ -1,7 +1,6 @@
 import type { TaskStatus } from "@boreal/core";
 import { Check, X } from "lucide-react";
 
-import { when } from "@/lib/format";
 import {
   TIMELINE_STEPS,
   timelineEnd,
@@ -12,6 +11,7 @@ import {
   whoActsNext,
 } from "@/lib/task-timeline";
 import { cn } from "@/lib/utils";
+import { When } from "@/components/when";
 
 export { timelineSteps, whoActsNext, timelineEnd } from "@/lib/task-timeline";
 export type { TimelineViewpoint, TimelineReviewMode, TimelineStepKey } from "@/lib/task-timeline";
@@ -67,7 +67,7 @@ export function TaskTimeline({
                   {step.label}
                   <span className="sr-only"> ({STATE_WORD[step.state]})</span>
                 </span>
-                {at && <span className="text-[11px] text-muted-foreground">{when(at)}</span>}
+                {at && <span className="text-[11px] text-muted-foreground"><When date={at} /></span>}
               </span>
             </li>
           );

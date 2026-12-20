@@ -61,5 +61,5 @@ export const POLICY = {
   claimCoolOffMs: 24 * HOUR,
   /** Site checks: photos must be sent within this many metres of the place by default (decided Dec 19, 2026). */
   siteCheckRadiusM: 75,
-  rulebookVersion: "2.3",
+  rulebookVersion: "2.4",
 } as const;

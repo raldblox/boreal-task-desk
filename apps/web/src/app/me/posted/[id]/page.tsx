@@ -35,8 +35,10 @@ import { kickMonitorSoon } from "@/server/monitor";
 import { posterFromSession } from "@/server/poster";
 import { selfPaysWithConcordiumWallet, selfSteps, stepOf } from "@/server/posting";
 import { BOREAL_SHARE, PROCESSING_FEE, REVIEW_SHARE, SERVICE_FEE_COVERS, WORKER_SHARE } from "@/content/fees";
+import { StickyActionBar } from "@/components/sticky-action-bar";
 import { SubmissionFiles } from "@/components/submission-files";
 import { TaskTimeline } from "@/components/task-timeline";
+import { When } from "@/components/when";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ posted?: string; funded?: string; pair?: string }> };
 
@@ -201,7 +203,7 @@ async function NextStep({ task, requester }: { task: Task; requester: { role: "r
       return (
         <div className="flex flex-col gap-5">
           <p className="text-sm text-muted-foreground">
-            Paid and open to workers until {when(task.deadline)}. If nobody claims it by then, you get everything back.
+            Paid and open to workers until <When date={task.deadline} />. If nobody claims it by then, you get everything back.
           </p>
           <Cancel
             task={task}
@@ -327,9 +329,19 @@ async function PostedTask({ params, searchParams }: Props) {
   ]);
   const status = posterStatus(task);
   const step = stepOf(task.status);
+  // The one action a phone keeps in reach at the bottom of the screen, when there is one.
+  const barAction =
+    task.status === "awaiting_funding"
+      ? { label: "Pay", caption: "Held until the work passes" }
+      : task.status === "submitted" && task.reviewMode === "requester"
+        ? { label: "Review", caption: "The result is in" }
+        : task.status === "passed"
+          ? { label: "Accept", caption: "Passed review" }
+          : null;
 
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div className={`grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px] ${barAction ? "pb-24 lg:pb-0" : ""}`}>
+      {barAction && <StickyActionBar amount={moneyParts(taskTotal(task)).main} caption={barAction.caption} action={barAction.label} />}
       <aside className="flex flex-col gap-5 rounded-2xl border bg-card p-5 lg:sticky lg:top-20 lg:order-2">
         <div className="flex items-baseline justify-between gap-3">
           <p className="text-5xl font-light tracking-[-0.04em] tabular-nums">{moneyParts(taskTotal(task)).main}</p>
@@ -364,7 +376,7 @@ async function PostedTask({ params, searchParams }: Props) {
             <OnChain requester={poster.requester} task={task} />
           </Suspense>
         )}
-        <div className="border-t pt-5">
+        <div id="next-step" className="scroll-mt-24 border-t pt-5">
           <NextStep task={task} requester={poster.requester} />
         </div>
       </aside>
@@ -420,7 +432,7 @@ async function PostedTask({ params, searchParams }: Props) {
             </p>
           )}
           <p className="text-sm text-muted-foreground">
-            Posted {when(task.createdAt)} · deadline {when(task.deadline)}
+            Posted <When date={task.createdAt} /> · deadline <When date={task.deadline} />
           </p>
         </div>
 
@@ -452,7 +464,7 @@ async function PostedTask({ params, searchParams }: Props) {
             </h2>
             <p>{verdict.reasoning}</p>
             <p className="font-mono text-xs text-muted-foreground">
-              <RuleRefs ids={verdict.ruleIds} /> · {when(verdict.at)}
+              <RuleRefs ids={verdict.ruleIds} /> · <When date={verdict.at} />
             </p>
             <PrivateReviewNote review={verdict.privateReview} proof={proof} />
           </section>
@@ -462,7 +474,7 @@ async function PostedTask({ params, searchParams }: Props) {
           <section className="flex flex-col gap-3 rounded-2xl border bg-card p-5">
             <div>
               <h2 className="font-semibold">The worker&apos;s result</h2>
-              <p className="text-sm text-muted-foreground">{when(submission.createdAt)}</p>
+              <p className="text-sm text-muted-foreground"><When date={submission.createdAt} /></p>
             </div>
             <SubmissionFiles paths={submission.fileUrls} />
             {submission.text && <p className="whitespace-pre-wrap">{submission.text}</p>}

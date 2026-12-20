@@ -158,7 +158,7 @@ async function Checks() {
         <div>
           <p className="text-3xl font-light tracking-[-0.03em]">{HEADLINE[state]}</p>
           <p className="text-sm text-muted-foreground">
-            Checked {new Intl.DateTimeFormat("en-PH", { timeStyle: "medium", timeZone: "Asia/Manila" }).format(new Date())} (Manila)
+            Checked {new Intl.DateTimeFormat("en-GB", { timeStyle: "medium", timeZone: "UTC" }).format(new Date())} UTC
             {queue?.lastDoneAt ? ` · last payout or anchor sent ${ago(queue.lastDoneAt)}` : ""}
           </p>
         </div>

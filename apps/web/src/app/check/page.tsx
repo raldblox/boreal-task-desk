@@ -42,7 +42,7 @@ async function Order() {
     return (
       <div className="flex flex-col items-start gap-4 rounded-2xl border bg-card p-6">
         <p className="font-semibold">Ordering here needs PayPal</p>
-        <p className="text-sm text-muted-foreground">This site can't take payment on the website yet. Your AI agent can order a check for you instead.</p>
+        <p className="text-sm text-muted-foreground">This site can&apos;t take payment on the website yet. Your AI agent can order a check for you instead.</p>
         <Link href="/agents" className={buttonVariants()}>
           Set up your agent
         </Link>
@@ -68,7 +68,7 @@ async function Order() {
   if (profile?.testMode) {
     return (
       <Alert>
-        <AlertDescription>Test worker accounts can't order checks.</AlertDescription>
+        <AlertDescription>Test worker accounts can&apos;t order checks.</AlertDescription>
       </Alert>
     );
   }
@@ -80,7 +80,7 @@ async function Order() {
       {!verified && (
         <Alert>
           <AlertDescription>
-            Until you're verified, a task can cost up to ${(maxPrice / 100).toFixed(0)}. Verify on{" "}
+            Until you&apos;re verified, a task can cost up to ${(maxPrice / 100).toFixed(0)}. Verify on{" "}
             <Link href="/me" className="underline underline-offset-4">
               My account
             </Link>{" "}
@@ -135,7 +135,7 @@ export default function CheckPage() {
 
           <section className="flex flex-col gap-3">
             <h2 className="text-2xl font-light tracking-tight">What a check is not</h2>
-            <p>We check from public places: the street, a lobby, a shop counter. We don't enter private homes, photograph people, sign anything or pay anyone for you.</p>
+            <p>We check from public places: the street, a lobby, a shop counter. We don&apos;t enter private homes, photograph people, sign anything or pay anyone for you.</p>
             <p className="text-sm text-muted-foreground">An independent pilot, in beta.</p>
           </section>
         </div>

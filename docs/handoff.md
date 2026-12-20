@@ -10,6 +10,24 @@ Notes from the model doing deep technical work, for a cheaper model to carry out
 
 ## Open
 
+### 23. Launch (Dec 20) pages: check them on a phone and polish
+
+- **Where:** `/welcome` (`apps/web/src/app/welcome/page.tsx`), `/tasks/examples` and `ExampleTaskCard` (`apps/web/src/components/example-task-card.tsx`), `/guide/paypal-verification`, `/check` (`apps/web/src/app/check/`), the report `/check/report/[id]`, the post form (`apps/web/src/app/post/post-form.tsx`), the capture form (`SubmitForm` in `apps/web/src/components/worker-forms.tsx`), `TaskTimeline`, `StickyActionBar`, and the skeletons in `apps/web/src/components/skeletons.tsx`.
+- **What's wrong:** all were built on 2026-12-20 and checked only by typecheck and unit tests, not in a browser. The video recorder (MediaRecorder) and the EXIF read need a real phone (iPhone Safari and Android Chrome).
+- **Done looks like:** each page checked at 360 px and on desktop; the capture flow done end to end on testnet with a real phone (location, distance chip, 4 photos, a 15 s video, a failed upload resent); copy read against the plan's copy drafts.
+- **Must not change:** the price split comes only from `quoteFees`; nothing typed into the post or check form is sent to a map service (`lib/place.ts`); never "You keep 100%": the worker gets 80% of the price.
+
+### 24. Times in the viewer's time zone: the rest
+
+- **Where:** `<When date>` (`apps/web/src/components/when.tsx`) replaced `{when(…)}` on most pages. Left: `when()` inside template strings (now UTC), `apps/web/src/app/me/page.tsx` ("member since", still Manila; left alone because of uncommitted edits on main), `me/team-tab.tsx`, `teams/[id]/page.tsx`, `teams/[id]/tasks/[taskId]/page.tsx`, and the admin analytics and money console (operator views, still Manila days).
+- **Done looks like:** no page a worker or buyer sees names Manila or PHT.
+
+### 25. The post form: map pin and address search
+
+- **Where:** step 2 of `apps/web/src/app/post/post-form.tsx` and `apps/web/src/app/check/check-form.tsx`.
+- **What's wrong:** the plan asks for address search and a map pin; today it's "Use where I am now" plus a pasted map link, because `lib/place.ts` promises nothing typed leaves the site. A map needs a decision: a tile provider (OpenStreetMap tiles show only the pin's area) and whether address search may send the typed address to a geocoder.
+- **Done looks like:** the owner's decision written here, then a pin you can drag on a small map.
+
 ### 13. The copy pass: words, facts, terms and privacy
 
 - **Status:** pages 1-8 done (see the brief's Progress). Open: the owner's seven legal answers, and the pages the brief didn't cover.

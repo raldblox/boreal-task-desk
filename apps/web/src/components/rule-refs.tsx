@@ -5,7 +5,7 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/h
 // Rule codes on a verdict (R4.1, R3.2…), each a link to its place on /rules. Hovering one shows
 // the rule and what happens when it's broken; tapping it opens the rulebook at that rule.
 
-const STAGE = { screening: "Screening", review: "Review", reviewer: "The reviewer's own rules", dispute: "Disputes" } as const;
+const STAGE = { screening: "Screening", review: "Review", reviewer: "The reviewer's own rules", dispute: "Disputes", conduct: "Claiming" } as const;
 
 export function RuleRef({ id }: { id: string }) {
   const rule = ruleById(id);

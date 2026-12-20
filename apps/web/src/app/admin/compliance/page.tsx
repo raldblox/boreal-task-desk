@@ -5,9 +5,9 @@ import { Section, Table } from "@/components/admin/parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { when } from "@/lib/format";
 import { requireAdmin } from "@/server/admin";
 import { getDesk } from "@/server/desk";
+import { When } from "@/components/when";
 
 // Compliance: export every accountability record for a date range, and see who exported what.
 
@@ -21,7 +21,7 @@ async function PastExports() {
         const d = (r.detail ?? {}) as { format?: string; count?: number; sha256?: string };
         return (
           <tr key={r.id}>
-            <td className="text-xs whitespace-nowrap">{when(r.createdAt)}</td>
+            <td className="text-xs whitespace-nowrap"><When date={r.createdAt} /></td>
             <td className="font-mono text-xs">{r.adminRef.slice(0, 14)}…</td>
             <td className="text-xs">{r.target?.replace("records:", "")}</td>
             <td className="text-xs">

@@ -4,10 +4,11 @@ import { Suspense } from "react";
 import { AdminForm } from "@/components/admin/admin-form";
 import { LiveBadge, Mono, Section, shortId, StatusBadge, Table } from "@/components/admin/parts";
 import { LoadingPanel } from "@/components/loader";
-import { usd, when } from "@/lib/format";
+import { usd } from "@/lib/format";
 import { resendPayout, retryOutbox } from "@/app/admin/actions";
 import { requireAdmin } from "@/server/admin";
 import { getDesk } from "@/server/desk";
+import { When } from "@/components/when";
 
 const ACCOUNTS = [
   ["worker", "Paid to workers"],
@@ -107,7 +108,7 @@ async function Money() {
                 </td>
                 <td className="tabular-nums">{p.amount !== undefined ? usd(p.amount) : "—"}</td>
                 <td className="tabular-nums">{o.attempts}</td>
-                <td className="text-xs">{when(o.nextAttemptAt)}</td>
+                <td className="text-xs"><When date={o.nextAttemptAt} /></td>
                 <td className="max-w-64 text-xs text-destructive">{o.lastError ?? ""}</td>
                 <td>
                   {o.lastError && (
@@ -150,7 +151,7 @@ function EntryTable({ entries, empty, failures }: { entries: Entry[]; empty?: st
     <Table head={["When", "Task", "From → to", "Amount", "Status", "Rail", "Tx", ...(resend ? ["Why it failed", "Sent", "Action"] : [])]} empty={empty}>
       {entries.map((e) => (
         <tr key={e.id}>
-          <td className="text-xs whitespace-nowrap">{when(e.at)}</td>
+          <td className="text-xs whitespace-nowrap"><When date={e.at} /></td>
           <td>
             {e.taskId && (
               <Link href={`/admin/tasks/${e.taskId}`} className="hover:underline">

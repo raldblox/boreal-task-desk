@@ -9,7 +9,7 @@ const input = { description: "Photograph the shelf price.", acceptanceCriteria: 
 describe("rulebook", () => {
   it("gives every rule a unique ID, a stage that fits its group, and a severity", () => {
     expect(new Set(RULES.map((r) => r.id)).size).toBe(RULES.length);
-    const stageOf = { R1: "screening", R2: "screening", R3: "review", R4: "review", R5: "reviewer", R6: "dispute" } as const;
+    const stageOf = { R1: "screening", R2: "screening", R3: "review", R4: "review", R5: "reviewer", R6: "dispute", R7: "conduct" } as const;
     for (const rule of RULES) {
       expect(rule.stage).toBe(stageOf[rule.id.slice(0, 2) as keyof typeof stageOf]);
       expect(["critical", "major", "minor", "protective"]).toContain(rule.severity);

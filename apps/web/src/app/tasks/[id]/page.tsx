@@ -13,6 +13,7 @@ import { PointMark } from "@/components/brand";
 import { RelatedQuestions } from "@/components/related-questions";
 import { PrivateReviewNote } from "@/components/private-review";
 import { TxLink } from "@/components/tx-link";
+import { StickyActionBar } from "@/components/sticky-action-bar";
 import { SubmissionFiles } from "@/components/submission-files";
 import { TaskTimeline } from "@/components/task-timeline";
 import { Container, Fold, PAGE_TOP } from "@/components/page";
@@ -29,6 +30,7 @@ import { getDesk } from "@/server/desk";
 import { workerFromSession } from "@/server/session";
 import { getAddons } from "@/server/addons";
 import { EXPLORER, txUrl } from "@/server/explorer";
+import { When } from "@/components/when";
 
 function FindAnother() {
   return (
@@ -150,7 +152,7 @@ function NextStep({
       return (
         <div className="flex flex-col gap-6">
           {task.claimExpiresAt && (
-            <p className="text-sm text-muted-foreground">Submit by {when(task.claimExpiresAt)} or the task reopens.</p>
+            <p className="text-sm text-muted-foreground">Submit by <When date={task.claimExpiresAt} /> or the task reopens.</p>
           )}
           <SubmitForm
             action={submitResult.bind(null, task.id)}
@@ -220,7 +222,7 @@ function NextStep({
       return (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground">
-            You can dispute this until {when(windowEnds)}. A task has one dispute, for you or the requester, so once you
+            You can dispute this until <When date={windowEnds} />. A task has one dispute, for you or the requester, so once you
             send yours there is no other. A panel with a person on it decides, and its decision is final.
           </p>
           <DisputeForm action={disputeVerdict.bind(null, task.id)} />
@@ -327,13 +329,21 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
   const needsVerification =
     !!profile && profile.kind === "person" && !profile.testMode && !profile.paypalVerified && !profile.hasConcordium && !profile.hasConcordiumAccount;
   const status = WORKER_STATUS[task.status];
+  // The one action a phone keeps in reach at the bottom of the screen, when there is one.
+  const barAction =
+    task.status === "open" && mine?.id !== task.agentId
+      ? { label: "Claim", caption: "Yours if the result passes" }
+      : task.status === "claimed" && task.claimedBy === worker.workerId
+        ? { label: "Send result", caption: "Claimed by you" }
+        : null;
   const reviewBy = submission ? new Date(new Date(submission.createdAt).getTime() + POLICY.requesterReviewMs) : null;
 
   const verdictTitle =
     verdict?.by === "panel" ? "Panel decision" : task.reviewMode === "requester" ? "Requester verdict" : "Reviewer verdict";
 
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div className={`grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px] ${barAction ? "pb-24 lg:pb-0" : ""}`}>
+      {barAction && <StickyActionBar amount={moneyParts(task.budget).main} caption={barAction.caption} action={barAction.label} />}
       <aside className="flex flex-col gap-5 rounded-2xl border bg-card p-5 lg:sticky lg:top-20 lg:order-2">
         <div className="flex items-baseline justify-between gap-3">
           <p className="text-5xl font-light tracking-[-0.04em] tabular-nums text-primary">{moneyParts(task.budget).main}</p>
@@ -355,7 +365,7 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
             <TeamActionForm action={declineOffer.bind(null, task.id)} label="Decline" variant="outline" confirm="Decline this task? It closes, and the poster's money goes back to them." />
           </div>
         )}
-        <div className="border-t pt-5">
+        <div id="next-step" className="scroll-mt-24 border-t pt-5">
           <NextStep task={task} worker={worker} needsBadge={needsBadge} needsPayout={needsPayout} needsVerification={needsVerification} postedByMe={mine?.id === task.agentId} reviewBy={reviewBy} />
         </div>
       </aside>
@@ -428,7 +438,7 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
             </h2>
             <p>{verdict.reasoning}</p>
             <p className="font-mono text-xs text-muted-foreground">
-              <RuleRefs ids={verdict.ruleIds} /> · {when(verdict.at)}
+              <RuleRefs ids={verdict.ruleIds} /> · <When date={verdict.at} />
             </p>
             <PrivateReviewNote review={verdict.privateReview} proof={proof} />
           </section>
@@ -491,7 +501,7 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
           <section className="flex flex-col gap-3 rounded-2xl border bg-card p-5">
             <div>
               <h2 className="font-semibold">Your submission</h2>
-              <p className="text-sm text-muted-foreground">{when(submission.createdAt)}</p>
+              <p className="text-sm text-muted-foreground"><When date={submission.createdAt} /></p>
             </div>
             <SubmissionFiles paths={submission.fileUrls} label="Your photo" />
             {submission.text && <p className="whitespace-pre-wrap">{submission.text}</p>}

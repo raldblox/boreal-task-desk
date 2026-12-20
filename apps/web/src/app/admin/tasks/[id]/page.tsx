@@ -10,6 +10,7 @@ import { LoadingPanel } from "@/components/loader";
 import { attributeLabel, usd, when } from "@/lib/format";
 import { requireAdmin } from "@/server/admin";
 import { getDesk } from "@/server/desk";
+import { When } from "@/components/when";
 
 async function Detail({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
@@ -61,7 +62,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
           </div>
           <div>
             <dt className="text-muted-foreground">Deadline</dt>
-            <dd>{when(task.deadline)}</dd>
+            <dd><When date={task.deadline} /></dd>
           </div>
           <div>
             <dt className="text-muted-foreground">Result format</dt>
@@ -80,7 +81,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
       <Section title="Submission">
         {d.submission ? (
           <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 text-sm">
-            <p className="text-xs text-muted-foreground">{when(d.submission.createdAt)}</p>
+            <p className="text-xs text-muted-foreground"><When date={d.submission.createdAt} /></p>
             {d.submission.text && <p className="whitespace-pre-wrap">{d.submission.text}</p>}
             <div className="flex flex-wrap gap-3">
               {d.submission.fileUrls.map((path) => (
@@ -97,7 +98,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
         {d.verdict && (
           <div className="rounded-xl border bg-card p-4 text-sm">
             <p className="font-medium">
-              Standing verdict: {d.verdict.outcome} by the {d.verdict.by} · {when(d.verdict.at)}
+              Standing verdict: {d.verdict.outcome} by the {d.verdict.by} · <When date={d.verdict.at} />
             </p>
             {d.verdict.ruleIds.length > 0 && <p className="font-mono text-xs">{d.verdict.ruleIds.join(", ")}</p>}
             <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{d.verdict.reasoning}</p>
@@ -122,7 +123,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
               <td>
                 <Mono title={e.txHash ?? undefined}>{e.txHash ? `${e.txHash.slice(0, 18)}…` : "—"}</Mono>
               </td>
-              <td className="text-xs">{when(e.updatedAt)}</td>
+              <td className="text-xs"><When date={e.updatedAt} /></td>
             </tr>
           ))}
         </Table>
@@ -145,7 +146,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
         <Table head={["When", "Event", "Actor", "Details", "Hash"]}>
           {d.trail.map((e) => (
             <tr key={e.id}>
-              <td className="text-xs whitespace-nowrap">{when(e.at)}</td>
+              <td className="text-xs whitespace-nowrap"><When date={e.at} /></td>
               <td className="font-medium">{e.type}</td>
               <td>{e.actor}</td>
               <td className="max-w-96">
@@ -165,7 +166,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
           <Table head={["When", "Admin", "Action", "Reason", "Outcome"]}>
             {d.audit.map((a) => (
               <tr key={a.id}>
-                <td className="text-xs whitespace-nowrap">{when(a.createdAt)}</td>
+                <td className="text-xs whitespace-nowrap"><When date={a.createdAt} /></td>
                 <td>
                   <Mono>{a.adminRef}</Mono>
                 </td>

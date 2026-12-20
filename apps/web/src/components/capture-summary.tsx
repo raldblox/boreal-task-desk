@@ -1,7 +1,7 @@
 import type { CaptureFinding, CaptureRecord } from "@boreal/core";
 import { MapPin, ShieldAlert, ShieldCheck } from "lucide-react";
 
-import { when } from "@/lib/format";
+import { When } from "@/components/when";
 
 /**
  * What boreal.work recorded about how a result's files arrived: the challenge word, the time each
@@ -37,7 +37,7 @@ export function CaptureSummary({ capture, claimedAt }: { capture: { records: Cap
         )}
         {records.map((r, i) => (
           <li key={r.path} className="break-all">
-            File {i + 1}: received {when(new Date(r.receivedAt))}
+            File {i + 1}: received <When date={new Date(r.receivedAt)} />
             {claimedAt ? `, ${Math.max(0, Math.round((new Date(r.receivedAt).getTime() - claimedAt.getTime()) / 60_000))} min after the claim` : ""} · SHA-256{" "}
             <span className="font-mono text-xs">{r.sha256.slice(0, 16)}…</span>
           </li>

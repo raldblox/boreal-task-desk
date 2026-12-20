@@ -8,9 +8,9 @@ import { AdminForm } from "@/components/admin/admin-form";
 import { Section } from "@/components/admin/parts";
 import { LoadingPanel } from "@/components/loader";
 import { Badge } from "@/components/ui/badge";
-import { when } from "@/lib/format";
 import { requireAdmin } from "@/server/admin";
 import { getDesk } from "@/server/desk";
+import { When } from "@/components/when";
 
 // The contact form's messages (/contact). Reply by email from your own mail client, then close the
 // message with a note for the audit log. Closed messages are deleted a year after closing.
@@ -47,7 +47,7 @@ async function Messages({ status }: { status: "open" | "closed" }) {
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <Badge variant="outline">{TOPIC[m.topic] ?? m.topic}</Badge>
-              <span className="whitespace-nowrap">{when(m.createdAt)}</span>
+              <span className="whitespace-nowrap"><When date={m.createdAt} /></span>
             </div>
           </div>
           <p className="text-sm leading-relaxed whitespace-pre-wrap">{m.message}</p>
@@ -56,7 +56,7 @@ async function Messages({ status }: { status: "open" | "closed" }) {
               {m.source && <>Sent from {m.source}</>}
               {m.closedAt && (
                 <>
-                  {m.source ? " · " : ""}Closed {when(m.closedAt)} by {m.closedBy}
+                  {m.source ? " · " : ""}Closed <When date={m.closedAt} /> by {m.closedBy}
                 </>
               )}
             </p>
