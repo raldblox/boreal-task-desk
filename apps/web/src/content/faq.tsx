@@ -1,10 +1,10 @@
-import { FEE_POLICY, POLICY } from "@boreal/core";
+import { POLICY, quoteFees } from "@boreal/core";
 import { HIRE_LIMITS, TEAM_LIMITS } from "@boreal/desk";
 import Link from "next/link";
 
 import { RuleRef } from "@/components/rule-refs";
 import { CONTACT } from "@/content/contact";
-import { SERVICE_FEE, SERVICE_FEE_COVERS, SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
+import { BOREAL_SHARE, MINIMUM_PRICES, PROCESSING_FEE, REVIEW_SHARE, SERVICE_FEE_COVERS, WORKER_SHARE } from "@/content/fees";
 import { getAddons, verification } from "@/server/addons";
 import { paymentRails } from "@/server/desk";
 import { selfPay } from "@/server/posting";
@@ -29,11 +29,10 @@ const A = ({ href, children }: { href: string; children: React.ReactNode }) => (
   </Link>
 );
 
-/** A worked example of the fee: a task paying $10. */
+/** A worked example of the price: a $10 task. */
 function feeExample() {
-  const pay = 1_000;
-  const fee = Math.ceil(pay * FEE_POLICY.platformRate) + FEE_POLICY.platformFixed + Math.ceil(pay * FEE_POLICY.reviewRate);
-  return { pay: money(pay), fee: money(fee), total: money(pay + fee) };
+  const quote = quoteFees(1_000);
+  return { price: money(quote.price), pay: money(quote.budget), total: money(quote.total) };
 }
 
 export type QA = { id: string; q: string; a: React.ReactNode };
@@ -298,7 +297,7 @@ export function questions(): FaqSection[] {
         {
           id: "cost",
           q: "What does it cost?",
-          a: `The worker's pay plus one service fee: ${SERVICE_FEE}, or ${SERVICE_FEE_SELF_REVIEW} if you review the result yourself. For a task paying ${ex.pay}, you pay ${ex.total} and the worker gets the full ${ex.pay}. The fee covers ${SERVICE_FEE_COVERS}. No subscription, no seats, no minimum.`,
+          a: `You set the price, at least ${MINIMUM_PRICES}. The worker gets ${WORKER_SHARE} and boreal.work keeps ${BOREAL_SHARE}, which covers ${SERVICE_FEE_COVERS}. Each task adds a ${PROCESSING_FEE} processing fee. For a ${ex.price} task, you pay ${ex.total} and the worker gets ${ex.pay}. No subscription, no seats.`,
         },
         {
           id: "when-charged",
@@ -414,9 +413,9 @@ export function questions(): FaqSection[] {
           q: "What does the AI review cost, and is it worth it?",
           a: (
             <>
-              It adds {pct(FEE_POLICY.reviewRate)} of the pay to the fee: {SERVICE_FEE} instead of {SERVICE_FEE_SELF_REVIEW}. The safety check on
+              Nothing extra: it&apos;s part of boreal.work&apos;s {BOREAL_SHARE}, and the price is the same if you review it yourself. The safety check on
               every task is included either way. For that, each result is judged in minutes, by the same rules every time, with a person behind it.
-              You don&apos;t have to review it, and you can&apos;t forget to. If the review fails a result, you pay only that {pct(FEE_POLICY.reviewRate)}.
+              You don&apos;t have to review it, and you can&apos;t forget to. If the review fails a result, you pay only {REVIEW_SHARE} of the price and the {PROCESSING_FEE} processing fee.
             </>
           ),
         },

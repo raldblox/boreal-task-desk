@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { FEE_POLICY } from "@boreal/core";
+import { PROCESSING_FEE, REVIEW_SHARE } from "@/content/fees";
 import { DeskError } from "@boreal/desk";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -48,7 +48,6 @@ async function Approval({ params }: Props) {
   const decided = status === "approved" || status === "used";
   const failed = new Map((result?.failed ?? []).map((f) => [f.taskId, f.error]));
   const funded = new Set(result?.funded ?? []);
-  const reviewPart = `${Math.round(FEE_POLICY.reviewRate * 100)}%`;
 
   return (
     <div className="flex flex-col gap-8">
@@ -87,8 +86,8 @@ async function Approval({ params }: Props) {
           <li>PayPal holds the money on your account: authorized, not charged.</li>
           <li>Each task is charged only when its result passes.</li>
           <li>
-            Refused, expired or cancelled before a claim: released in full. Failed by boreal.work&apos;s reviewer: only the review part ({reviewPart}
-            of the pay) is kept.
+            Refused, expired or cancelled before a claim: released in full. Failed by boreal.work&apos;s reviewer: only the review part ({REVIEW_SHARE}
+            of the price) and the {PROCESSING_FEE} processing fee are kept.
           </li>
         </ul>
       )}

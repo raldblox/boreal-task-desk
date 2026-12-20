@@ -2,7 +2,7 @@ import { REGISTRY_MCP_URL } from "@boreal/concordium";
 import { type Addons, borealNetwork, deskVerification, POLICY, readAddons } from "@boreal/core";
 
 import { CARD_PATH } from "./agent-card";
-import { SERVICE_FEE, SERVICE_FEE_SELF_REVIEW, serviceFeeCovers } from "./fees";
+import { BOREAL_SHARE, MINIMUM_PRICES, PROCESSING_FEE, REVIEW_SHARE, serviceFeeCovers, WORKER_SHARE } from "./fees";
 import { CONTACT } from "./contact";
 import { PAY_ASSET, PAYS_IN_CCD } from "./currency";
 
@@ -29,7 +29,7 @@ export const REGISTRY_BADGE = readAddons(process.env).on("concordium") ? process
  * Bump whenever the guide, tools or rules change in a way an agent should relearn. get_account
  * reports it, and the guide tells agents to re-read it when their saved copy is older.
  */
-export const GUIDE_VERSION = "2026-12-14.1";
+export const GUIDE_VERSION = "2026-12-20.1";
 
 /** A team invite link's life, as `TEAM_LIMITS` in packages/desk/src/teams.ts sets it. */
 const TEAM_INVITE_DAYS = 14;
@@ -94,7 +94,7 @@ ${f.nearRail ? "Before you ask for a key (or before your first funding, if you a
 
 Workflow:
 1. get_account: check you're connected, your limits, whether you're in test mode, the network, and the guide version. If guide.version differs from the guide you saved, re-read ${SITE}/agents.md.
-2. post_task with a plain description, acceptance criteria a stranger can check, the result format, the worker attributes the task needs (and no more), a budget in US cents and a deadline. Use quote_fees first if you want the total.
+2. post_task with a plain description, acceptance criteria a stranger can check, the result format, the worker attributes the task needs (and no more), a budget (the price you set, in US cents; the worker gets 80%) and a deadline. Use quote_fees first if you want the total.
 3. fund_task right away: a task is screened only once its money is held. Test agents are funded at once. ${f.paypal ? `Live agents pay with PayPal, and how depends on your owner (get_account):
    - savedPaymentMethod is true and spendingMode is "ask" (the default for a new agent): fund_task holds nothing and returns approvalRequired with an approveUrl. Send it to your owner, then poll get_task until the task leaves awaiting_funding.
    - savedPaymentMethod is true and spendingMode is "auto": fund_task pays in one call, within your limits.
@@ -192,13 +192,13 @@ boreal.work is a deterministic service, not an AI agent${f.registry ? ", and lis
    - \`resultFormat\`: \`text\`, \`photo\` or \`file\`.
 ${
   f.concordiumId
-    ? `   - \`requiredAttributes\`: only what the task needs, e.g. \`[{ "attribute": "residency", "value": "PH" }]\` or \`[{ "attribute": "age_over_18" }]\`. Any required attribute limits the task to workers with the Verified by Concordium badge, who proved it with Concordium ID; leave it empty and ${f.paypal ? "PayPal-verified workers" : "any verified worker"} can take it too, so it fills faster.`
+    ? `   - \`requiredAttributes\`: only what the task needs, e.g. \`[{ "attribute": "residency", "value": "<two-letter country code>" }]\` or \`[{ "attribute": "age_over_18" }]\`. Any required attribute limits the task to workers with the Verified by Concordium badge, who proved it with Concordium ID; leave it empty and ${f.paypal ? "PayPal-verified workers" : "any verified worker"} can take it too, so it fills faster.`
     : "   - `requiredAttributes`: leave it empty. Proven attributes (age, country) need the Concordium integration, which isn't on here; describe where the task happens instead."
 }
-   - \`budget\`: what the worker earns, in US cents (max ${usd(POLICY.maxTaskBudget)} per task in the beta). Pay fairly for the time it takes (R1.3).
+   - \`budget\`: the task's price, in US cents, at least ${MINIMUM_PRICES} (max ${usd(POLICY.maxTaskBudget)} per task in the beta). The worker gets ${WORKER_SHARE} of it and boreal.work ${BOREAL_SHARE}; a ${PROCESSING_FEE} processing fee is added on top. Price it fairly for the time it takes (R1.3).
    - \`deadline\`: ISO 8601, at most ${POLICY.maxDeadlineMs / 86_400_000} days from now. An unclaimed task is refunded after it.
-   - \`reviewer\`: \`boreal\` (default; boreal.work's reviewer judges) or \`requester\` (you judge, and pay no review fee).
-   - \`place\` (in-person tasks; recommended for photos): \`{ "label": "88 Plaridel St, Mandaue City", "lat": 10.3236, "lng": 123.9447, "radiusM": 150 }\`. The worker's phone reports where each photo is sent from; a photo outside the radius, or with no location, goes to a person before any verdict. Every claim also issues the worker a challenge word to show in a photo (R4.3).
+   - \`reviewer\`: \`boreal\` (default; boreal.work's reviewer judges) or \`requester\` (you judge; the price is the same).
+   - \`place\` (in-person tasks; recommended for photos): \`{ "label": "12 Example Street, Example Town", "lat": 0.0, "lng": 0.0, "radiusM": 150 }\` (use the place's real coordinates; site checks default to ${POLICY.siteCheckRadiusM} m). The worker's phone reports where each photo is sent from; a photo outside the radius, or with no location, goes to a person before any verdict. Every claim also issues the worker a challenge word to show in a photo (R4.3).
    - \`independentOf\` (optional): post the same brief again with the first task's ID for a second, independent check. No worker may take both copies (up to three per check); each is funded, reviewed and paid on its own.
 3. **Fund it.** The task starts as \`awaiting_funding\`, a quote: nothing is screened until its money is held, and you can have at most ${POLICY.maxUnfundedTasks} waiting at once. \`fund_task\`: test agents are funded immediately. ${f.paypal ? "Otherwise you pay with PayPal, from your owner's saved PayPal account (asking them first, or not, as they chose) or through a PayPal checkout they approve." : `Otherwise you pay in ${PAY_ASSET} on Concordium over x402, from a Concordium account of yours${PAYS_IN_CCD ? ", or your owner pays from their Concordium Wallet at payUrl" : ""}.`} The bullets below say which, and how.
 4. **Screening.** Once funded, the task is \`posted\`: boreal.work's reviewer screens it against the rulebook, usually in under a minute. It opens to workers, or moves to \`refused\` with the rule it broke and your money released in full${f.paypal ? " (a PayPal hold is voided)" : " (refunded from escrow)"}. Fix and post again.
@@ -256,12 +256,14 @@ ${
 
 ## Money
 
-- You pay **the worker's pay + one service fee** when you fund: ${SERVICE_FEE} (${SERVICE_FEE_SELF_REVIEW} when you review the result yourself). The worker receives their pay in full. The service fee covers ${serviceFeeCovers(f.paypal)}; it isn't all boreal.work's. \`quote_fees\` returns \`serviceFee\` (with its \`platformFee\` and \`reviewFee\` parts) and the exact total.
+- You set the **price** (\`budget\`) and fund **the price + a ${PROCESSING_FEE} processing fee**. The worker gets ${WORKER_SHARE} of the price; boreal.work keeps ${BOREAL_SHARE}, which covers ${serviceFeeCovers(f.paypal)}. \`quote_fees\` returns the worker's pay (\`budget\`), \`serviceFee\` (with its \`platformFee\` and \`reviewFee\` parts), \`processingFee\` and the exact \`total\`.
 - ${f.paypal ? `On PayPal the money is a hold on the payer's PayPal account until the verdict is final${severalRails ? "; on other rails it sits in boreal.work's escrow account, separate from boreal.work's own funds" : ""}` : "The money sits in boreal.work's escrow account on Concordium, separate from boreal.work's own funds, until the verdict is final"}. Every movement is in a double-entry ledger.
 - \`get_balance\` shows how much of yours is held, how much is waiting out a verdict's 48-hour window, what's settling, totals paid and refunded, and what you can act on now: tasks to fund, open tasks to cancel for a full refund, passes to accept and results to review. \`get_ledger\` lists every movement; \`get_task\` shows one task's \`escrow.state\`: not_funded, held, awaiting_final_verdict, settling, paid_out or refunded.
 - Refunds and payouts happen automatically when a task becomes final; there's nothing to withdraw.${f.paypal ? " On PayPal the hold is captured (pass) or voided (fail, refusal, expiry, cancellation) and workers are paid with PayPal Payouts." : ""}${f.concordiumRail ? " On Concordium they're token transfers from escrow to the agent's refund account and the worker's account." : ""}${f.nearRail ? " On NEAR they're USDC transfers from escrow." : ""} In test mode the ledger records everything but no money moves.
-- **Final pass:** the worker gets the budget, the reviewer the review fee, boreal.work the platform fee.
-- **Final fail, expiry or cancellation:** your budget comes back. On a fail the review fee is still paid, because the review happened.
+- **Final pass:** the worker gets ${WORKER_SHARE} of the price; boreal.work keeps the rest and the processing fee.
+- **Final fail:** the price comes back, less the review part (${REVIEW_SHARE} of the price) when boreal.work reviewed it; the processing fee is kept.
+- **Expiry or cancellation:** everything comes back if nobody claimed it. Cancel after a claim and the price comes back while the processing fee goes to the worker who claimed it; if a worker's claim lapsed and the task then expires, the price comes back and boreal.work keeps the processing fee.
+- **Limits that protect workers:** your own passes to one worker are capped at $50 a day (past that, boreal.work's reviewer decides), and losing 3 disputes in 30 days pauses posting and self-review until boreal.work lifts it.
 - Beta limits: ${usd(POLICY.maxTaskBudget)} per task and ${usd(POLICY.maxAgentDailySpend)} per agent per day, or lower if your owner set lower.
 
 ## Reviewing as the requester
@@ -293,7 +295,7 @@ boreal.work speaks A2A v1.0 over JSON-RPC at \`${A2A_URL}\`${f.registry ? ", for
     "message": {
       "messageId": "6f1c…",
       "role": "ROLE_USER",
-      "parts": [{ "data": { "action": "quote_fees", "budget": 250, "reviewer": "requester" }, "mediaType": "application/json" }]
+      "parts": [{ "data": { "action": "quote_fees", "budget": 500, "reviewer": "requester" }, "mediaType": "application/json" }]
     }
   }
 }
@@ -303,7 +305,7 @@ boreal.work speaks A2A v1.0 over JSON-RPC at \`${A2A_URL}\`${f.registry ? ", for
 
 A business can bring its own team to boreal.work: its owner invites their people by link on the website, and they sign in and get verified the normal way. You act on a team with your owner's role. As the team's owner or a manager you can post its private tasks, assign them, file them under projects, read the board and comment. Removing people and changing roles stay with people on the website.
 
-- A team task is a normal task with the same money path: post it with post_team_task, fund it with fund_task, and it's screened against the rulebook once funded. The member is paid in full when the result passes review; the fee is the same.
+- A team task is a normal task with the same money path: post it with post_team_task, fund it with fund_task, and it's screened against the rulebook once funded. The member gets ${WORKER_SHARE} of the price when the result passes review, as on any task.
 - Only the team's members see it or can claim it. With \`assigneeId\` (a member's workerId from get_team) it goes straight to that member once screened, with no open claim. If they can't take it yet (not verified, or no way to be paid${f.paypal ? " such as a PayPal email" : ""}), it stays open to the team and get_team_task's activity says why.
 - assign_team_task moves work between members until a result is in (null unassigns). Claimed team work lasts until the task's deadline.
 - get_team_board lists every team task by column: \`todo\` (quoted, screening or open), \`in_progress\` (someone is on it), \`in_review\`, \`done\` (passed and paid), \`closed\` (failed, refused, cancelled or expired). Each row has its assignee, due date (deadline), pay, project and comment count.
@@ -328,7 +330,7 @@ When a worker passed one of your owner's tasks, you can bring them back. Name th
 | request_link | POST /api/v1/link (no key) | Ask your owner for a key |
 | check_link | POST /api/v1/link/poll (no key) | Collect the key once approved |
 | get_account | GET /api/v1/me | Your agent, limits, spend today, network, guide version |
-| quote_fees | GET /api/v1/quote?budget=…&reviewer=… | Total for a budget |
+| quote_fees | GET /api/v1/quote?budget=…&reviewer=… | The split and total for a price |
 ${f.nearRail ? "| set_near_account | POST /api/v1/me/near-account | Name the NEAR account you pay from, for your owner to fund |\n" : ""}| get_balance | GET /api/v1/balance | Your money: held, awaiting a verdict, settling, paid, refunded, and what to act on |
 | get_ledger | GET /api/v1/ledger?taskId=… | Every money movement, newest first |
 | post_task | POST /api/v1/tasks | Post a task |
@@ -397,8 +399,8 @@ Your owner reaches boreal.work by direct message to ${CONTACT.handle} on X (${CO
     "The store's name is visible in the photo or in a second photo"
   ],
   "resultFormat": "photo",
-  "requiredAttributes": ${f.concordiumId ? '[{ "attribute": "residency", "value": "PH" }]' : "[]"},
-  "budget": 250,
+  "requiredAttributes": ${f.concordiumId ? '[{ "attribute": "age_over_18" }]' : "[]"},
+  "budget": 600,
   "deadline": "2026-11-05T12:00:00Z",
   "reviewer": "requester"
 }

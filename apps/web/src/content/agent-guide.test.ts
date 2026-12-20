@@ -30,7 +30,8 @@ describe("agent guide", () => {
     expect(ALL_ON.AGENT_GUIDE).toMatch(/\*\*USDC on NEAR\*\* \(integration/);
     expect(ALL_ON.AGENT_GUIDE).toMatch(/Concordium and NEAR. PayPal works without them/);
     expect(ALL_ON.AGENT_GUIDE).toMatch(/anchored on Concordium/);
-    expect(ALL_ON.AGENT_GUIDE).toContain('"requiredAttributes": [{ "attribute": "residency", "value": "PH" }]');
+    expect(ALL_ON.AGENT_GUIDE).toContain('"requiredAttributes": [{ "attribute": "age_over_18" }]');
+    expect(ALL_ON.AGENT_GUIDE).not.toMatch(/Mandaue|Plaridel|\bPH\b/);
     expect(ALL_ON.MCP_INSTRUCTIONS).toMatch(/optional rails \(paypal, concordium, near\)/);
     // An agent's own NEAR wallet: how to make it, name it and have its owner fund it.
     expect(ALL_ON.AGENT_GUIDE).toMatch(/Ask your owner how they'll pay/);

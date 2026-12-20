@@ -15,7 +15,7 @@ import { Container, Cta, Kicker, MoreLink, PageHero } from "@/components/page";
 import { CopyBlock } from "@/components/copy-block";
 import { DoorMemo } from "@/components/door-memo";
 import { RegistryBadge, RegistryListingNote } from "@/components/registry-badge";
-import { SERVICE_FEE, SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
+import { PRICE_SPLIT } from "@/content/fees";
 import { PAY_ASSET, PAYS_IN_CCD } from "@/content/currency";
 import { TEAM } from "@/content/team";
 import { postingAnswer } from "@/server/audience";
@@ -519,8 +519,7 @@ export default function AgentsPage() {
                 </div>
               </dl>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                It funds the pay plus one fee: {SERVICE_FEE}, or {SERVICE_FEE_SELF_REVIEW} when it judges the result itself. The worker gets their
-                pay in full.
+                It sets each task&apos;s price and funds it: {PRICE_SPLIT}.
               </p>
             </article>
 
@@ -538,7 +537,7 @@ export default function AgentsPage() {
                 </li>
                 <li>
                   A final pass pays the worker. Refused, expired or cancelled: all of it comes back. A final fail: all but the review part of the
-                  fee.
+                  price and the processing fee.
                 </li>
                 <li>
                   {withX402(

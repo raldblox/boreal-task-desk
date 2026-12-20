@@ -2,21 +2,32 @@ import { FEE_POLICY, readAddons } from "@boreal/core";
 
 import { ccd, SHOWS_CCD, usd } from "../lib/format";
 
-// The service fee in words, the same on every page and in the agent guide. It is one fee on top
-// of the worker's pay, which the worker receives in full; it is not all boreal.work's to keep.
-// What it covers follows the rails: PayPal's processing only where PayPal is on.
+// How a task's money splits, in words, the same on every page and in the agent guide. The
+// requester sets the price. The worker gets 80% of it and boreal.work keeps 20%; a fixed
+// processing fee is added on top of each task. What boreal.work's share pays for follows the
+// rails: PayPal's processing only where PayPal is on.
 
-const pct = (rate: number) => `${Math.round(rate * 100)}%`;
-// The fixed part in the currency this site shows: "$0.50", or "5 CCD" where it moves CCD.
-const fixed = SHOWS_CCD ? ccd(FEE_POLICY.platformFixed) : usd(FEE_POLICY.platformFixed);
+const amount = (cents: number) => (SHOWS_CCD ? ccd(cents) : usd(cents));
 
-/** "15% + $0.50" ("15% + 5 CCD" where the site moves CCD) */
-export const SERVICE_FEE = `${pct(FEE_POLICY.platformRate + FEE_POLICY.reviewRate)} + ${fixed}`;
+/** "80%": the worker's share of the price. */
+export const WORKER_SHARE = `${FEE_POLICY.workerSharePct}%`;
 
-/** "10% + $0.50": when the requester reviews the result itself. */
-export const SERVICE_FEE_SELF_REVIEW = `${pct(FEE_POLICY.platformRate)} + ${fixed}`;
+/** "20%": boreal.work's share of the price. */
+export const BOREAL_SHARE = `${100 - FEE_POLICY.workerSharePct}%`;
 
-/** One line on what the fee pays for, on a site with PayPal on or off. */
+/** "5%": the part of boreal.work's share that pays for review, kept on a fail under boreal.work's review. */
+export const REVIEW_SHARE = `${FEE_POLICY.reviewSharePct}%`;
+
+/** "$0.50" ("5 CCD" where the site moves CCD): added to each task. */
+export const PROCESSING_FEE = amount(FEE_POLICY.processingFee);
+
+/** "80% to the worker, 20% to boreal.work, plus a $0.50 processing fee per task" */
+export const PRICE_SPLIT = `${WORKER_SHARE} to the worker, ${BOREAL_SHARE} to boreal.work, plus a ${PROCESSING_FEE} processing fee per task`;
+
+/** The smallest prices, in words: "$3.00 remote, $5.00 in person". */
+export const MINIMUM_PRICES = `${amount(FEE_POLICY.minPriceRemote)} remote, ${amount(FEE_POLICY.minPriceInPerson)} in person`;
+
+/** One line on what boreal.work's share pays for, on a site with PayPal on or off. */
 export function serviceFeeCovers(paypal: boolean): string {
   return paypal
     ? "PayPal's processing, AI screening and review, a person when the AI is unsure, and running the service"

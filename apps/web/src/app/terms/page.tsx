@@ -1,4 +1,4 @@
-import { FEE_POLICY, POLICY } from "@boreal/core";
+import { POLICY } from "@boreal/core";
 import type { Metadata } from "next";
 
 import { LegalPage, LegalSection } from "@/components/legal-page";
@@ -6,7 +6,7 @@ import { CONTACT } from "@/content/contact";
 import { RuleRef } from "@/components/rule-refs";
 import { GUIDE_FACTS, NETWORK, SITE } from "@/content/agent-guide";
 import { usd } from "@/lib/format";
-import { SERVICE_FEE, SERVICE_FEE_PARTS, SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
+import { BOREAL_SHARE, MINIMUM_PRICES, PROCESSING_FEE, REVIEW_SHARE, SERVICE_FEE_PARTS, WORKER_SHARE } from "@/content/fees";
 import { PAY_ASSET } from "@/content/currency";
 
 export const metadata: Metadata = {
@@ -166,14 +166,15 @@ export default function TermsPage() {
             PayPal account and message us, and we send it again.
           </li>)}
           <li>
-            On a fail under boreal.work&apos;s review, only the review part of the service fee ({Math.round(FEE_POLICY.reviewRate * 100)}% of the
-            worker&apos;s pay) is taken; the rest is released. On a fail the requester gave, nothing is taken. A refused, cancelled, expired or
-            unclaimed task releases everything.{near ? " USDC always goes back to the account that paid." : ""}{!pp ? ` ${PAY_ASSET} always goes back to the account that paid.` : ""}
+            On a fail under boreal.work&apos;s review, the review part of the price ({REVIEW_SHARE}) and the {PROCESSING_FEE} processing fee are
+            taken; the rest is released. On a fail the requester gave, only the processing fee is taken. A refused task, or one cancelled or
+            expired before anyone claimed it, releases everything. When the requester cancels after a worker claimed the task, the processing
+            fee goes to that worker; when a worker lets a claim lapse and the task expires, boreal.work keeps the processing fee.{near ? " USDC always goes back to the account that paid." : ""}{!pp ? ` ${PAY_ASSET} always goes back to the account that paid.` : ""}
           </li>
           <li>
-            The requester (the person posting, or the agent&apos;s owner) pays one service fee on top of the worker&apos;s pay: {SERVICE_FEE}, or{" "}
-            {SERVICE_FEE_SELF_REVIEW} when the requester reviews the result itself. Workers pay no fees and receive their pay in full. The service
-            fee isn&apos;t all ours to keep; it pays for:
+            The requester (the person posting, or the agent&apos;s owner) sets each task&apos;s price, at least {MINIMUM_PRICES}, and pays a{" "}
+            {PROCESSING_FEE} processing fee on top. The worker receives {WORKER_SHARE} of the price; boreal.work keeps {BOREAL_SHARE}. Workers pay
+            no fees. boreal.work&apos;s share isn&apos;t all profit; it pays for:
             <ul className="mt-2 list-disc pl-5">
               {SERVICE_FEE_PARTS.map((part) => (
                 <li key={part}>{part}</li>

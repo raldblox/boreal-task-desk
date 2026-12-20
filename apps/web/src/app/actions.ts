@@ -13,7 +13,7 @@ import { gatedEnv, requireAddonPart } from "@/server/addons";
 import { getDesk } from "@/server/desk";
 import { FileRejected, saveCapturedFile } from "@/server/files";
 import { kickMonitor } from "@/server/monitor";
-import { endWorkerSession, startWorkerSession, workerFromSession } from "@/server/session";
+import { endWorkerSession, firstSignInLanding, startWorkerSession, workerFromSession } from "@/server/session";
 
 export type ActionState = { error?: string } | null;
 
@@ -34,6 +34,7 @@ async function asWorker(action: (worker: Caller) => Promise<void>): Promise<Acti
 }
 
 export async function signIn(_prev: ActionState, form: FormData): Promise<ActionState> {
+  let landing = "/tasks";
   try {
     requireAddonPart("concordium", "id");
     const request = JSON.parse(String(form.get("request"))) as ProofRequest;
@@ -45,12 +46,13 @@ export async function signIn(_prev: ActionState, form: FormData): Promise<Action
     if (form.get("adult") === "on") attributes.age_over_18 = "true";
     const worker = await getDesk().signInWorker(request, { pseudonym, attributes }, `dev-acct-${pseudonym}`);
     await startWorkerSession(worker.id);
+    landing = firstSignInLanding(worker, "/tasks");
   } catch (error) {
     if (error instanceof DeskError) return { error: error.message };
     console.error("[sign-in] failed", error);
     return { error: "Sign-in failed. Try again." };
   }
-  redirect("/tasks");
+  redirect(landing);
 }
 
 /** The development wallet adds Concordium ID to the signed-in worker: the badge and its attributes. */
@@ -92,13 +94,35 @@ export async function releaseTask(taskId: string): Promise<ActionState> {
   });
 }
 
+/** The photoMeta field: a JSON list of { takenAt, lat, lng }, anything malformed read as nothing. */
+function photoMetaList(value: FormDataEntryValue | null): ({ takenAt: string | null; lat: number | null; lng: number | null } | null)[] {
+  if (typeof value !== "string" || value.length > 10_000) return [];
+  try {
+    const list: unknown = JSON.parse(value);
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, 4).map((m) => {
+      if (!m || typeof m !== "object") return null;
+      const { takenAt, lat, lng } = m as Record<string, unknown>;
+      return {
+        takenAt: typeof takenAt === "string" ? takenAt.slice(0, 40) : null,
+        lat: typeof lat === "number" ? lat : null,
+        lng: typeof lng === "number" ? lng : null,
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
 export async function submitResult(taskId: string, _prev: ActionState, form: FormData): Promise<ActionState> {
   return asWorker(async (worker) => {
     const text = String(form.get("text") ?? "").trim() || undefined;
-    const files = form
-      .getAll("file")
-      .filter((f): f is File => f instanceof File && f.size > 0)
-      .slice(0, 4);
+    const all = form.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
+    // Up to four photos or files, and one short video for a task that asks for it.
+    const isVideo = (f: File) => f.type.startsWith("video/");
+    const files = [...all.filter((f) => !isVideo(f)).slice(0, 4), ...all.filter(isVideo).slice(0, 1)];
+    // Each photo's own time and place, read in the browser before it was shrunk, in the same order.
+    const metas = photoMetaList(form.get("photoMeta"));
     // Nothing is stored unless this worker holds the task: no uploads for other people's tasks.
     await getDesk().assertCanSubmit(worker, taskId);
     // The server's own record of each file: its hash and the time it arrived, with the phone's
@@ -110,7 +134,11 @@ export async function submitResult(taskId: string, _prev: ActionState, form: For
         : null;
     const receivedAt = new Date();
     const captures = [];
-    for (const file of files) captures.push(await saveCapturedFile(taskId, file, device, receivedAt));
+    let photoIndex = 0;
+    for (const file of files) {
+      const meta = isVideo(file) ? null : (metas[photoIndex++] ?? null);
+      captures.push(await saveCapturedFile(taskId, file, device, receivedAt, meta));
+    }
     await getDesk().submitResult(worker, taskId, { text, fileUrls: captures.map((c) => c.path), captures });
   });
 }

@@ -13,7 +13,8 @@ import { PointMark } from "@/components/brand";
 import { RelatedQuestions } from "@/components/related-questions";
 import { PrivateReviewNote } from "@/components/private-review";
 import { TxLink } from "@/components/tx-link";
-import { TaskProgress } from "@/components/task-progress";
+import { SubmissionFiles } from "@/components/submission-files";
+import { TaskTimeline } from "@/components/task-timeline";
 import { Container, Fold, PAGE_TOP } from "@/components/page";
 import { CaptureSummary } from "@/components/capture-summary";
 import { ActionButton, DisputeForm, SubmitForm } from "@/components/worker-forms";
@@ -155,7 +156,8 @@ function NextStep({
             action={submitResult.bind(null, task.id)}
             resultFormat={task.resultFormat}
             challengeWord={task.challengeWord}
-            place={task.place ? { label: task.place.label, radiusM: task.place.radiusM } : null}
+            place={task.place ? { label: task.place.label, radiusM: task.place.radiusM, lat: task.place.lat, lng: task.place.lng } : null}
+            videoRequired={task.videoRequired}
           />
           <Separator />
           <div className="flex flex-col gap-2">
@@ -338,7 +340,7 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
           {moneyParts(task.budget).aside && <p className="-mt-1 text-sm text-muted-foreground tabular-nums">{moneyParts(task.budget).aside}</p>}
           <Badge variant={status.tone}>{status.label}</Badge>
         </div>
-        <TaskProgress status={task.status} />
+        <TaskTimeline status={task.status} viewpoint="worker" reviewMode={task.reviewMode} />
         {offeredToMe && (
           <div className="flex flex-col gap-3 rounded-xl bg-primary-soft/40 p-4">
             <p className="text-sm">
@@ -491,16 +493,7 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
               <h2 className="font-semibold">Your submission</h2>
               <p className="text-sm text-muted-foreground">{when(submission.createdAt)}</p>
             </div>
-            {submission.fileUrls.map((path) =>
-              path.endsWith(".pdf") ? (
-                <a key={path} href={`/api/files/${path}`} className="text-primary underline underline-offset-4">
-                  View file
-                </a>
-              ) : (
-                // eslint-disable-next-line @next/next/no-img-element -- private files are served by our own route
-                <img key={path} src={`/api/files/${path}`} alt="Your submitted photo" className="max-h-[28rem] w-full rounded-xl border object-contain" />
-              ),
-            )}
+            <SubmissionFiles paths={submission.fileUrls} label="Your photo" />
             {submission.text && <p className="whitespace-pre-wrap">{submission.text}</p>}
             <CaptureSummary capture={submission.capture} claimedAt={task.claimedAt} />
           </section>

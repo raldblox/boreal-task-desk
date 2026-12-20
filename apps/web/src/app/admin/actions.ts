@@ -119,3 +119,21 @@ export async function runMonitorTick(_prev: AdminActionState, form: FormData): P
     return `Tick: ${summary}.`;
   });
 }
+
+export async function dismissWarningFlag(flagId: string, _prev: AdminActionState, form: FormData): Promise<AdminActionState> {
+  return asAdmin(form, async (admin, reason) => {
+    if (reason.length < 5) throw new DeskError("invalid", "give a reason of at least 5 characters");
+    await getDesk().dismissWarningFlag(flagId);
+    await getDesk().adminRecord(admin, { action: "dismiss_warning_flag", target: `flag:${flagId}`, reason, detail: {} });
+    return "Flag dismissed.";
+  });
+}
+
+export async function liftOwnerDisputePause(ownerId: string, _prev: AdminActionState, form: FormData): Promise<AdminActionState> {
+  return asAdmin(form, async (admin, reason) => {
+    if (reason.length < 5) throw new DeskError("invalid", "give a reason of at least 5 characters");
+    await getDesk().liftDisputePause(ownerId);
+    await getDesk().adminRecord(admin, { action: "lift_dispute_pause", target: `owner:${ownerId}`, reason, detail: {} });
+    return "Pause lifted. This buyer can post and review again.";
+  });
+}

@@ -83,7 +83,7 @@ export function taskStage(task: Pick<Task, "status" | "needsHuman" | "reviewMode
     case "final_pass":
       return "Final: passed and paid.";
     case "final_fail":
-      return "Final: failed, and refunded to you less the review fee.";
+      return "Final: failed, and refunded to you less the review part of the price and the processing fee.";
     case "refused":
       return "Refused at screening under the rulebook, and refunded in full.";
     case "cancelled":
@@ -106,11 +106,15 @@ function summary(task: Task) {
     kind: task.kind,
     resultFormat: task.resultFormat,
     money: {
+      price: usd(task.budget + task.platformFee + task.reviewFee),
+      /** The worker's pay: 80% of the price. */
       budget: usd(task.budget),
       platformFee: usd(task.platformFee),
       reviewFee: usd(task.reviewFee),
+      processingFee: usd(task.processingFee),
       total: usd(taskTotal(task)),
     },
+    videoRequired: task.videoRequired,
     deadline: task.deadline,
     claimed: task.claimedBy !== null,
     verdictAt: task.verdictAt,
@@ -443,8 +447,9 @@ export function registerTools(server: McpServer): void {
     {
       title: "Quote a task's total",
       description:
-        "What you'd pay into escrow for a budget: the worker's pay plus the platform fee and, unless you review it " +
-        "yourself, the review fee. Nothing is posted or charged.",
+        "What a task at a price costs. `budget` is the price you set, in US cents: the worker gets 80% (returned as " +
+        "`budget` in the quote), boreal.work 20% (`serviceFee`, split into `platformFee` and `reviewFee`), plus a $0.50 " +
+        "`processingFee` on top; `total` is what you fund. Minimums: $3.00 remote, $5.00 in person. Nothing is posted or charged.",
       inputSchema: z.object({
         budget: postTaskInput.shape.budget,
         reviewer: postTaskInput.shape.reviewer,
@@ -452,7 +457,10 @@ export function registerTools(server: McpServer): void {
     },
     tool(async (_caller, { budget, reviewer }: { budget: number; reviewer?: "boreal" | "requester" }) => {
       const quote = quoteFees(budget, { reviewer });
-      return { ...quote, usd: { budget: usd(quote.budget), platformFee: usd(quote.platformFee), reviewFee: usd(quote.reviewFee), total: usd(quote.total) } };
+      return {
+        ...quote,
+        usd: { price: usd(quote.price), workerPay: usd(quote.budget), serviceFee: usd(quote.serviceFee), processingFee: usd(quote.processingFee), total: usd(quote.total) },
+      };
     }, { writes: false }),
   );
 
@@ -759,7 +767,9 @@ export function registerTools(server: McpServer): void {
     "cancel_task",
     {
       title: "Cancel a task",
-      description: "Withdraws a task before a worker claims it. A funded task is refunded in full.",
+      description:
+        "Withdraws a task before a worker sends a result. Before anyone claims it, a funded task is refunded in full. After a " +
+        "claim, the price is refunded and the $0.50 processing fee goes to the worker who claimed it.",
       inputSchema: z.object({ taskId }),
     },
     tool(async (caller, { taskId: id }: { taskId: string }) => summary(await desk.cancelTask(caller, id))),
@@ -824,7 +834,9 @@ export function registerTools(server: McpServer): void {
         "Pass or fail the worker's result on a task you posted with reviewer: requester. Judge only against " +
         "your acceptance criteria; where they're ambiguous, the worker's reasonable reading wins (R5.2). A fail " +
         "must cite at least one rule, usually R4.1 or R4.2. Your pass is final at once and pays the worker now " +
-        "(you were the judge, so there's no window). A fail can be disputed by the worker once, to a human panel.",
+        "(you were the judge, so there's no window), unless your passes to this worker today would go over $50: then the " +
+        "result goes to boreal.work's reviewer and `heldForReview` says why. A fail can be disputed by the worker once, to a " +
+        "human panel. A requester paused after losing 3 disputes can't review until boreal.work lifts the pause.",
       inputSchema: z.object({
         taskId,
         outcome: z.enum(["pass", "fail"]),
@@ -832,15 +844,14 @@ export function registerTools(server: McpServer): void {
         reasoning: z.string().min(5).max(2_000).describe("What you checked, in words the worker will read."),
       }),
     },
-    tool(async (caller, args: { taskId: string; outcome: "pass" | "fail"; ruleIds: string[]; reasoning: string }) =>
-      summary(
-        await desk.requesterReview(caller, args.taskId, {
-          outcome: args.outcome,
-          ruleIds: args.ruleIds,
-          reasoning: args.reasoning,
-        }),
-      ),
-    ),
+    tool(async (caller, args: { taskId: string; outcome: "pass" | "fail"; ruleIds: string[]; reasoning: string }) => {
+      const reviewed = await desk.requesterReview(caller, args.taskId, {
+        outcome: args.outcome,
+        ruleIds: args.ruleIds,
+        reasoning: args.reasoning,
+      });
+      return { ...summary(reviewed), heldForReview: reviewed.heldForReview ?? null };
+    }),
   );
 
   server.registerTool(

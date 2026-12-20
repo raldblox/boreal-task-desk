@@ -102,7 +102,10 @@ async function OpenTasks({ searchParams }: { searchParams: Promise<TasksQuery> }
           }
           action={<Cta href="/me?tab=work" variant="outline">Your claimed tasks</Cta>}
         >
-          A task appears here the moment someone funds one, and the first verified person to claim it gets it. Turn on job alerts below to hear about the next one first.
+          No open tasks near you right now. Tasks appear the moment someone funds one. Turn on alerts to hear first.
+          <span className="mt-2 block">
+            <Link href="/tasks/examples" className="text-primary underline-offset-4 hover:underline">See example tasks</Link>
+          </span>
         </EmptyState>
       </div>
     );
@@ -143,6 +146,10 @@ export default function TasksPage({ searchParams }: PageProps<"/tasks">) {
       <Suspense fallback={<LoadingPanel label="Finding open tasks" />}>
         <OpenTasks searchParams={searchParams as Promise<TasksQuery>} />
       </Suspense>
+      <p className="text-sm text-muted-foreground">
+        New here?{" "}
+        <Link href="/tasks/examples" className="text-primary underline-offset-4 hover:underline">See what example tasks look like</Link>.
+      </p>
       {/* Tasks come and go: alerts are how someone hears of the next one, above all when the list is empty. */}
       <Suspense fallback={null}>
         <JobAlertsSlot />

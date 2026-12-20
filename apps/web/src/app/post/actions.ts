@@ -136,11 +136,16 @@ export async function acceptResult(taskId: string): Promise<ActionState> {
 
 /** review_result: pass, or fail citing the rules the result broke. */
 export async function reviewResult(taskId: string, _prev: ActionState, form: FormData): Promise<ActionState> {
-  return asPoster(async (requester) => {
+  let held: string | null = null;
+  const result = await asPoster(async (requester) => {
     const outcome = form.get("outcome") === "fail" ? "fail" : "pass";
     const ruleIds = outcome === "fail" ? form.getAll("ruleId").map(String) : [];
-    await getDesk().requesterReview(requester, taskId, { outcome, ruleIds, reasoning: String(form.get("reasoning") ?? "") });
+    const reviewed = await getDesk().requesterReview(requester, taskId, { outcome, ruleIds, reasoning: String(form.get("reasoning") ?? "") });
+    held = reviewed.heldForReview ?? null;
   });
+  // A pass over the $50-a-day cap for one worker goes to boreal.work's reviewers: say why, in place.
+  if (!result && held) return { error: `Sent to boreal.work's reviewers: ${held}.` };
+  return result;
 }
 
 export async function disputeAsPoster(taskId: string, _prev: ActionState, form: FormData): Promise<ActionState> {

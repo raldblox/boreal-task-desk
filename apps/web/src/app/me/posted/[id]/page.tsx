@@ -1,7 +1,7 @@
 import { RULES } from "@boreal/brain";
 import { isConcordiumCcdRequirement, walletFundingMemoHex } from "@boreal/concordium";
 import { ccdText } from "@boreal/concordium/wallet";
-import { FEE_POLICY, POLICY } from "@boreal/core";
+import { POLICY } from "@boreal/core";
 import type { Task } from "@boreal/db";
 import { DeskError, taskTotal } from "@boreal/desk";
 import { ArrowLeft, CircleCheck } from "lucide-react";
@@ -34,7 +34,9 @@ import { EXPLORER, txUrl } from "@/server/explorer";
 import { kickMonitorSoon } from "@/server/monitor";
 import { posterFromSession } from "@/server/poster";
 import { selfPaysWithConcordiumWallet, selfSteps, stepOf } from "@/server/posting";
-import { SERVICE_FEE_COVERS } from "@/content/fees";
+import { BOREAL_SHARE, PROCESSING_FEE, REVIEW_SHARE, SERVICE_FEE_COVERS, WORKER_SHARE } from "@/content/fees";
+import { SubmissionFiles } from "@/components/submission-files";
+import { TaskTimeline } from "@/components/task-timeline";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ posted?: string; funded?: string; pair?: string }> };
 
@@ -209,10 +211,16 @@ async function NextStep({ task, requester }: { task: Task; requester: { role: "r
       );
     case "claimed":
       return (
-        <p className="text-sm text-muted-foreground">
-          A worker claimed it{task.claimExpiresAt ? ` and has until ${when(task.claimExpiresAt)} to send the result` : ""}. If
-          they don&apos;t, it reopens for others.
-        </p>
+        <div className="flex flex-col gap-5">
+          <p className="text-sm text-muted-foreground">
+            A worker claimed it{task.claimExpiresAt ? ` and has until ${when(task.claimExpiresAt)} to send the result` : ""}. If
+            they don&apos;t, it reopens for others.
+          </p>
+          <Cancel
+            task={task}
+            note={`Someone may already be on the way. If you cancel now, the price is refunded and the ${PROCESSING_FEE} processing fee goes to the worker for their trouble.`}
+          />
+        </div>
       );
     case "submitted":
       if (task.reviewMode === "requester") {
@@ -262,15 +270,15 @@ async function NextStep({ task, requester }: { task: Task; requester: { role: "r
         return (
           <p className="text-sm text-muted-foreground">
             You failed it. Unless the worker disputes it to the panel, it becomes final
-            {windowEnds ? ` on ${when(windowEnds)}` : ""} and everything you paid is released: a fail you give takes nothing.
+            {windowEnds ? ` on ${when(windowEnds)}` : ""} and the price is released; only the {PROCESSING_FEE} processing fee is kept.
           </p>
         );
       }
       return (
         <div className="flex flex-col gap-5">
           <p className="text-sm text-muted-foreground">
-            Failed. It becomes final{windowEnds ? ` on ${when(windowEnds)}` : ""}, and what you paid is released except the review
-            part of the fee ({Math.round(FEE_POLICY.reviewRate * 100)}% of the pay). A task has one dispute, for you or the worker.
+            Failed. It becomes final{windowEnds ? ` on ${when(windowEnds)}` : ""}, and the price is released except the review
+            part ({REVIEW_SHARE} of the price); the {PROCESSING_FEE} processing fee is kept. A task has one dispute, for you or the worker.
           </p>
           {canDispute && <DisputeForm action={disputeAsPoster.bind(null, task.id)} />}
         </div>
@@ -330,16 +338,27 @@ async function PostedTask({ params, searchParams }: Props) {
         </div>
         <dl className="grid gap-1 text-sm">
           <div className="flex justify-between">
-            <dt className="text-muted-foreground">Worker&apos;s pay</dt>
+            <dt className="text-muted-foreground">Price</dt>
+            <dd className="tabular-nums">{moneyParts(task.budget + task.platformFee + task.reviewFee).main}</dd>
+          </div>
+          <div className="flex justify-between pl-3">
+            <dt className="text-muted-foreground">The worker gets ({WORKER_SHARE})</dt>
             <dd className="tabular-nums">{moneyParts(task.budget).main}</dd>
           </div>
-          <div className="flex justify-between">
+          <div className="flex justify-between pl-3">
             <dt className="text-muted-foreground" title={`Covers ${SERVICE_FEE_COVERS}.`}>
-              Service fee
+              boreal.work ({BOREAL_SHARE})
             </dt>
             <dd className="tabular-nums">{moneyParts(task.platformFee + task.reviewFee).main}</dd>
           </div>
+          {task.processingFee > 0 && (
+            <div className="flex justify-between">
+              <dt className="text-muted-foreground">Processing fee</dt>
+              <dd className="tabular-nums">{moneyParts(task.processingFee).main}</dd>
+            </div>
+          )}
         </dl>
+        <TaskTimeline status={task.status} viewpoint="buyer" reviewMode={task.reviewMode} />
         {!task.test && (task.paymentRail === "near" || task.paymentRail === "concordium") && (
           <Suspense fallback={null}>
             <OnChain requester={poster.requester} task={task} />
@@ -445,16 +464,7 @@ async function PostedTask({ params, searchParams }: Props) {
               <h2 className="font-semibold">The worker&apos;s result</h2>
               <p className="text-sm text-muted-foreground">{when(submission.createdAt)}</p>
             </div>
-            {submission.fileUrls.map((path) =>
-              path.endsWith(".pdf") ? (
-                <a key={path} href={`/api/files/${path}`} className="text-primary underline underline-offset-4">
-                  Open the file
-                </a>
-              ) : (
-                // eslint-disable-next-line @next/next/no-img-element -- private files are served by our own route
-                <img key={path} src={`/api/files/${path}`} alt="The submitted photo" className="max-h-[28rem] w-full rounded-xl border object-contain" />
-              ),
-            )}
+            <SubmissionFiles paths={submission.fileUrls} />
             {submission.text && <p className="whitespace-pre-wrap">{submission.text}</p>}
             <CaptureSummary capture={submission.capture} claimedAt={task.claimedAt} />
             <TrackRecordLine record={trackRecord} />

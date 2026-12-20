@@ -1,4 +1,4 @@
-import { FEE_POLICY, POLICY, quoteFees } from "@boreal/core";
+import { POLICY, quoteFees } from "@boreal/core";
 import { FileCheck2, Gauge, Link2, ScrollText } from "lucide-react";
 import type { Metadata } from "next";
 
@@ -7,7 +7,7 @@ import { Container, Cta, Fold, LinkTile, MoreLink, PageHero, Section, SectionHea
 import { RelatedQuestions } from "@/components/related-questions";
 import { RuleRef } from "@/components/rule-refs";
 import { CONTACT } from "@/content/contact";
-import { SERVICE_FEE, SERVICE_FEE_COVERS, SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
+import { BOREAL_SHARE, MINIMUM_PRICES, PROCESSING_FEE, REVIEW_SHARE, SERVICE_FEE_COVERS, WORKER_SHARE } from "@/content/fees";
 import { ConstellationMap } from "@/components/constellation-map";
 import { CHECK_SKY } from "@/content/constellations";
 import { getAddons } from "@/server/addons";
@@ -23,7 +23,6 @@ export const metadata: Metadata = {
 // The door for companies and AI labs: what to post, what it costs, how results are judged and the
 // controls an auditor will ask about. The home page keeps only the pitch.
 
-const pct = (rate: number) => `${Math.round(rate * 100)}%`;
 const FEE_ROWS = [300, 500, 1_000, 2_500, POLICY.maxTaskBudget];
 
 export default function BusinessPage() {
@@ -125,33 +124,33 @@ export default function BusinessPage() {
         </p>
       </Section>
 
-      <Section band="line" kicker="Pricing" title="Priced per check. No seats, no minimums." description={`One fee on top of the pay. It covers ${SERVICE_FEE_COVERS}. Workers keep their pay in full.`}>
+      <Section band="line" kicker="Pricing" title="Priced per check. No seats." description={`You set the price. The worker gets ${WORKER_SHARE}; boreal.work's ${BOREAL_SHARE} covers ${SERVICE_FEE_COVERS}. Smallest prices: ${MINIMUM_PRICES}.`}>
         <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:items-start">
           <div className="flex flex-col gap-3 rounded-2xl border bg-background/40 p-6 md:p-8">
             <p className="text-xs font-medium text-muted-foreground">What you fund</p>
             <p className="font-mono text-2xl tracking-tight sm:text-3xl">
-              pay + <span className="text-primary">{SERVICE_FEE}</span>
+              price + <span className="text-primary">{PROCESSING_FEE}</span>
             </p>
             <p className="text-sm text-muted-foreground">
-              Review it yourself and the fee is <span className="font-mono text-foreground">{SERVICE_FEE_SELF_REVIEW}</span>.
+              {WORKER_SHARE} of the price goes to the worker, {BOREAL_SHARE} to boreal.work. Reviewing it yourself doesn&apos;t change the price.
             </p>
           </div>
           <div className="border-t">
-            <Fold summary="Totals by the worker's pay" hint={`${FEE_ROWS.length} examples`}>
+            <Fold summary="Totals by price" hint={`${FEE_ROWS.length} examples`}>
               <table className="w-full text-sm tabular-nums">
                 <thead>
                   <tr className="border-b text-left text-muted-foreground">
-                    <th scope="col" className="py-2 pr-4 font-medium">Worker&apos;s pay</th>
-                    <th scope="col" className="py-2 pr-4 text-right font-medium">boreal.work reviews</th>
-                    <th scope="col" className="py-2 text-right font-medium">You review</th>
+                    <th scope="col" className="py-2 pr-4 font-medium">Price</th>
+                    <th scope="col" className="py-2 pr-4 text-right font-medium">Worker gets</th>
+                    <th scope="col" className="py-2 text-right font-medium">You pay</th>
                   </tr>
                 </thead>
                 <tbody>
                   {FEE_ROWS.map((pay) => (
                     <tr key={pay} className="border-b last:border-0">
                       <td className="py-2.5 pr-4 font-medium">{moneyParts(pay).main}</td>
-                      <td className="py-2.5 pr-4 text-right">{moneyParts(quoteFees(pay).total).main}</td>
-                      <td className="py-2.5 text-right text-muted-foreground">{moneyParts(quoteFees(pay, { reviewer: "requester" }).total).main}</td>
+                      <td className="py-2.5 pr-4 text-right">{moneyParts(quoteFees(pay).budget).main}</td>
+                      <td className="py-2.5 text-right text-muted-foreground">{moneyParts(quoteFees(pay).total).main}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -159,8 +158,8 @@ export default function BusinessPage() {
             </Fold>
             <Fold summary="If the result fails">
               <p className="text-sm leading-relaxed text-muted-foreground">
-                The worker&apos;s pay goes back to you. With boreal.work reviewing, only the review part of the fee is kept, because the review happened.
-                With you reviewing, nothing is taken.
+                The price comes back to you, less the {PROCESSING_FEE} processing fee. With boreal.work reviewing, the review part ({REVIEW_SHARE} of
+                the price) is kept too, because the review happened. A task that expires unclaimed is refunded in full.
               </p>
             </Fold>
           </div>
@@ -170,7 +169,7 @@ export default function BusinessPage() {
       <Section
         kicker="The AI reviewer"
         title="Machine speed, with a person behind every doubt."
-        description={`For ${pct(FEE_POLICY.reviewRate)} of the pay, boreal.work screens every task, reviews every result against your checks, and puts a person on anything uncertain.`}
+        description={`Within boreal.work's ${BOREAL_SHARE} (${REVIEW_SHARE} of the price is the review), boreal.work screens every task, reviews every result against your checks, and puts a person on anything uncertain.`}
       >
         <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[1.2fr_1fr] lg:items-start">
           <ol className="flex flex-col divide-y border-y">

@@ -1,6 +1,6 @@
 "use client";
 
-import { POLICY, quoteFees } from "@boreal/core";
+import { FEE_POLICY, minimumPrice, POLICY, quoteFees, TASK_TEMPLATES, VIDEO_MAX_SECONDS, VIDEO_SUGGESTED_EXTRA } from "@boreal/core";
 import { useActionState, useState } from "react";
 
 import type { ActionState } from "@/app/actions";
@@ -11,8 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Fold } from "@/components/page";
 import { Textarea } from "@/components/ui/textarea";
-import { BRIEF_TEMPLATES } from "@/content/brief-templates";
-import { SERVICE_FEE, SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
+import { parsePoint } from "@/lib/place";
+import { BOREAL_SHARE, PROCESSING_FEE, WORKER_SHARE } from "@/content/fees";
 
 type Action = (prev: ActionState, form: FormData) => Promise<ActionState>;
 
@@ -25,24 +25,28 @@ const DEADLINES = [
   { hours: 336, label: "2 weeks" },
 ];
 
+// Alphabetical, with "Anywhere" first: no country is the default.
 const COUNTRIES = [
   { code: "", label: "Anywhere" },
-  { code: "PH", label: "Philippines" },
-  { code: "SG", label: "Singapore" },
-  { code: "MY", label: "Malaysia" },
-  { code: "ID", label: "Indonesia" },
-  { code: "TH", label: "Thailand" },
-  { code: "VN", label: "Vietnam" },
-  { code: "US", label: "United States" },
-  { code: "GB", label: "United Kingdom" },
-  { code: "DE", label: "Germany" },
+  ...[
+    ["AU", "Australia"], ["BR", "Brazil"], ["CA", "Canada"], ["DE", "Germany"], ["FR", "France"], ["GB", "United Kingdom"],
+    ["ID", "Indonesia"], ["IN", "India"], ["JP", "Japan"], ["KE", "Kenya"], ["MX", "Mexico"], ["MY", "Malaysia"], ["NG", "Nigeria"],
+    ["PH", "Philippines"], ["SG", "Singapore"], ["TH", "Thailand"], ["US", "United States"], ["VN", "Vietnam"], ["ZA", "South Africa"],
+  ]
+    .map(([code, label]) => ({ code, label }))
+    .sort((a, b) => a.label.localeCompare(b.label)),
 ];
 
-const selectClass = "h-9 rounded-lg border border-input bg-background px-2.5 text-sm";
+// At least 44 px tall on a phone, the desktop size from sm up.
+const selectClass = "h-11 rounded-lg border border-input bg-background px-2.5 text-base sm:h-9 sm:text-sm";
+
+/** The site check default radius, and every other in-person task's. */
+const SITE_CHECK_RADIUS = POLICY.siteCheckRadiusM;
+const DEFAULT_RADIUS = 150;
 
 /**
- * A person's task, field for field what post_task takes, with the fee quote worked out as they
- * type. `maxTask` is what they can post per task today (lower until they're verified).
+ * A person's task in four steps, field for field what post_task takes, with the price split
+ * worked out as they type (the same quoteFees the desk charges). `maxTask` is what they can post per task today (lower until they're verified).
  */
 export function PostForm({
   action,
@@ -82,30 +86,56 @@ export function PostForm({
   const [purpose, setPurpose] = useState("");
   const [kind, setKind] = useState<"in_person" | "remote">("in_person");
   const [resultFormat, setResultFormat] = useState("photo");
+  const [video, setVideo] = useState(false);
+  const [radius, setRadius] = useState(String(DEFAULT_RADIUS));
+  const [point, setPoint] = useState("");
+  const [locating, setLocating] = useState<"idle" | "busy" | "failed">("idle");
   const remote = kind === "remote";
+  const canVideo = !remote && resultFormat === "photo";
 
   function chooseKind(next: "in_person" | "remote") {
     setKind(next);
     // A remote result can't be a photo: that's evidence of being somewhere.
     if (next === "remote" && resultFormat === "photo") setResultFormat("text");
+    if (next === "remote") setVideo(false);
   }
   const [template, setTemplate] = useState<string | null>(null);
 
   function applyTemplate(id: string) {
-    const t = BRIEF_TEMPLATES.find((x) => x.id === id);
+    const t = TASK_TEMPLATES.find((x) => x.id === id);
     if (!t) return;
     setTemplate(id);
-    setDescription(t.description);
-    setCriteria(t.criteria.join("\n"));
-    setKind(t.kind ?? "in_person");
+    setDescription(t.brief);
+    setCriteria(t.acceptanceCriteria.join("\n"));
+    setKind(t.kind);
     setResultFormat(t.resultFormat);
-    setBudget(t.pay);
+    setVideo(t.video === "required");
+    setReviewer(t.siteCheck ? "boreal" : reviewer);
+    setRadius(String(t.siteCheck ? SITE_CHECK_RADIUS : DEFAULT_RADIUS));
+    setBudget((t.suggested.min / 100).toFixed(2));
+  }
+
+  /** Fills the map point from this device's location: nothing else is sent anywhere. */
+  function useMyLocation() {
+    if (!("geolocation" in navigator)) return setLocating("failed");
+    setLocating("busy");
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setPoint(`${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)}`);
+        setLocating("idle");
+      },
+      () => setLocating("failed"),
+      { enableHighAccuracy: true, timeout: 15_000 },
+    );
   }
 
   const cents = Math.round(Number(budget) * 100);
   const quote = Number.isSafeInteger(cents) && cents > 0 ? quoteFees(cents, { reviewer }) : null;
   const checks = criteria.split("\n").filter((l) => l.trim()).length;
   const overCap = cents > maxTask;
+  const floor = minimumPrice(kind);
+  const underFloor = Number.isSafeInteger(cents) && cents > 0 && cents < floor;
+  const pinned = parsePoint(point);
 
   return (
     <form action={formAction} className="flex flex-col gap-8">
@@ -141,7 +171,7 @@ export function PostForm({
         <div className="flex flex-col gap-2">
           <p className="text-sm font-medium">Start from a template</p>
           <div className="flex flex-wrap gap-2">
-            {BRIEF_TEMPLATES.filter((t) => (t.kind ?? "in_person") === kind).map((t) => (
+            {TASK_TEMPLATES.filter((t) => t.kind === kind).map((t) => (
               <button
                 key={t.id}
                 type="button"
@@ -227,37 +257,82 @@ export function PostForm({
           </select>
         </div>
 
-        {!remote && (
-        <fieldset className="flex flex-col gap-3 rounded-xl border p-4">
-          <legend className="px-1 text-sm font-medium">
-            Where <span className="font-normal text-muted-foreground">(recommended for photos)</span>
-          </legend>
+        {canVideo && (
+          <label className="flex gap-3 rounded-xl border p-4 has-checked:border-primary/50 has-checked:bg-primary-soft/30">
+            <input type="checkbox" name="video" checked={video} onChange={(e) => setVideo(e.target.checked)} className="mt-1 size-5 sm:size-4" />
+            <span className="flex flex-col gap-0.5">
+              <span className="font-medium">Ask for a short video too</span>
+              <span className="text-sm text-muted-foreground">
+                Up to {VIDEO_MAX_SECONDS} seconds, recorded in the page at the place, with the photos. Suggested: add {usd(VIDEO_SUGGESTED_EXTRA)} to
+                the price. A result with a video is always checked by a person.
+              </span>
+            </span>
+          </label>
+        )}
+      </section>
+
+      {!remote && (
+        <section className="flex flex-col gap-4 rounded-2xl border bg-card p-6">
+          <h2 className="flex items-baseline gap-2.5 text-xl font-light tracking-[-0.015em]">
+            <span className="text-sm tabular-nums text-primary">2</span>
+            Where <span className="text-sm font-normal text-muted-foreground">(recommended for photos)</span>
+          </h2>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            The worker&apos;s phone reports where each photo is sent from. Anything outside the radius goes to a person before any verdict.
+            The worker&apos;s phone reports where each photo is taken. Anything outside the radius goes to a person before any verdict.
           </p>
           <div className="flex flex-col gap-2">
             <Label htmlFor="placeLabel">Address or landmark</Label>
-            <Input id="placeLabel" name="placeLabel" maxLength={160} placeholder="Unit 4, 88 Plaridel St, Mandaue City" />
+            <Input id="placeLabel" name="placeLabel" maxLength={160} placeholder="Building, street and number, area" autoComplete="street-address" />
           </div>
-          <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="placePoint">Map point</Label>
-              <Input id="placePoint" name="placePoint" maxLength={500} placeholder="10.3236, 123.9447 or a Google Maps link" />
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="placePoint">Map pin</Label>
+            <Input
+              id="placePoint"
+              name="placePoint"
+              maxLength={500}
+              value={point}
+              onChange={(e) => setPoint(e.target.value)}
+              placeholder="Latitude, longitude, or a Google Maps or OpenStreetMap link"
+            />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              <Button type="button" variant="outline" size="sm" onClick={useMyLocation} disabled={locating === "busy"} className="h-11 sm:h-8">
+                {locating === "busy" ? "Finding you…" : "Use where I am now"}
+              </Button>
+              {pinned ? (
+                <a
+                  href={`https://www.openstreetmap.org/?mlat=${pinned.lat}&mlon=${pinned.lng}#map=18/${pinned.lat}/${pinned.lng}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline underline-offset-4"
+                >
+                  Check the pin on a map
+                </a>
+              ) : (
+                point.trim() && <span className="text-destructive">That isn&apos;t a point or a map link we can read.</span>
+              )}
             </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="placeRadius">Radius (m)</Label>
-              <Input id="placeRadius" name="placeRadius" type="number" min={25} max={5000} step={25} defaultValue={150} />
-            </div>
+            {locating === "failed" && (
+              <p className="text-xs text-muted-foreground">Couldn&apos;t read your location. Paste a map link to the place instead.</p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Find the place in any map app, drop a pin and paste its link here. Nothing you type is sent to a map service.
+            </p>
           </div>
-        </fieldset>
-        )}
-      </section>
+          <div className="flex flex-col gap-2 sm:max-w-56">
+            <Label htmlFor="placeRadius">Radius (m)</Label>
+            <Input id="placeRadius" name="placeRadius" type="number" min={25} max={5000} step={25} value={radius} onChange={(e) => setRadius(e.target.value)} />
+            <p className="text-xs text-muted-foreground">
+              Site checks use {SITE_CHECK_RADIUS} m; widen it for a big site (25 to 5,000 m).
+            </p>
+          </div>
+        </section>
+      )}
 
       <Fold
         className="rounded-2xl border bg-card px-6"
         summary={
           <span className="flex items-baseline gap-2.5 text-xl font-light tracking-[-0.015em]">
-            <span className="text-sm tabular-nums text-primary">2</span>
+            <span className="text-sm tabular-nums text-primary">{remote ? 2 : 3}</span>
             Who can take it
           </span>
         }
@@ -301,28 +376,28 @@ export function PostForm({
 
       <section className="flex flex-col gap-5 rounded-2xl border bg-card p-6">
         <h2 className="flex items-baseline gap-2.5 text-xl font-light tracking-[-0.015em]">
-          <span className="text-sm tabular-nums text-primary">3</span>
-          Pay, deadline and review
+          <span className="text-sm tabular-nums text-primary">{remote ? 3 : 4}</span>
+          Price, deadline and review
         </h2>
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="budget">Worker&apos;s pay (US$)</Label>
+            <Label htmlFor="budget">Your price (US$)</Label>
             <Input
               id="budget"
               name="budget"
               type="number"
               inputMode="decimal"
-              min="0.01"
+              min={(floor / 100).toFixed(2)}
               step="0.01"
               max={(POLICY.maxTaskBudget / 100).toFixed(2)}
               required
               value={budget}
               onChange={(e) => setBudget(e.target.value)}
             />
-            <p className={`text-xs ${overCap ? "text-destructive" : "text-muted-foreground"}`}>
-              Up to {usd(maxTask)} a task
-              {verified ? "." : ` until you're verified, by ${liftWith} (then up to ${usd(POLICY.maxTaskBudget)}).`} Pay
-              fairly for the time it takes.
+            <p className={`text-xs ${overCap || underFloor ? "text-destructive" : "text-muted-foreground"}`}>
+              {underFloor ? `At least ${usd(floor)} for ${remote ? "a remote" : "an in-person"} task. ` : `From ${usd(floor)}, up to ${usd(maxTask)} a task`}
+              {underFloor ? "" : verified ? "." : ` until you're verified, by ${liftWith} (then up to ${usd(POLICY.maxTaskBudget)}).`} The worker gets{" "}
+              {WORKER_SHARE} of it, so price it fairly for the time it takes.
             </p>
           </div>
           <div className="flex flex-col gap-2">
@@ -354,7 +429,7 @@ export function PostForm({
             <span className="flex flex-col gap-0.5">
               <span className="font-medium">I&apos;ll review it myself</span>
               <span className="text-sm text-muted-foreground">
-                A lower fee. You have {POLICY.requesterReviewMs / 3_600_000} hours from the result; then boreal.work decides{" "}
+                Same price. You have {POLICY.requesterReviewMs / 3_600_000} hours from the result; then boreal.work decides{" "}
                 (<a href="/rules#R5.8" className="font-mono underline decoration-dotted underline-offset-4">R5.8</a>). A fail must cite a rule.
               </span>
             </span>
@@ -390,12 +465,20 @@ export function PostForm({
 
         <dl className="grid gap-1.5 rounded-xl bg-muted/60 p-4 text-sm" aria-live="polite">
           <div className="flex justify-between">
-            <dt className="text-muted-foreground">Worker&apos;s pay</dt>
+            <dt className="text-muted-foreground">Price</dt>
+            <dd className="tabular-nums">{quote ? usd(quote.price) : "—"}</dd>
+          </div>
+          <div className="flex justify-between pl-3">
+            <dt className="text-muted-foreground">The worker gets ({WORKER_SHARE})</dt>
             <dd className="tabular-nums">{quote ? usd(quote.budget) : "—"}</dd>
           </div>
-          <div className="flex justify-between">
-            <dt className="text-muted-foreground">Service fee ({reviewer === "boreal" ? SERVICE_FEE : SERVICE_FEE_SELF_REVIEW})</dt>
+          <div className="flex justify-between pl-3">
+            <dt className="text-muted-foreground">boreal.work ({BOREAL_SHARE})</dt>
             <dd className="tabular-nums">{quote ? usd(quote.serviceFee) : "—"}</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt className="text-muted-foreground">Processing fee</dt>
+            <dd className="tabular-nums">{quote ? usd(quote.processingFee) : PROCESSING_FEE}</dd>
           </div>
           <div className="mt-1 flex justify-between border-t pt-2 font-semibold">
             <dt>Total, held until the work passes</dt>
@@ -407,9 +490,9 @@ export function PostForm({
             <div className="flex flex-col gap-3">
         <p className="text-sm leading-relaxed text-muted-foreground">
           Posting takes you to step 2: you pay {payHow}. {payHeld} Then boreal.work checks the task against its rulebook. If
-          the task is refused, fails, expires or you cancel before anyone claims it, your money is released
-          {reviewer === "boreal" ? " (a fail still pays the review part of the fee)" : ""}. The service fee covers {feeCovers}; the
-          worker receives their pay in full.
+          the task is refused, expires unclaimed or you cancel before anyone claims it, everything is released. On a fail you get the price
+          back{reviewer === "boreal" ? ` less the review part (${FEE_POLICY.reviewSharePct}%)` : ""}; the {PROCESSING_FEE} processing fee is kept. If you cancel
+          after someone claimed it, the processing fee goes to that worker for their trouble. boreal.work&apos;s share covers {feeCovers}.
         </p>
         {addonRails.length > 0 && (
           <p className="text-sm leading-relaxed text-muted-foreground">
@@ -428,7 +511,7 @@ export function PostForm({
           <AlertDescription>{state.error}</AlertDescription>
         </Alert>
       )}
-      <Button type="submit" size="lg" disabled={pending || overCap || checks > 10} className="w-full sm:w-fit">
+      <Button type="submit" size="lg" disabled={pending || overCap || underFloor || checks > 10} className="w-full sm:w-fit">
         {pending ? (
           <>
             <ButtonLoader />

@@ -19,7 +19,7 @@ export function taskInputFromForm(form: FormData): { input: Record<string, unkno
   if (placeLabel || placePoint) {
     const point = parsePoint(placePoint);
     if (!placeLabel) return { error: "Add the place's address or name, as a worker would find it." };
-    if (!point) return { error: "Paste the place's coordinates (like 10.3236, 123.9447) or a Google Maps or OpenStreetMap link to it." };
+    if (!point) return { error: "Paste the place's coordinates (latitude, longitude) or a Google Maps or OpenStreetMap link to it." };
     const radius = Number(text("placeRadius"));
     place = { label: placeLabel, ...point, radiusM: Number.isFinite(radius) && radius >= 25 ? Math.min(5_000, Math.round(radius)) : 150 };
   }
@@ -40,6 +40,8 @@ export function taskInputFromForm(form: FormData): { input: Record<string, unkno
       budget: Number.isFinite(dollars) ? Math.round(dollars * 100) : NaN,
       deadline: new Date(Date.now() + (Number.isFinite(hours) && hours > 0 ? hours : 72) * HOUR).toISOString(),
       reviewer: text("reviewer") === "boreal" ? "boreal" : "requester",
+      // A short video, only for in-person photo tasks (the desk refuses it elsewhere).
+      video: form.get("video") === "on" && kind === "in_person" && text("resultFormat") === "photo",
       ...(place ? { place } : {}),
     },
   };
@@ -54,7 +56,7 @@ export function readableTaskError(message: string): string {
     .replace(/\bacceptanceCriteria: Too small: expected array to have >=1 items/g, "Add at least one check")
     .replace(/\bacceptanceCriteria: Too big: expected array to have <=10 items/g, "Use at most 10 checks")
     .replace(/\bacceptanceCriteria\.\d+: Too small: expected string to have >=5 characters/g, "Each check needs at least 5 characters")
-    .replace(/\bbudget: [^;]*/g, "Enter the pay in dollars, like 5.00")
+    .replace(/\bbudget: [^;]*/g, "Enter the price in dollars, like 5.00")
     .replace(/\bresultFormat: [^;]*/g, "Choose what the worker sends back")
     .replace(/ (\d+) cents/g, (_m, cents: string) => ` $${(Number(cents) / 100).toFixed(2)}`);
 }

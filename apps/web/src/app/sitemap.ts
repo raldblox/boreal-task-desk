@@ -9,10 +9,13 @@ const PAGES: { path: string; priority: number; changeFrequency: "daily" | "weekl
   { path: "/opportunities", priority: 0.9, changeFrequency: "weekly" },
   { path: "/business", priority: 0.9, changeFrequency: "weekly" },
   { path: "/tasks", priority: 0.9, changeFrequency: "daily" },
+  { path: "/tasks/examples", priority: 0.7, changeFrequency: "monthly" },
+  { path: "/guide/paypal-verification", priority: 0.6, changeFrequency: "monthly" },
   { path: "/agents", priority: 0.9, changeFrequency: "weekly" },
   { path: "/agents/integrations", priority: 0.8, changeFrequency: "weekly" },
   // One setup guide per agent client (content/integrations.ts).
   ...INTEGRATIONS.map((i) => ({ path: `/agents/${i.slug}`, priority: 0.7, changeFrequency: "monthly" as const })),
+  { path: "/check", priority: 0.8, changeFrequency: "monthly" },
   { path: "/post", priority: 0.8, changeFrequency: "monthly" },
   { path: "/faq", priority: 0.7, changeFrequency: "monthly" },
   { path: "/contact", priority: 0.6, changeFrequency: "monthly" },

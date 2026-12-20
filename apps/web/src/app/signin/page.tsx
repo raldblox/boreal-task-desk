@@ -118,13 +118,22 @@ async function SignInCard({ searchParams }: { searchParams: Promise<{ next?: str
       ) : (
         buttons.flatMap((button, i) => (i === 0 ? [button] : [<Or key={`or-${i}`} />, button]))
       )}
-      {ways.concordium && (
+      {(ways.paypal || ways.concordium) && (
         <details className="fold group border-t pt-4">
           <summary className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
             <ChevronDown className="size-4 -rotate-90 transition-transform duration-300 group-open:rotate-0" aria-hidden />
             First time? What you need
           </summary>
           <div className="mt-4 flex flex-col gap-4 text-sm text-muted-foreground">
+            {ways.paypal && (
+              <div className="flex flex-col gap-1.5">
+                <p className="font-medium text-foreground">PayPal</p>
+                <p>
+                  A PayPal account, verified by PayPal. You need it to claim tasks and to be paid: the pay goes to that account. It&apos;s free to
+                  set up. If PayPal hasn&apos;t verified yours yet, we&apos;ll show you how once you&apos;re in.
+                </p>
+              </div>
+            )}
             {ways.concordium && (
               <div className="flex flex-col gap-1.5">
                 <p className="font-medium text-foreground">Concordium ID</p>

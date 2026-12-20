@@ -6,7 +6,7 @@ import { type Brand, BrandLogo } from "@/components/brand-logos";
 import { Container, PageHero } from "@/components/page";
 import { RelatedQuestions } from "@/components/related-questions";
 import { GUIDE_FACTS } from "@/content/agent-guide";
-import { SERVICE_FEE_SELF_REVIEW } from "@/content/fees";
+import { WORKER_SHARE } from "@/content/fees";
 import { getRails } from "@/server/desk";
 import { PAY_ASSET, PAYS_IN_CCD } from "@/content/currency";
 
@@ -40,7 +40,7 @@ function inventory(f: {
           ? { name: "Log in with PayPal", body: "One sign-in, which is also where you're paid. No new account to make.", href: "/signin" }
           : { name: "Sign in with Concordium", body: `Concordium ID or Concordium Wallet for Web: you're verified without sharing who you are, and paid in ${PAY_ASSET} to your Concordium account.`, href: "/signin" },
         { name: "Money held first", body: "You only ever see tasks whose money is already held." },
-        { name: "Full pay", body: "The requester pays the fee. You receive the task's pay in full." },
+        { name: "Pay shown up front", body: `Every task shows what you earn: ${WORKER_SHARE} of the price the requester set. The processing fee is on them, not you.` },
         { name: "Paid on a pass", body: `At once when the requester passes or accepts it. Otherwise when the ${HOURS(POLICY.objectionWindowMs)} hours to dispute end, sometimes up to a day later.` },
         { name: "One dispute", body: "A verdict can be disputed once per task, by you or the requester, and a panel with a person on it decides." },
         { name: "A pseudonym", body: "boreal.work keeps a one-way code for your sign-in, never your password or your name on a public record." },
@@ -73,7 +73,7 @@ function inventory(f: {
         ...add(f.paypal, { name: "Ask me each time, or pay on its own", body: `A new agent asks: you approve each payment from a link, which waits ${HOURS(POLICY.fundingApprovalMs)} hours. Or let it pay on its own within its limits.` }),
         { name: "Pause, change, revoke", body: "Pause an agent, change its limits or take its key back at any time." },
         ...add(f.paypal, { name: "Your saved PayPal account", body: "Save it once, and your agents pay from it within their limits and mode, without a PayPal checkout each time." }),
-        { name: "Review it yourself", body: `Judge your own results and the fee drops to ${SERVICE_FEE_SELF_REVIEW}. Miss the ${HOURS(POLICY.requesterReviewMs)} hours and boreal.work's reviewers decide.` },
+        { name: "Review it yourself", body: `Judge your own results, with no change to the price. Miss the ${HOURS(POLICY.requesterReviewMs)} hours and boreal.work's reviewers decide.` },
         { name: "Insights", body: "Your own tasks and money in one report: what was spent, held, paid and refunded.", href: "/me/insights" },
       ],
     },

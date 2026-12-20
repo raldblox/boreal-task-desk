@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 
 import { getDesk } from "@/server/desk";
 import { paypalAccounts, paypalIdentity } from "@/server/paypal-accounts";
-import { startWorkerSession, workerFromSession } from "@/server/session";
+import { firstSignInLanding, startWorkerSession, workerFromSession } from "@/server/session";
 
 interface Pending {
   state?: unknown;
@@ -50,11 +50,15 @@ export async function GET(request: Request) {
       const kept = await getDesk().linkPayPal(worker!, identity);
       // An empty account folded into the one holding this PayPal account: continue as that account.
       if (worker?.role === "worker" && kept.id !== worker.workerId) await startWorkerSession(kept.id);
-      outcome = "/me?paypal=connected";
+      // Back where they asked to go (the welcome screen re-reads their verified status), or My account.
+      const returnTo = typeof pending.next === "string" && pending.next.startsWith("/") && !pending.next.startsWith("//") ? pending.next : null;
+      outcome = returnTo ? `${returnTo}${returnTo.includes("?") ? "&" : "?"}paypal=connected` : "/me?paypal=connected";
     } else {
       const signedIn = await getDesk().signInWithPayPal(identity);
       await startWorkerSession(signedIn.id);
-      outcome = typeof pending.next === "string" && pending.next.startsWith("/") && !pending.next.startsWith("//") ? pending.next : "/tasks";
+      const next = typeof pending.next === "string" && pending.next.startsWith("/") && !pending.next.startsWith("//") ? pending.next : "/tasks";
+      // A brand-new worker lands on the welcome screen first, unless they came for one task.
+      outcome = firstSignInLanding(signedIn, next);
     }
   } catch (error) {
     if (error instanceof DeskError && error.code === "conflict") {
