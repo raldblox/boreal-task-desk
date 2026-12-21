@@ -126,7 +126,9 @@ export function PageDeck({ slides }: { slides: DeckSlide[] }) {
       if (into > 2) return s.top;
       return i > 0 ? spots[i - 1].top : null;
     };
-    const opening = () => !!document.querySelector(".intro-stage") && !("introReveal" in html.dataset) && !document.getElementById("intro-off");
+    // While the home page's opening plays (components/boot-curtain.tsx) the deck holds still; the
+    // same wheel or key lifts the curtain.
+    const opening = () => html.dataset.boot === "play";
 
     const wheel = (e: WheelEvent) => {
       if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;

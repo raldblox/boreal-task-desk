@@ -11,7 +11,7 @@ import { ConstellationMap } from "@/components/constellation-map";
 import { CHECK_SKY } from "@/content/constellations";
 import { getAddons } from "@/server/addons";
 import { postingAnswer } from "@/server/audience";
-import { money, moneyParts } from "@/lib/format";
+import { moneyParts } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "For business",

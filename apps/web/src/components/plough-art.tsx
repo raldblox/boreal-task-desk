@@ -5,10 +5,6 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 
 import { boot, bootTasks } from "@/components/boot";
-import { H as SKY_H, W as SKY_W } from "@/components/boreal-backdrop";
-import { introOff } from "@/components/intro";
-import { SKY_HORIZON, SKY_TOP } from "@/components/night-land";
-import { poleAt, starPoints } from "@/components/night-stars";
 
 /*
  * The home hero's picture: the Plough in three dimensions, each of its seven stars at its real
@@ -16,14 +12,13 @@ import { poleAt, starPoints } from "@/components/night-stars";
  * make the familiar shape; turned, they come apart: Merak, Phecda, Megrez, Alioth and Mizar travel
  * together about 80 light-years away, while Dubhe (the orange one) and Alkaid lie well behind.
  *
- * There is no opening (cut 2026-12-21): the page comes up whole, and the model settles in with
- * the words. The opening's code below stays dormant (`intro` is always null) until it is removed.
- * Each star is a step of a task. After the opening a slow tour walks the steps: one star at a
+ * The model settles in with the words (the home page's opening is components/boot-curtain.tsx).
+ * Each star is a step of a task. A slow tour walks the steps: one star at a
  * time lights up, the path to it brightens, and its card opens beside it, set in the model's space
  * (it turns with the model). Pointing at or focusing a star takes over from the tour.
  * The model itself barely moves: a drift of a few degrees, a lean toward the pointer, the stars'
  * scintillation. It isn't turned by hand: pointing at a star (or tapping it) opens its step.
- * Under reduced motion there is no opening and no drift, and the tour steps without animating.
+ * Under reduced motion there is no drift, and the tour steps without animating.
  * A card's leader is bent: from the star it runs out on a slant, then straight up (or down) into
  * the card, ending in a dot; the work map's cards are joined to their stars the same way.
  *
@@ -69,22 +64,6 @@ const PLOUGH: Body[] = [
 ];
 const ALCOR: Body = { ra: 13.42, dec: 54.988, ly: 81.7, mag: 3.99, tint: "white", sky: 6 };
 const LINES: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]];
-/** The order the opening traces the figure: down the handle from Alkaid, round the bowl to
- *  Dubhe, and closing the bowl back to Megrez. Each is [from, to]. */
-const TRACE: [number, number][] = [[6, 5], [5, 4], [4, 3], [3, 2], [2, 1], [1, 0], [0, 3]];
-const TRACE_MS = 140; // 7 lines from T.lines: done by 1330 ms, before the sky turns back
-const TRACE_OF = LINES.map(([a, b]) => {
-  const k = TRACE.findIndex(([f, t]) => (f === a && t === b) || (f === b && t === a));
-  return { k, flip: TRACE[k][0] === b };
-});
-/** When the trace reaches each star (ms after T.lines); Alcor lights with Mizar, its neighbour. */
-const ARRIVE = [...PLOUGH, ALCOR].map((_, i) => {
-  const star = i === 7 ? 5 : i;
-  if (star === TRACE[0][0]) return 0;
-  return (TRACE.findIndex(([, to]) => to === star) + 1) * TRACE_MS;
-});
-/** How long a star takes to glow up once the trace reaches it. */
-const GLOW_MS = 700;
 const TINT = { warm: "#ffd2a1", white: "#e6eeff", blue: "#c2d4ff" };
 
 /** The steps, one to a star, from the end of the handle (Alkaid) to the lip of the bowl (Dubhe).
@@ -139,7 +118,7 @@ const toModel = (p: V3): V3 => {
 const STARS = [...PLOUGH, ALCOR].map((b) => ({ ...b, at: toModel(inSpace(b)) }));
 const FLOOR = Math.min(...STARS.map((s) => s.at[1])) - 7;
 
-// Other stars through the same volume: on the opening, the sky's own stars fly in to be these.
+// Other stars through the same volume, each at its own depth.
 function seeded(seed: number) {
   let a = seed;
   return () => {
@@ -169,7 +148,6 @@ type View = { yaw: number; pitch: number };
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, lo), hi);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 /** Where a model point lands on screen, and how near it is (1 at the centre's depth). */
 function project([x, y, z]: V3, { yaw, pitch }: View) {
@@ -197,21 +175,6 @@ function rest(t: number): View {
   };
 }
 
-// The opening, in milliseconds from its start.
-const T = {
-  light: 200, // the Plough as the sky shows it; each star glows up as the trace reaches it
-  lines: 350, // its lines are traced, one after the next, while the sky turns
-  back: 1650, // the sky turns back the other way, as everything gathers into the hero
-  backFor: 1900,
-  zoom: 1750, // the Plough flies into the hero (each star a beat after the last)
-  field: 1600, // the sky's stars lift off, nearest the hero first, over `spread`
-  spread: 1300,
-  turn: 3000, // the model turns from Earth's view to its resting view
-  turnFor: 1600,
-  end: 4700,
-  /** On a slow network, the longest the words wait for the loading after the picture is ready. */
-  wait: 2200,
-};
 /** The tour: how long each step holds, and how long it waits after the pointer leaves. */
 const STEP_MS = 2800;
 const RESUME_MS = 1800;
@@ -286,122 +249,18 @@ const cardStyle = (c: { x: number; y: number; near: number }, step: Step) => ({
 const FIRST = frame(REST);
 const SCINT = STARS.map((_, i) => ({ "--t": `${(2.1 + ((i * 0.37) % 1.3)).toFixed(2)}s`, "--d": `${(-i * 0.61).toFixed(2)}s` }) as CSSProperties);
 
-/** Where things start on the opening, in the model's units: the sky's stars, where they are drawn. */
-type Opening = {
-  start: number;
-  /** The pole star, in the model's units: the sky turns about it. */
-  pole: { x: number; y: number };
-  /** The sky's own turning, on the compositor; the model's copies of its stars turn the same. */
-  spin: Animation | null;
-  plough: { x: number; y: number; s: number }[];
-  field: ({ x: number; y: number; r: number; o: number; at: number } | null)[];
-};
-
-/** Find where the backdrop draws its stars and line them up with the model's. Null when the sky
- *  isn't there to take them from. */
-function opening(root: SVGSVGElement): Opening | null {
-  const sky = document.querySelector<SVGGElement>('.sky-stars[data-sky="live"]')?.ownerSVGElement;
-  const from = sky?.getScreenCTM();
-  const mine = root.getScreenCTM();
-  const to = mine?.inverse();
-  if (!sky || !from || !mine || !to) return null;
-  const k = from.a * to.a;
-  const place = (x: number, y: number) => new DOMPoint(x, y).matrixTransform(from).matrixTransform(to);
-  const onScreen = (x: number, y: number) => {
-    const p = new DOMPoint(x, y).matrixTransform(from);
-    return p.x > 0 && p.x < innerWidth && p.y > 0 && p.y < innerHeight;
-  };
-  const points = starPoints(SKY_W, SKY_H, SKY_HORIZON, SKY_TOP);
-  const byIndex = new Map(points.map((p) => [p.i, p]));
-
-  const plough = STARS.map((s) => {
-    const p = byIndex.get(s.sky);
-    if (!p || !onScreen(p.x, p.y)) return { x: CX + s.at[0] * 3, y: CY - 160 - s.at[1] * 3, s: 0.2 };
-    const q = place(p.x, p.y);
-    return { x: q.x, y: q.y, s: Math.max((p.r * k) / starR(s.mag), 0.12) };
-  });
-
-  // The sky turns about the pole star while the figure is traced, then back as it is gathered in.
-  // The backdrop's layer is turned on the compositor (keyframes sampled from skyTurn, so the
-  // model's copies of its stars, turned by the same function each frame, stay on top of it).
-  const poleSky = poleAt(SKY_W, SKY_H, SKY_HORIZON);
-  const pole = place(poleSky.x, poleSky.y);
-  const start = performance.now();
-  let spin: Animation | null = null;
-  const layer = document.querySelector<HTMLElement>("[data-sky-turn]");
-  if (layer?.animate) {
-    const box = layer.getBoundingClientRect();
-    const at = new DOMPoint(poleSky.x, poleSky.y).matrixTransform(from);
-    layer.style.transformOrigin = `${r1(at.x - box.left)}px ${r1(at.y - box.top)}px`;
-    const n = 48;
-    const span = T.back + T.backFor;
-    spin = layer.animate(
-      Array.from({ length: n + 1 }, (_, i) => ({ rotate: `${r3(skyTurn((i / n) * span))}deg` })),
-      { duration: span, fill: "none" },
-    );
-  }
-
-  // The brighter stars on screen, nearest the hero first, become the field's brighter stars.
-  const centre = new DOMPoint(CX, CY).matrixTransform(mine);
-  const sources = points
-    .filter((p) => p.i > 7 && p.opacity >= 0.26 && onScreen(p.x, p.y))
-    .map((p) => {
-      const q = place(p.x, p.y);
-      const s = new DOMPoint(p.x, p.y).matrixTransform(from);
-      return { x: q.x, y: q.y, r: Math.max(p.r * k, 0.4), o: p.opacity, d: Math.hypot(s.x - centre.x, s.y - centre.y) };
-    })
-    .sort((a, b) => b.o - a.o)
-    .slice(0, FIELD.length);
-  const farthest = Math.max(1, ...sources.map((s) => s.d));
-  const order = FIELD.map((_, i) => i).sort((a, b) => FIELD[b].b - FIELD[a].b);
-  const field: Opening["field"] = FIELD.map(() => null);
-  sources.forEach((s, n) => {
-    field[order[n]] = { x: s.x, y: s.y, r: s.r, o: s.o, at: T.field + (s.d / farthest) * T.spread + (n % 7) * 24 };
-  });
-  return { start, pole, spin, plough, field };
-}
-
-/** How far the sky has turned (degrees, on screen) t ms into the opening: the way the night turns,
- *  anticlockwise about the pole as you face north, easing in and out; then back again. */
-const TURN_DEG = 5;
-function skyTurn(t: number) {
-  if (t <= 0) return 0;
-  if (t < T.back) return -TURN_DEG * (1 - Math.cos((Math.PI * t) / T.back)) * 0.5;
-  const u = clamp((t - T.back) / T.backFor, 0, 1);
-  return -TURN_DEG * (1 + Math.cos(Math.PI * u)) * 0.5;
-}
-/** A point of the sky, turned with it about the pole. */
-function turned(o: Opening, p: { x: number; y: number }, t: number) {
-  const a = skyTurn(t) * RAD;
-  const c = Math.cos(a);
-  const s = Math.sin(a);
-  const dx = p.x - o.pole.x;
-  const dy = p.y - o.pole.y;
-  return { x: o.pole.x + dx * c - dy * s, y: o.pole.y + dx * s + dy * c };
-}
-
-/** A curve from a to b, bowed upward, eased: where something is at progress t. */
-function fly(a: { x: number; y: number }, b: { x: number; y: number }, t: number) {
-  const mx = (a.x + b.x) / 2;
-  const my = (a.y + b.y) / 2 - Math.hypot(b.x - a.x, b.y - a.y) * 0.16;
-  const u = 1 - t;
-  return { x: u * u * a.x + 2 * u * t * mx + t * t * b.x, y: u * u * a.y + 2 * u * t * my + t * t * b.y };
-}
-
 export function PloughArt({ className = "" }: { className?: string }) {
   const svg = useRef<SVGSVGElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
-  // A layout effect: on a visit back to the home page it decides, before the first paint, whether
-  // the opening plays, so the header is never seen and then hidden (data-hold, globals.css).
+  // A layout effect: the model is placed and its tour set up before the first paint.
   useLayoutEffect(() => {
     const root = svg.current;
     const box = wrap.current;
     if (!root || !box) return;
     const all = <T extends Element>(sel: string, from: ParentNode = root) => Array.from(from.querySelectorAll<T>(sel));
     const starEls = all<SVGGElement>("[data-star]");
-    const glowEls = starEls.map((el) => all<SVGElement>("[data-glow]", el));
     const lineEls = all<SVGLineElement>("[data-line]");
     const dropEls = all<SVGLineElement>("[data-drop]");
     const footEls = all<SVGCircleElement>("[data-foot]");
@@ -414,9 +273,8 @@ export function PloughArt({ className = "" }: { className?: string }) {
     const cardEls = all<HTMLElement>("[data-card]", box);
     const floor = root.querySelector<SVGGElement>("[data-floor]");
     const lines = root.querySelector<SVGGElement>("[data-lines]");
-    const tracer = root.querySelector<SVGGElement>("[data-tracer]");
     const marker = root.querySelector<SVGGElement>("[data-marker]");
-    if (!floor || !lines || !tracer || !marker) return;
+    if (!floor || !lines || !marker) return;
     // Only what changed is written: at rest most values hold from frame to frame, and the field's
     // few hundred stars would otherwise restyle every frame.
     const written = new WeakMap<Element, Record<string, string>>();
@@ -466,8 +324,7 @@ export function PloughArt({ className = "" }: { className?: string }) {
       }
     };
 
-    // Ready first: until then the stage's fallback entrance (globals.css, .intro-stage) holds it
-    // 10px low, and the opening below measures where the sky's stars fall on it.
+    // Ready: until then the stage's fallback entrance (globals.css, .intro-stage) holds it 10px low.
     box.dataset.ready = "";
 
     // Nothing lit to start with: coming back to the home page can reuse the last visit's elements,
@@ -475,19 +332,9 @@ export function PloughArt({ className = "" }: { className?: string }) {
     light(-1);
     delete box.dataset.settled;
 
-    // No opening: the page comes up at once, and the model simply settles in (globals.css). The
-    // traced, flown-in opening was cut on 2026-12-21: it held the words back for seconds.
-    let intro = null as Opening | null;
     const shown = root.getClientRects().length > 0;
     const wide = window.matchMedia("(min-width: 64rem)").matches;
-    // The header and the hero's words wait for the opening only while it plays (data-hold on this
-    // stage, globals.css); without one they come in at once.
-    if (intro) box.dataset.hold = "";
-    else {
-      delete box.dataset.hold;
-      introOff();
-      box.dataset.settled = "";
-    }
+    box.dataset.settled = "";
     // The sky gives up the stars the model is made of while the hero is in view, and has them back
     // once it has gone (after the slide turn, so the sky isn't repainted while it moves).
     const takes = shown && wide;
@@ -495,48 +342,11 @@ export function PloughArt({ className = "" }: { className?: string }) {
     let giveBack = 0;
 
     // Quietly ready the next pages and the pictures in the background (components/boot.ts).
-    let booted = false;
-    void boot(bootTasks((href) => router.prefetch(href)), () => {}).then(() => {
-      booted = true;
-      wake();
-    });
-
-    const finish = () => {
-      if (!intro) return;
-      intro.spin?.cancel();
-      intro = null;
-      delete html.dataset.booting;
-      // Played through, the header and words are already coming in: let them finish. Skipped
-      // before that, show them at once.
-      if (!("introReveal" in html.dataset)) {
-        html.dataset.introReveal = "";
-        introOff();
-      }
-      box.dataset.settled = "";
-      stepAt = performance.now() + 600;
-      wake();
-    };
+    void boot(bootTasks((href) => router.prefetch(href)), () => {});
 
     const draw = (view: View, now: number) => {
       const f = frame(view);
-      const t = intro ? now - intro.start : Infinity;
-      const stars: Pt[] = f.stars.map((s, i) => {
-        if (!intro) return s;
-        // Light up where it is in the sky, then fly into the model, a beat after the last.
-        const sky = intro.plough[i];
-        const from = turned(intro, sky, t);
-        const lit = lerp(sky.s, Math.max(sky.s * 2.2, 0.32), smooth(clamp((t - T.lines - ARRIVE[i]) / GLOW_MS, 0, 1)));
-        const go = inOut(clamp((t - T.zoom - i * 50) / 1300, 0, 1));
-        const p = fly(from, s, go);
-        const scale = lerp(lit, s.scale, go);
-        return { x: p.x, y: p.y, scale, r: starR(STARS[i].mag) * scale };
-      });
-      // On the opening each star's halo and spikes come up from nothing as the trace reaches it,
-      // so the first frame is the sky's own points of light and the glow follows the pen.
-      glowEls.forEach((els, i) => {
-        const glow = intro ? String(r3(smooth(clamp((t - T.lines - ARRIVE[i]) / GLOW_MS, 0, 1)))) : "1";
-        els.forEach((el) => el.setAttribute("opacity", glow));
-      });
+      const stars = f.stars;
       stars.forEach((s, i) => {
         starEls[i].setAttribute("transform", starAt(s));
         if (i < 7) {
@@ -544,33 +354,14 @@ export function PloughArt({ className = "" }: { className?: string }) {
           set(footEls[i], { cx: r1(f.stars[i].fx), cy: r1(f.stars[i].fy) });
         }
       });
-      // On the opening the figure is traced, one line after the next, with a point of light at
-      // the pen; afterwards the lines are simply there.
-      const pen = { x: 0, y: 0, on: false };
       LINES.forEach(([a, b], i) => {
-        const { k, flip } = TRACE_OF[i];
-        const [ax, ay, bx, by] = flip ? span(stars[b], stars[a]) : span(stars[a], stars[b]);
-        const u = intro ? clamp((t - T.lines - k * TRACE_MS) / TRACE_MS, 0, 1) : 1;
-        const d = 1 - (1 - u) ** 2;
-        const ex = lerp(ax, bx, d);
-        const ey = lerp(ay, by, d);
-        if (u > 0 && u < 1) Object.assign(pen, { x: ex, y: ey, on: true });
-        set(lineEls[i], { x1: r1(ax), y1: r1(ay), x2: r1(ex), y2: r1(ey), opacity: u > 0 ? 1 : 0 });
+        const [x1, y1, x2, y2] = span(stars[a], stars[b]);
+        set(lineEls[i], { x1, y1, x2, y2 });
       });
-      if (pen.on) set(tracer, { transform: `translate(${r1(pen.x)} ${r1(pen.y)})`, opacity: 1 });
-      else tracer.setAttribute("opacity", "0");
       f.field.forEach((p, i) => {
-        const src = intro?.field[i];
-        if (intro && src) {
-          const go = inOut(clamp((t - src.at) / 1100, 0, 1));
-          const q = fly(turned(intro, src, t), p, go);
-          set(fieldEls[i], { cx: r1(q.x), cy: r1(q.y), r: r3(lerp(src.r, p.r, go)), opacity: r3(lerp(src.o, p.o, go)) });
-        } else {
-          const o = intro ? p.o * smooth(clamp((t - T.turn) / 900, 0, 1)) : p.o;
-          // To half a unit: the field's faint dots move too slowly to show finer steps, and each
-          // step is a write.
-          set(fieldEls[i], { cx: half(p.x), cy: half(p.y), r: r3(p.r), opacity: r3(o) });
-        }
+        // To half a unit: the field's faint dots move too slowly to show finer steps, and each
+        // step is a write.
+        set(fieldEls[i], { cx: half(p.x), cy: half(p.y), r: r3(p.r), opacity: r3(p.o) });
       });
       floor.setAttribute("opacity", String(r3(f.away)));
       STEPS.forEach((step, i) => {
@@ -606,14 +397,13 @@ export function PloughArt({ className = "" }: { className?: string }) {
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     const tick = (now: number) => {
-      if (!intro && now - movedAt < 160) {
+      if (now - movedAt < 160) {
         raf = visible && !document.hidden ? requestAnimationFrame(tick) : 0;
         last = now;
         return;
       }
-      // Turning slowly on its own, 30 frames a second is enough; the opening and a hand on it get
-      // every frame.
-      if (!intro && !held && now - drawn < 31) {
+      // Turning slowly on its own, 30 frames a second is enough; a hand on it gets every frame.
+      if (!held && now - drawn < 31) {
         raf = visible && !document.hidden ? requestAnimationFrame(tick) : 0;
         return;
       }
@@ -621,32 +411,15 @@ export function PloughArt({ className = "" }: { className?: string }) {
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
       const calm = still.matches;
-      let view: View;
-      if (intro) {
-        const t = now - intro.start;
-        // The words wait for the loading, but not for long.
-        const ready = booted || t >= T.end + T.wait;
-        if (t >= T.end && ready) {
-          finish();
-          view = rest(0);
-        } else {
-          // As the model comes to rest, the header and the words come in.
-          if (t >= T.turn + T.turnFor - 500 && ready) html.dataset.introReveal = "";
-          const k = inOut(clamp((t - T.turn) / T.turnFor, 0, 1));
-          const r = rest(0);
-          view = { yaw: r.yaw * k, pitch: r.pitch * k };
-        }
-      } else {
-        if (!calm) clock += dt;
-        const ease = 1 - Math.exp(-dt / 0.6);
-        lean = { yaw: lean.yaw + (leanTo.yaw - lean.yaw) * ease, pitch: lean.pitch + (leanTo.pitch - lean.pitch) * ease };
-        const base = calm ? REST : rest(clock);
-        view = { yaw: base.yaw + lean.yaw, pitch: base.pitch + lean.pitch };
-        // The tour: the next step, unless someone is pointing at one.
-        if (!held && now >= heldUntil && now >= stepAt) {
-          light((active + 1) % STEPS.length);
-          stepAt = now + STEP_MS;
-        }
+      if (!calm) clock += dt;
+      const ease = 1 - Math.exp(-dt / 0.6);
+      lean = { yaw: lean.yaw + (leanTo.yaw - lean.yaw) * ease, pitch: lean.pitch + (leanTo.pitch - lean.pitch) * ease };
+      const base = calm ? REST : rest(clock);
+      const view: View = { yaw: base.yaw + lean.yaw, pitch: base.pitch + lean.pitch };
+      // The tour: the next step, unless someone is pointing at one.
+      if (!held && now >= heldUntil && now >= stepAt) {
+        light((active + 1) % STEPS.length);
+        stepAt = now + STEP_MS;
       }
       draw(view, now);
       raf = visible && !document.hidden ? requestAnimationFrame(tick) : 0;
@@ -657,8 +430,6 @@ export function PloughArt({ className = "" }: { className?: string }) {
         raf = requestAnimationFrame(tick);
       }
     };
-
-    if (intro) draw({ yaw: 0, pitch: 0 }, performance.now());
 
     // It runs while the hero is mostly on screen: once a slide turn has taken most of it away, it
     // stops where it is.
@@ -677,7 +448,7 @@ export function PloughArt({ className = "" }: { className?: string }) {
 
     // The pointer leans the model toward it, a few degrees; that is all the hand does to it.
     const move = (e: PointerEvent) => {
-      if (intro || e.pointerType !== "mouse") return;
+      if (e.pointerType !== "mouse") return;
       const b = root.getBoundingClientRect();
       leanTo = { yaw: ((e.clientX - b.left) / b.width - 0.5) * 8 * RAD, pitch: ((e.clientY - b.top) / b.height - 0.5) * 5 * RAD };
       wake();
@@ -689,7 +460,6 @@ export function PloughArt({ className = "" }: { className?: string }) {
 
     // Pointing at or focusing a star opens its step and holds the tour there.
     const hold = (k: number) => {
-      if (intro) return;
       held = true;
       light(k);
       wake();
@@ -701,7 +471,6 @@ export function PloughArt({ className = "" }: { className?: string }) {
     };
     // The caption's buttons step through by hand, then the tour carries on a while later.
     const stepBy = (d: number) => {
-      if (intro) return;
       light((Math.max(active, 0) + d + STEPS.length) % STEPS.length);
       heldUntil = performance.now() + STEP_MS * 2;
       stepAt = heldUntil;
@@ -716,7 +485,6 @@ export function PloughArt({ className = "" }: { className?: string }) {
 
     // A tap (or click) opens its step too, and keeps it a while; the tour then carries on.
     const pick = (k: number) => {
-      if (intro) return;
       light(k);
       heldUntil = performance.now() + STEP_MS * 2;
       stepAt = heldUntil;
@@ -747,21 +515,13 @@ export function PloughArt({ className = "" }: { className?: string }) {
       };
     });
 
-    // Any click, key or scroll during the opening skips to the end of it.
-    const skip = () => finish();
     root.addEventListener("pointermove", move);
     root.addEventListener("pointerleave", leave);
-    window.addEventListener("pointerdown", skip, true);
-    window.addEventListener("keydown", skip, true);
-    window.addEventListener("wheel", skip, { passive: true });
-    window.addEventListener("touchmove", skip, { passive: true });
     still.addEventListener("change", wake);
-    if (!intro) stepAt = performance.now() + 400;
+    stepAt = performance.now() + 400;
     wake();
     return () => {
       cancelAnimationFrame(raf);
-      intro?.spin?.cancel();
-      delete html.dataset.booting;
       window.removeEventListener("scroll", onScroll);
       clearTimeout(still_);
       io.disconnect();
@@ -770,23 +530,15 @@ export function PloughArt({ className = "" }: { className?: string }) {
       nextEl?.removeEventListener("click", next);
       clearTimeout(giveBack);
       delete html.dataset.starsTaken;
-      delete html.dataset.introReveal;
-      delete box.dataset.hold;
       document.removeEventListener("visibilitychange", wake);
       still.removeEventListener("change", wake);
       root.removeEventListener("pointermove", move);
       root.removeEventListener("pointerleave", leave);
-      window.removeEventListener("pointerdown", skip, true);
-      window.removeEventListener("keydown", skip, true);
-      window.removeEventListener("wheel", skip);
-      window.removeEventListener("touchmove", skip);
     };
   }, [router]);
 
   const f = FIRST;
   return (
-    // data-hold: rendered on, so the server's page holds the header for the opening; the effect
-    // takes it off at once when the opening doesn't play.
     <div ref={wrap} className={`plough-stage intro-stage relative size-full ${className}`}>
       <svg
         ref={svg}
@@ -838,7 +590,7 @@ export function PloughArt({ className = "" }: { className?: string }) {
           </g>
         </g>
 
-        {/* The stars around them, each at its own depth: on the opening, the sky's own. */}
+        {/* The stars around them, each at its own depth. */}
         <g aria-hidden>
           {f.field.map((p, i) => (
             <circle key={i} data-field="" cx={r1(p.x)} cy={r1(p.y)} r={r3(p.r)} fill={FIELD[i].tint} opacity={r3(p.o)} />
@@ -852,12 +604,6 @@ export function PloughArt({ className = "" }: { className?: string }) {
             return <line key={`${a}-${b}`} data-line="" className="plough-line" x1={x1} y1={y1} x2={x2} y2={y2} />;
           })}
         </g>
-        {/* The pen that traces the figure on the opening: a small soft point of light. */}
-        <g data-tracer="" opacity={0} aria-hidden>
-          <circle r={12} fill="url(#plough-halo-white)" />
-          <circle r={1.8} fill="#fff" />
-        </g>
-
         {/* The lit step: a ring round its star and a dashed one outside it, and a bent leader out
             to its card ending in a dot. The work map marks its stars the same way. */}
         <g data-marker="" className="plough-marker text-primary" aria-hidden>

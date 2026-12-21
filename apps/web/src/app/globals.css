@@ -656,7 +656,7 @@ body > main {
   opacity: 0.55;
   transition: opacity 600ms var(--ease-north);
 }
-/* The numbers come in once the opening has settled, not while the stars are in flight. */
+/* The numbers come in once the model has settled. */
 .plough-stage:not([data-settled]) .plough-num {
   opacity: 0;
 }
@@ -702,48 +702,17 @@ body > main {
   }
 }
 
-/* ------------------------------------------------------------------ the opening
-   The home page's first visit of a session (components/intro.ts, plough-art.tsx): the header
-   and the hero's words wait while the Plough comes in from the sky; the picture itself waits for
-   its script (data-ready) and shows anyway if that never comes. A later visit, a skip, reduced
-   motion or a small screen cancels all of it. */
+/* The hero's picture comes in with a short rise until its script marks it ready (plough-art.tsx);
+   it shows anyway if that never comes. Also used by the curtain's hand-over (below). */
 @keyframes intro-in {
   from { opacity: 0; translate: 0 18px; }
-}
-/* The header comes from the top of the screen, so it drops down into place rather than rising.
-   Two names, so the reveal restarts the animation the fallback started. */
-@keyframes rise-in-held {
-  from { opacity: 0; translate: 0 10px; }
 }
 @keyframes header-drop {
   from { opacity: 0; translate: 0 -14px; }
 }
-@keyframes header-drop-in {
-  from { opacity: 0; translate: 0 -14px; }
-}
 @media (prefers-reduced-motion: no-preference) and (min-width: 64rem) {
-  /* Until the opening reveals them (data-intro-reveal); if its script never runs, after 7s.
-     data-hold is on the stage only while an opening is to play or playing: the server renders it,
-     the opening's effect takes it off when there is none and when the page is left, so the header
-     on other pages (where Next keeps this page mounted, hidden) never waits. A distinct animation
-     name for the words, so taking the hold off or putting it back restarts their entrance. */
-  body:has(.intro-stage[data-hold]) [data-site-header] {
-    animation: header-drop 900ms var(--ease-north) 7s both;
-  }
-  body:has(.intro-stage[data-hold]) [data-hero] .rise-in {
-    animation-name: rise-in-held;
-    animation-delay: calc(7s + min(var(--i, 0), 8) * 110ms);
-  }
   .intro-stage:not([data-ready]) {
     animation: rise-in 600ms var(--ease-north) both;
-  }
-  html[data-intro-reveal] body:has(.intro-stage[data-hold]) [data-site-header] {
-    animation: header-drop-in 900ms var(--ease-north) 500ms both;
-  }
-  /* The words settle in slowly, each a beat after the last, on a long soft ease-out. */
-  html[data-intro-reveal] body:has(.intro-stage[data-hold]) [data-hero] .rise-in {
-    animation: intro-in 1300ms cubic-bezier(0.16, 1, 0.3, 1) both;
-    animation-delay: calc(min(var(--i, 0), 8) * 140ms);
   }
 }
 
@@ -1165,7 +1134,7 @@ html[data-stars-taken] .sky-stars path:not([data-o="0.14"]) {
 .deck-rail {
   transition: opacity 600ms var(--ease-north);
 }
-html[data-booting] .deck-rail {
+html[data-boot="play"] .deck-rail {
   opacity: 0;
   pointer-events: none;
 }
