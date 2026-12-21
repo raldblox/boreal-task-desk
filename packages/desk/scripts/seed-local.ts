@@ -48,7 +48,7 @@ const tasks = [
     acceptanceCriteria: ["Bottles and price tag are readable", "Stock count given"],
     requiredAttributes: [{ attribute: "residency" as const, value: "PH" }],
     resultFormat: "photo" as const,
-    budget: 250,
+    budget: 600,
     deadline: inDays(2),
   },
   {
@@ -56,7 +56,7 @@ const tasks = [
     acceptanceCriteria: ["Summary names the action residents must take", "Summary gives the deadline in the notice"],
     requiredAttributes: [{ attribute: "residency" as const, value: "PH" }],
     resultFormat: "text" as const,
-    budget: 150,
+    budget: 500,
     deadline: inDays(3),
   },
   {
@@ -64,7 +64,7 @@ const tasks = [
     acceptanceCriteria: ["Business sign matches the supplier's name", "Street number visible", "Says whether it is operating"],
     requiredAttributes: [],
     resultFormat: "photo" as const,
-    budget: 300,
+    budget: 800,
     deadline: inDays(1),
   },
 ];

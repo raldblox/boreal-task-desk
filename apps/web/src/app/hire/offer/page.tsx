@@ -81,7 +81,7 @@ export default function OfferPage(props: Props) {
         lede={
           <>
             Only they see it once it&apos;s paid for and checked. They have 48 hours to accept; if they don&apos;t, decline, or their claim runs out,
-            your money is released in full. A pass pays them in full, as on any task.
+            your money is released in full. A pass pays them, as on any task.
           </>
         }
       />

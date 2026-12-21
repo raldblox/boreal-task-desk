@@ -36,7 +36,7 @@ async function Join({ params }: Props) {
         <h1 className="text-3xl font-light tracking-[-0.03em] text-balance">Join {invite.teamName} on boreal.work</h1>
         <p className="text-muted-foreground">
           You&apos;re invited as {role}. The team posts work for its own people here: you see its tasks, do the ones given to you, and
-          you&apos;re paid in full when your result passes review.
+          you&apos;re paid when your result passes review.
         </p>
         <p className="text-sm text-muted-foreground">
           The team sees the name you choose and whether you&apos;re verified, never your sign-in details or documents.

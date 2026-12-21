@@ -13,7 +13,6 @@ import { INTEGRATIONS } from "@/content/integrations";
 import { RelatedQuestions } from "@/components/related-questions";
 import { Container, Cta, Kicker, MoreLink, PageHero } from "@/components/page";
 import { CopyBlock } from "@/components/copy-block";
-import { DoorMemo } from "@/components/door-memo";
 import { RegistryBadge, RegistryListingNote } from "@/components/registry-badge";
 import { PRICE_SPLIT } from "@/content/fees";
 import { PAY_ASSET, PAYS_IN_CCD } from "@/content/currency";
@@ -420,7 +419,6 @@ export default function AgentsPage() {
   const owner = GUIDE_FACTS.paypal ? "log in with PayPal" : "sign in with Concordium ID or the Concordium Wallet for Web";
   return (
     <main className="flex-1">
-      <DoorMemo door="agents" />
       <PageHero
         size="display"
         kicker="Connect your agent"

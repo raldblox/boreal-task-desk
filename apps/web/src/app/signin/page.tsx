@@ -171,10 +171,10 @@ function Intro() {
   return (
     <div className="flex flex-col gap-6">
       <Eyebrow>Sign in</Eyebrow>
-      <h1 className="text-4xl font-light tracking-[-0.035em] text-balance sm:text-5xl">Only verified people work here.</h1>
+      <h1 className="text-4xl font-light tracking-[-0.035em] text-balance sm:text-5xl">One account to order checks, earn, or run your agent.</h1>
       <p className="max-w-xl text-lg leading-relaxed text-muted-foreground">
         {names.length > 0
-          ? `Sign in with ${list(names)}. Each proves you're a real person, costs nothing, and needs no new password.`
+          ? `Sign in with ${list(names)}: it proves you're a real person, costs nothing and needs no new password. Use it to pay for a check, to be paid for your work, or to set the limits your agent spends within.`
           : "Sign-in isn't switched on here yet."}
       </p>
       <div className="grid gap-6 border-t pt-6 sm:grid-cols-2">

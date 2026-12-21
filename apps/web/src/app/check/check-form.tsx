@@ -1,7 +1,7 @@
 "use client";
 
 import { minimumPrice, quoteFees, TASK_TEMPLATES } from "@boreal/core";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 
 import type { ActionState } from "@/app/actions";
 import { ButtonLoader } from "@/components/loader";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { fillForm, saveDraft, signInHref, takeDraft } from "@/lib/form-draft";
 
 type Action = (prev: ActionState, form: FormData) => Promise<ActionState>;
 
@@ -17,13 +18,40 @@ const CHECKS = TASK_TEMPLATES.filter((t) => t.siteCheck);
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const field = "h-11 text-base";
 
-export function CheckForm({ action, maxPrice }: { action: Action; maxPrice: number }) {
+/**
+ * The site check order. It works before signing in: the person fills it in and sees the total; on
+ * "Sign in to pay" the draft is kept in this tab and put back when they return signed in.
+ */
+export function CheckForm({ action, maxPrice, signedIn = true }: { action: Action; maxPrice: number; signedIn?: boolean }) {
   const [state, formAction, pending] = useActionState(action, null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [restored, setRestored] = useState(false);
   const [template, setTemplate] = useState(CHECKS[0]!.id);
   const [price, setPrice] = useState("30");
   const [point, setPoint] = useState("");
   const [locating, setLocating] = useState<string | null>(null);
-  const chosen = CHECKS.find((t) => t.id === template)!;
+  const chosen = CHECKS.find((t) => t.id === template) ?? CHECKS[0]!;
+
+  // Back from signing in: put the check back as it was left.
+  useEffect(() => {
+    const draft = takeDraft("check");
+    const form = formRef.current;
+    if (!draft || !form) return;
+    /* eslint-disable react-hooks/set-state-in-effect -- restoring a kept draft once, on arrival */
+    if (draft.template?.[0] && CHECKS.some((t) => t.id === draft.template![0])) setTemplate(draft.template[0]);
+    if (draft.price?.[0]) setPrice(draft.price[0]);
+    if (draft.point?.[0]) setPoint(draft.point[0]);
+    setRestored(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    fillForm(form, draft, ["template", "price", "point"]);
+  }, []);
+
+  function keepAndSignIn(e: React.FormEvent<HTMLFormElement>) {
+    if (signedIn) return;
+    e.preventDefault();
+    saveDraft("check", e.currentTarget);
+    window.location.assign(signInHref("/check#order"));
+  }
 
   const cents = Math.round(Number(price) * 100);
   const min = minimumPrice("in_person");
@@ -44,7 +72,12 @@ export function CheckForm({ action, maxPrice }: { action: Action; maxPrice: numb
   }
 
   return (
-    <form action={formAction} className="flex flex-col gap-7">
+    <form ref={formRef} action={formAction} onSubmit={keepAndSignIn} className="flex flex-col gap-7">
+      {restored && (
+        <Alert>
+          <AlertDescription>Your check is filled in as you left it. Look it over, then order.</AlertDescription>
+        </Alert>
+      )}
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-1 text-sm font-medium">What kind of check</legend>
         {CHECKS.map((t) => (
@@ -61,7 +94,7 @@ export function CheckForm({ action, maxPrice }: { action: Action; maxPrice: numb
               className="mt-1 size-4 accent-[var(--primary)]"
             />
             <span className="flex flex-col gap-0.5">
-              <span className="font-medium">{t.title.replace("Site check: ", "")}</span>
+              <span className="font-medium">{t.title.replace("Site check: ", "").replace(/^./, (c) => c.toUpperCase())}</span>
               <span className="text-sm text-muted-foreground">{t.summary}</span>
             </span>
           </label>
@@ -83,7 +116,7 @@ export function CheckForm({ action, maxPrice }: { action: Action; maxPrice: numb
           value={point}
           onChange={(e) => setPoint(e.target.value)}
           className={field}
-          placeholder="10.3236, 123.9447 or a Google Maps link"
+          placeholder="Latitude, longitude, or a map link"
         />
         <p className="text-sm text-muted-foreground">
           Open your maps app, press and hold on the spot, and paste the link or the two numbers here. The photos are checked against this pin.
@@ -146,23 +179,37 @@ export function CheckForm({ action, maxPrice }: { action: Action; maxPrice: numb
           onChange={(e) => setPrice(e.target.value)}
           className={`${field} sm:w-40`}
         />
-        <p className="text-sm text-muted-foreground">Most site checks are $25 to $40. A higher price is taken up faster. The lowest is {usd(min)}.</p>
-        <p className="text-sm tabular-nums" aria-live="polite">
-          {quote ? (
-            <>
-              Worker gets {usd(quote.budget)} · boreal.work {usd(quote.serviceFee)} · processing fee {usd(quote.processingFee)} ·{" "}
-              <span className="font-semibold">You pay {usd(quote.total)}</span>
-            </>
-          ) : (
-            <span className="text-destructive">
-              Enter a price from {usd(min)} to {usd(maxPrice)}.
-            </span>
-          )}
-        </p>
+        <p className="text-sm text-muted-foreground">We suggest $25 to $40 for a site check: a higher price is taken up faster. The lowest is {usd(min)}.</p>
+        {quote ? (
+          <dl className="mt-1 grid gap-1.5 rounded-xl bg-muted/60 p-4 text-sm tabular-nums" aria-live="polite">
+            <div className="flex justify-between">
+              <dt className="text-muted-foreground">To the person who checks</dt>
+              <dd>{usd(quote.budget)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted-foreground">boreal.work</dt>
+              <dd>{usd(quote.serviceFee)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted-foreground">Processing fee</dt>
+              <dd>{usd(quote.processingFee)}</dd>
+            </div>
+            <div className="mt-1 flex justify-between border-t pt-2 font-semibold">
+              <dt>You pay, held until it passes</dt>
+              <dd>{usd(quote.total)}</dd>
+            </div>
+          </dl>
+        ) : (
+          <p className="text-sm text-destructive" aria-live="polite">
+            Enter a price from {usd(min)} to {usd(maxPrice)}.
+          </p>
+        )}
       </div>
 
       <p className="text-sm text-muted-foreground">
-        A verified person goes within 72 hours. You pay with PayPal on the next page; it is held, not spent, until the check passes review.
+        {signedIn
+          ? "A verified person goes within 72 hours. You pay with PayPal on the next page; it is held, not spent, until the check passes review."
+          : "Next you log in with PayPal and come straight back here, with everything you typed kept. Nothing is paid until you confirm, and then it is held, not spent, until the check passes review."}
       </p>
 
       {state?.error && (
@@ -177,9 +224,11 @@ export function CheckForm({ action, maxPrice }: { action: Action; maxPrice: numb
             Ordering…
           </>
         ) : quote ? (
-          `Order, then pay ${usd(quote.total)}`
-        ) : (
+          signedIn ? `Order, then pay ${usd(quote.total)}` : `Sign in to pay ${usd(quote.total)}`
+        ) : signedIn ? (
           "Order a check"
+        ) : (
+          "Sign in to order"
         )}
       </Button>
     </form>

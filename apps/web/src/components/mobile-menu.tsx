@@ -11,10 +11,10 @@ import { NAV } from "@/components/nav-links";
 import { cn } from "@/lib/utils";
 
 const MORE = [
-  { href: "/features", label: "Features" },
+  { href: "/check/sample", label: "Sample report" },
+  { href: "/team", label: "Our agents" },
   { href: "/rules", label: "Rulebook" },
   { href: "/faq", label: "FAQ" },
-  { href: "/trust", label: "Trust" },
   { href: "/agents.md", label: "Agent guide" },
 ];
 

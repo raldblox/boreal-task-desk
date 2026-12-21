@@ -1,5 +1,6 @@
 "use client";
 
+import { quoteFees } from "@boreal/core";
 import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, MapPin, Monitor, Pause, Play } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -63,13 +64,16 @@ const KIND_ICON = { Remote: Monitor, "In person": MapPin } satisfies Record<Task
 export type MapLink = { href: string; label: string };
 
 export function ConstellationMap({
-  sky,
+  sky: skyIn,
+  payTo = "worker",
   label,
   links,
   heading,
   className,
 }: {
   sky: Constellation[];
+  /** Whose money the cards show: the worker's pay to them (80% of the price), or the buyer's price. */
+  payTo?: "worker" | "buyer";
   /** The map's name, for screen readers: "Kinds of paid work". */
   label: string;
   /** Where a card leads, by kind of work. */
@@ -78,6 +82,12 @@ export function ConstellationMap({
   heading?: React.ReactNode;
   className?: string;
 }) {
+  // The samples' amounts are prices; a worker sees their share of each (quoteFees, the desk's split).
+  const sky = useMemo(
+    () => (payTo === "worker" ? skyIn.map((c) => ({ ...c, tasks: c.tasks.map((t) => ({ ...t, pay: quoteFees(t.pay).budget })) })) : skyIn),
+    [skyIn, payTo],
+  );
+  const note = payTo === "worker" ? "to you" : "price";
   const stops = useMemo(() => stopsOf(sky), [sky]);
   // Where each figure's featured sample sits in `stops`: the tour's stations.
   const featured = useMemo(() => stops.flatMap((s, i) => (s.index === 0 ? [i] : [])), [stops]);
@@ -356,7 +366,7 @@ export function ConstellationMap({
                   }}
                   type="button"
                   tabIndex={i === active ? 0 : -1}
-                  aria-label={`${s.task.title}. ${c.name}, ${c.kind.toLowerCase()}, ${moneyParts(s.task.pay).main} estimated. Example.`}
+                  aria-label={`${s.task.title}. ${c.name}, ${c.kind.toLowerCase()}, ${moneyParts(s.task.pay).main} ${note}, estimated. Example.`}
                   aria-controls={cardId}
                   aria-current={i === active || undefined}
                   onPointerEnter={(e) => {
@@ -399,7 +409,7 @@ export function ConstellationMap({
               <path d={`M${RING * Math.SQRT1_2} ${RING * Math.SQRT1_2}L${BEND} ${BEND}L${BEND} ${GAP_Y}`} pathLength={1} className="lead-line" />
               <circle cx={BEND} cy={GAP_Y} r={2.5} className="lead-dot" />
             </svg>
-            <SampleCard id={cardId} stop={stop} sky={sky} links={links} />
+            <SampleCard id={cardId} stop={stop} sky={sky} links={links} note={note} />
           </div>
         </div>
       </div>
@@ -421,6 +431,7 @@ export function ConstellationMap({
             stop={s}
             sky={sky}
             links={links}
+            note={note}
             active={i === active}
             slide={`${i + 1} of ${stops.length}`}
             className="w-[85%] shrink-0 snap-center sm:w-[22rem]"
@@ -458,7 +469,7 @@ export function ConstellationMap({
       </div>
       {/* Announced only when the tour isn't moving on its own. */}
       <p className="sr-only" aria-live={running ? "off" : "polite"} aria-atomic>
-        {`${fig.name}: ${stop.task.title}, ${moneyParts(stop.task.pay).main} estimated. Example.`}
+        {`${fig.name}: ${stop.task.title}, ${moneyParts(stop.task.pay).main} ${note}, estimated. Example.`}
       </p>
     </section>
   );
@@ -475,6 +486,7 @@ function SampleCard({
   links,
   active,
   slide,
+  note,
   className,
 }: {
   ref?: React.Ref<HTMLElement>;
@@ -485,6 +497,8 @@ function SampleCard({
   active?: boolean;
   /** In the phone row: "3 of 35". */
   slide?: string;
+  /** What the amount is: "to you" or "price". */
+  note: string;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -518,7 +532,7 @@ function SampleCard({
         <h3 className="text-sm leading-snug font-normal text-muted-foreground">{stop.task.title}</h3>
         <p className="flex shrink-0 items-baseline gap-1.5">
           <span className="text-xl leading-none font-light tracking-[-0.025em] tabular-nums text-primary">{pay.main}</span>
-          <span className="font-mono text-[11px] text-muted-foreground">{pay.aside ? `${pay.aside} est.` : "est."}</span>
+          <span className="font-mono text-[11px] text-muted-foreground">{pay.aside ? `${pay.aside} ${note}, est.` : `${note}, est.`}</span>
         </p>
       </div>
       <div id={detailsId} className="cmap-more" hidden={!open}>

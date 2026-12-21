@@ -332,7 +332,7 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
   // The one action a phone keeps in reach at the bottom of the screen, when there is one.
   const barAction =
     task.status === "open" && mine?.id !== task.agentId
-      ? { label: "Claim", caption: "Yours if the result passes" }
+      ? { label: "Claim", caption: "Pay to you, if the result passes" }
       : task.status === "claimed" && task.claimedBy === worker.workerId
         ? { label: "Send result", caption: "Claimed by you" }
         : null;
@@ -346,7 +346,10 @@ async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
       {barAction && <StickyActionBar amount={moneyParts(task.budget).main} caption={barAction.caption} action={barAction.label} />}
       <aside className="flex flex-col gap-5 rounded-2xl border bg-card p-5 lg:sticky lg:top-20 lg:order-2">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="text-5xl font-light tracking-[-0.04em] tabular-nums text-primary">{moneyParts(task.budget).main}</p>
+          <p className="flex flex-col gap-1">
+            <span className="text-5xl font-light tracking-[-0.04em] tabular-nums text-primary">{moneyParts(task.budget).main}</span>
+            <span className="font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">Pay to you</span>
+          </p>
           {moneyParts(task.budget).aside && <p className="-mt-1 text-sm text-muted-foreground tabular-nums">{moneyParts(task.budget).aside}</p>}
           <Badge variant={status.tone}>{status.label}</Badge>
         </div>

@@ -13,38 +13,7 @@ import { WORKER_COOKIE } from "@/lib/worker-cookie";
 
 let db: Database | undefined;
 
-// The home page routes returning visitors: someone who came through a door before (a cookie set
-// by components/door-memo.tsx) and now opens `/` directly, by typing it or from another site,
-// goes straight to their door. A click on the logo from inside the site, `/?home`, and search
-// engines always get the home page itself.
-const DOOR_PATHS: Record<string, string> = { workers: "/opportunities", agents: "/agents", business: "/business" };
-const BOTS = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|whatsapp|telegram|discord/i;
-
-function doorRedirect(request: NextRequest): NextResponse | null {
-  if (request.nextUrl.searchParams.has("home")) return null;
-  // Only a real page load: never the router's own fetches of `/` (RSC payloads, prefetches,
-  // refreshes), which carry neither `?home` nor always a referer and would bounce a visitor who
-  // is already reading the home page.
-  const h = request.headers;
-  if (h.has("rsc") || h.has("next-router-prefetch") || h.has("next-router-state-tree")) return null;
-  const dest = h.get("sec-fetch-dest");
-  if (dest && dest !== "document") return null;
-  const door = DOOR_PATHS[request.cookies.get("boreal_door")?.value ?? ""];
-  if (!door) return null;
-  if (BOTS.test(request.headers.get("user-agent") ?? "")) return null;
-  const referer = request.headers.get("referer");
-  if (referer) {
-    try {
-      if (new URL(referer).host === request.nextUrl.host) return null;
-    } catch {
-      // A malformed referer counts as an outside visit.
-    }
-  }
-  return NextResponse.redirect(new URL(door, request.url), 307);
-}
-
 export async function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname === "/") return doorRedirect(request) ?? NextResponse.next();
   const gate = await adminGate(
     { session: request.cookies.get(WORKER_COOKIE)?.value, passkey: request.cookies.get(PASSKEY_COOKIE)?.value },
     process.env,
@@ -64,5 +33,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/admin", "/admin/:path*"],
+  matcher: ["/admin", "/admin/:path*"],
 };

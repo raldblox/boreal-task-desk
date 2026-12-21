@@ -41,21 +41,23 @@ async function Form() {
       </div>
     );
   }
+  const how = verification();
   const worker = await workerFromSession();
   if (!worker || worker.role !== "worker") {
+    // Signed out, the form still works: fill it in and see the total; signing in comes at "pay".
     return (
-      <div className="flex flex-col items-start gap-4 rounded-2xl border bg-card p-6">
-        <p className="font-semibold">First, sign in</p>
-        <p className="text-sm text-muted-foreground">
-          {getAddons().paypal
-            ? "Log in with PayPal, then fill in the task here."
-            : "Sign in with your Concordium Wallet or Concordium ID, then fill in the task here."}{" "}
-          Nothing is paid until you post it, and the money is held until the work passes.
-        </p>
-        <Link href="/signin?next=/post" className={buttonVariants()}>
-          Sign in to post
-        </Link>
-      </div>
+      <PostForm
+        action={postTask}
+        maxTask={POLICY.maxTaskBudget}
+        verified
+        liftWith=""
+        attributes={how.concordiumId}
+        addonRails={getAddons().paypal ? paymentRails().filter((r) => r !== "paypal") : []}
+        payHow={pay.how}
+        payHeld={pay.held}
+        feeCovers={SERVICE_FEE_COVERS}
+        signedIn={false}
+      />
     );
   }
   const desk = getDesk();
@@ -69,7 +71,6 @@ async function Form() {
   }
   // Same rule as for agents: unverified, a person posts up to the unverified cap. Concordium ID
   // verifies where the Concordium add-on is on; a PayPal-verified account does where it isn't.
-  const how = verification();
   const verified = Boolean(profile && ((how.concordiumId && profile.hasConcordium) || (how.paypal && profile.paypalVerified)));
   const liftWith = [how.concordiumId && "adding Concordium ID on My account", how.paypal && "verifying your PayPal account with PayPal (then log in again)"]
     .filter(Boolean)
@@ -95,7 +96,7 @@ export default function PostPage() {
     <main className="flex-1">
       <PageHero
         kicker="Post a task"
-        title={<>Hand it to a verified human</>}
+        title={<>Hand it to a verified person</>}
         lede={
           pay ? (
             <>Say what to check and what counts as done. The money is held when you post, and the worker is paid only if the result meets your checks.</>

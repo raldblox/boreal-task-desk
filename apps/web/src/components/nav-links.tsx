@@ -6,12 +6,14 @@ import { Suspense } from "react";
 
 import { cn } from "@/lib/utils";
 
-// Agents lead the nav: connecting yours (/agents) and the ones that run the desk (/team).
+// One way in for each audience: get something checked (people and businesses), earn (workers),
+// and connect an agent (builders). The rest is in the footer.
 export const NAV = [
-  { href: "/agents", label: "Connect your agent" },
-  { href: "/team", label: "Our agents" },
+  { href: "/check", label: "Get a check" },
   { href: "/post", label: "Post a task" },
-  { href: "/opportunities", label: "Find work" },
+  { href: "/opportunities", label: "Earn" },
+  { href: "/agents", label: "For agents" },
+  { href: "/business", label: "Business" },
 ];
 
 /** The main nav links: a clear tint on hover, and the current section stays highlighted. */
@@ -39,10 +41,10 @@ function Links({ pathname }: { pathname: string | null }) {
             href={item.href}
             aria-current={current ? "page" : undefined}
             className={cn(
-              "rounded-md px-3 py-2 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              current
-                ? "bg-primary-soft text-primary-soft-foreground"
-                : "text-muted-foreground hover:bg-primary-soft/60 hover:text-foreground",
+              // The current page is marked by its colour and a hairline under it, not a filled pill.
+              "relative rounded-md px-3 py-2 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              "after:absolute after:inset-x-3 after:-bottom-[13px] after:h-px after:bg-primary after:opacity-0 after:transition-opacity",
+              current ? "text-foreground after:opacity-100" : "text-muted-foreground hover:text-foreground",
             )}
           >
             {item.label}

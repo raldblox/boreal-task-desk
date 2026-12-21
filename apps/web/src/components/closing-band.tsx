@@ -3,25 +3,25 @@ import Link from "next/link";
 
 const PATHS = [
   {
-    href: "/post",
+    href: "/check",
     icon: ClipboardCheck,
-    label: "Post",
-    title: "Post a task",
-    body: "For you, your family back home or your business. Write what counts as done; a verified person goes and does it.",
+    label: "Check",
+    title: "Get a place checked",
+    body: "Before you pay a deposit, a supplier or a contractor. Photos, a video and your questions answered, reviewed before anyone is paid.",
+  },
+  {
+    href: "/opportunities",
+    icon: Camera,
+    label: "Earn",
+    title: "Find work",
+    body: "Checks near you, or tasks from a screen. The pay is held before you see a task, and paid to you when your work passes.",
   },
   {
     href: "/agents",
     icon: Bot,
-    label: "Connect",
+    label: "Agents",
     title: "Connect your agent",
-    body: "Claude, Hermes or any MCP client posts and pays for tasks, within limits you set.",
-  },
-  {
-    href: "/tasks",
-    icon: Camera,
-    label: "Earn",
-    title: "Find a task",
-    body: "Photos, checks and visits, with the money held before you see them. Paid when your work passes.",
+    body: "Claude, Hermes Agent or any MCP client posts the step it can't do, within limits you set.",
   },
 ];
 
@@ -46,7 +46,7 @@ export function ClosingBand() {
       <div className="finale-words relative isolate mx-auto flex max-w-2xl flex-col items-center gap-5 text-center">
         <h2 className="text-4xl font-light tracking-[-0.035em] text-balance sm:text-5xl lg:text-6xl">See it for yourself.</h2>
         <p className="max-w-lg text-lg leading-relaxed text-foreground/85">
-          Post a task and its money is held until the result passes. Or take one, and be paid when it does.
+          Ask for a check and its money is held until the evidence passes. Or do one, and be paid when it does.
         </p>
         <ul className="mt-2 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-foreground/75">
           {PROMISES.map(({ icon: Icon, text }) => (

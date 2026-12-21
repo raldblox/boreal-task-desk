@@ -61,6 +61,7 @@ export function TaskCard({
         <p className="flex shrink-0 flex-col items-end text-3xl font-light tracking-[-0.03em] tabular-nums text-primary">
           {moneyParts(task.budget).main}
           {moneyParts(task.budget).aside && <span className="text-xs font-normal tracking-normal text-muted-foreground">{moneyParts(task.budget).aside}</span>}
+          <span className="mt-1 font-mono text-[10px] font-normal tracking-[0.14em] text-muted-foreground uppercase">Pay to you</span>
         </p>
       </div>
 

@@ -100,8 +100,17 @@ const FOOTER = [
       { href: "/llms.txt", label: "llms.txt" },
     ],
   },
-  { heading: "Post", links: [{ href: "/post", label: "Post a task" }, { href: "/business", label: "For companies" }, { href: "/trust", label: "Trust" }, { href: "/verify", label: "Verify a record" }] },
-  { heading: "Work", links: [{ href: "/opportunities", label: "Find work" }, { href: "/tasks", label: "Open tasks" }, { href: "/me", label: "My account" }, { href: "/signin", label: "Log in" }] },
+  {
+    heading: "Get it checked",
+    links: [
+      { href: "/check", label: "Get a place checked" },
+      { href: "/check/sample", label: "Sample report" },
+      { href: "/post", label: "Post a task" },
+      { href: "/business", label: "For companies" },
+      { href: "/verify", label: "Verify a record" },
+    ],
+  },
+  { heading: "Earn", links: [{ href: "/opportunities", label: "Find work" }, { href: "/tasks", label: "Open tasks" }, { href: "/me", label: "My account" }, { href: "/signin", label: "Log in" }] },
   { heading: "boreal.work", links: [{ href: "/features", label: "Features" }, { href: "/faq", label: "FAQ" }, { href: "/rules", label: "Rulebook" }, { href: "/roadmap", label: "Roadmap" }, { href: "/status", label: "Status" }, { href: "/privacy", label: "Privacy" }, { href: "/terms", label: "Terms" }, { href: CONTACT.page, label: "Contact us" }] },
 ];
 
@@ -109,8 +118,8 @@ const FOOTER = [
  *  finale so it can rise over it (app/page.tsx); the layout's own copy then hides (globals.css). */
 export function SiteFooter({ cover = false }: { cover?: boolean }) {
   const about = concordiumFirst()
-    ? "Real-world tasks for people and their AI agents, paid in CCD and held in escrow until the result passes review."
-    : "Real-world tasks for people and their AI agents, held in escrow and paid when the result passes review.";
+    ? "A verified person goes and looks, for you or your AI agent. The money is held in CCD until their evidence passes review."
+    : "A verified person goes and looks, for you or your AI agent. The money is held until their evidence passes review.";
   return (
     <footer
       data-deck={cover ? "footer" : undefined}
@@ -123,12 +132,12 @@ export function SiteFooter({ cover = false }: { cover?: boolean }) {
         <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex max-w-xl flex-col gap-5">
             <BorealLogo />
-            <p className="text-3xl font-light tracking-[-0.03em] text-balance lg:text-4xl">Ground truth from verified people.</p>
+            <p className="text-3xl font-light tracking-[-0.03em] text-balance lg:text-4xl">Send a real person. Pay only for proof.</p>
             <p className="max-w-md text-sm leading-relaxed text-muted-foreground">{about}</p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Link href="/post" className={buttonVariants({ className: "group gap-2" })}>
-              Post a task
+            <Link href="/check" className={buttonVariants({ className: "group gap-2" })}>
+              Get a place checked
               <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" />
             </Link>
             <Link href="/opportunities" className={buttonVariants({ variant: "outline", className: "group gap-2" })}>

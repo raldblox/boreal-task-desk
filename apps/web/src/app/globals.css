@@ -687,14 +687,6 @@ body > main {
   stroke: var(--ring);
   stroke-width: 1.5;
 }
-/* The opening's loading line: only while it plays. */
-.plough-boot {
-  opacity: 0;
-  transition: opacity 500ms var(--ease-north);
-}
-.plough-boot[data-on] {
-  opacity: 1;
-}
 @media (prefers-reduced-motion: no-preference) {
   .plough-scint {
     animation: plough-scint var(--t, 2.4s) linear var(--d, 0s) infinite;
@@ -743,7 +735,7 @@ body > main {
     animation-delay: calc(7s + min(var(--i, 0), 8) * 110ms);
   }
   .intro-stage:not([data-ready]) {
-    animation: rise-in 600ms var(--ease-north) 7s both;
+    animation: rise-in 600ms var(--ease-north) both;
   }
   html[data-intro-reveal] body:has(.intro-stage[data-hold]) [data-site-header] {
     animation: header-drop-in 900ms var(--ease-north) 500ms both;

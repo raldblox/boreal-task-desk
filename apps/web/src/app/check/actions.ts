@@ -1,7 +1,10 @@
 "use server";
 
+import { createHash } from "node:crypto";
+
 import { templateById } from "@boreal/core";
 import { DeskError } from "@boreal/desk";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 
@@ -83,3 +86,37 @@ export async function orderSiteCheck(_prev: ActionState, form: FormData): Promis
   redirect(`/me/posted/${taskId}?posted=1`);
 }
 
+
+export type NearbyState = { error?: string; sent?: boolean } | null;
+
+/**
+ * "Tell me when someone's near this address": kept as a message in the operators' inbox
+ * (/admin/inbox, the contact form's store), who write back when a verified person is nearby. The
+ * sender is known only by a salted hash of their IP, to limit floods, as on /contact.
+ */
+export async function askNearby(_prev: NearbyState, form: FormData): Promise<NearbyState> {
+  const text = (name: string) => String(form.get(name) ?? "").trim();
+  if (text("website")) return { sent: true };
+  const area = text("area");
+  if (area.length < 3) return { error: "Add the address or area you need checked." };
+  const h = await headers();
+  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "unknown";
+  const senderHash = createHash("sha256").update(`${process.env.SESSION_SECRET ?? ""}:contact:${ip}`).digest("hex");
+  try {
+    await getDesk().sendContactMessage(
+      {
+        topic: "other",
+        name: text("name"),
+        email: text("email"),
+        message: `Site check: tell me when a verified person is near this address.\n\n${area}`,
+        source: "check:nearby",
+      },
+      senderHash,
+    );
+    return { sent: true };
+  } catch (error) {
+    if (error instanceof DeskError) return { error: error.message.charAt(0).toUpperCase() + error.message.slice(1) + "." };
+    console.error("[site check] nearby request failed", error);
+    return { error: "That didn't go through. Try again in a moment." };
+  }
+}

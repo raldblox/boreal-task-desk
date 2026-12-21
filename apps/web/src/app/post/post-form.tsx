@@ -1,7 +1,7 @@
 "use client";
 
 import { FEE_POLICY, minimumPrice, POLICY, quoteFees, TASK_TEMPLATES, VIDEO_MAX_SECONDS, VIDEO_SUGGESTED_EXTRA } from "@boreal/core";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 
 import type { ActionState } from "@/app/actions";
 import { ButtonLoader } from "@/components/loader";
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Fold } from "@/components/page";
 import { Textarea } from "@/components/ui/textarea";
+import { fillForm, saveDraft, signInHref, takeDraft } from "@/lib/form-draft";
 import { parsePoint } from "@/lib/place";
 import { BOREAL_SHARE, PROCESSING_FEE, WORKER_SHARE } from "@/content/fees";
 
@@ -59,6 +60,7 @@ export function PostForm({
   payHeld,
   feeCovers,
   independent = true,
+  signedIn = true,
 }: {
   action: Action;
   maxTask: number;
@@ -77,8 +79,12 @@ export function PostForm({
   feeCovers: string;
   /** Offer "send two independent people". Off when the task is offered to one worker. */
   independent?: boolean;
+  /** Signed out, the form still works: "Sign in to pay" keeps the draft and comes back to it. */
+  signedIn?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [restored, setRestored] = useState(false);
   const [budget, setBudget] = useState("5.00");
   const [reviewer, setReviewer] = useState<"requester" | "boreal">("requester");
   const [criteria, setCriteria] = useState("");
@@ -129,6 +135,36 @@ export function PostForm({
     );
   }
 
+  // Back from signing in: put the task back as it was left.
+  useEffect(() => {
+    const draft = takeDraft("post");
+    const form = formRef.current;
+    if (!draft || !form) return;
+    const one = (name: string) => draft[name]?.[0];
+    /* eslint-disable react-hooks/set-state-in-effect -- restoring a kept draft once, on arrival */
+    if (one("kind") === "remote" || one("kind") === "in_person") setKind(one("kind") as "remote" | "in_person");
+    if (one("description") !== undefined) setDescription(one("description")!);
+    if (one("purpose") !== undefined) setPurpose(one("purpose")!);
+    if (one("criteria") !== undefined) setCriteria(one("criteria")!);
+    if (one("resultFormat")) setResultFormat(one("resultFormat")!);
+    setVideo(Boolean(one("video")));
+    if (one("placeRadius")) setRadius(one("placeRadius")!);
+    if (one("placePoint") !== undefined) setPoint(one("placePoint")!);
+    if (one("budget")) setBudget(one("budget")!);
+    if (one("reviewer") === "boreal" || one("reviewer") === "requester") setReviewer(one("reviewer") as "boreal" | "requester");
+    setRestored(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    // The fields the form doesn't hold in state, once they've rendered.
+    requestAnimationFrame(() => fillForm(form, draft, ["kind", "description", "purpose", "criteria", "resultFormat", "video", "placeRadius", "placePoint", "budget", "reviewer"]));
+  }, []);
+
+  function keepAndSignIn(e: React.FormEvent<HTMLFormElement>) {
+    if (signedIn) return;
+    e.preventDefault();
+    saveDraft("post", e.currentTarget);
+    window.location.assign(signInHref("/post"));
+  }
+
   const cents = Math.round(Number(budget) * 100);
   const quote = Number.isSafeInteger(cents) && cents > 0 ? quoteFees(cents, { reviewer }) : null;
   const checks = criteria.split("\n").filter((l) => l.trim()).length;
@@ -138,7 +174,12 @@ export function PostForm({
   const pinned = parsePoint(point);
 
   return (
-    <form action={formAction} className="flex flex-col gap-8">
+    <form ref={formRef} action={formAction} onSubmit={keepAndSignIn} className="flex flex-col gap-8">
+      {restored && (
+        <Alert>
+          <AlertDescription>Your task is filled in as you left it. Look it over, then post.</AlertDescription>
+        </Alert>
+      )}
       <section className="flex flex-col gap-5 rounded-2xl border bg-card p-6">
         <h2 className="flex items-baseline gap-2.5 text-xl font-light tracking-[-0.015em]">
           <span className="text-sm tabular-nums text-primary">1</span>
@@ -162,7 +203,7 @@ export function PostForm({
                 className={`flex flex-col gap-0.5 rounded-xl border px-4 py-3 text-left transition-colors ${kind === k.value ? "border-primary bg-primary-soft text-primary-soft-foreground" : "hover:border-foreground/30"}`}
               >
                 <span className="text-sm font-medium">{k.title}</span>
-                <span className="text-xs text-muted-foreground">{k.hint}</span>
+                <span className={`text-xs ${kind === k.value ? "opacity-80" : "text-muted-foreground"}`}>{k.hint}</span>
               </button>
             ))}
           </div>
@@ -469,7 +510,7 @@ export function PostForm({
             <dd className="tabular-nums">{quote ? usd(quote.price) : "—"}</dd>
           </div>
           <div className="flex justify-between pl-3">
-            <dt className="text-muted-foreground">The worker gets ({WORKER_SHARE})</dt>
+            <dt className="text-muted-foreground">To the person who does it ({WORKER_SHARE})</dt>
             <dd className="tabular-nums">{quote ? usd(quote.budget) : "—"}</dd>
           </div>
           <div className="flex justify-between pl-3">
@@ -517,8 +558,13 @@ export function PostForm({
             <ButtonLoader />
             Posting…
           </>
-        ) : quote ? `Post, then pay ${usd(quote.total)}` : "Post task"}
+        ) : quote ? (signedIn ? `Post, then pay ${usd(quote.total)}` : `Sign in to pay ${usd(quote.total)}`) : signedIn ? "Post task" : "Sign in to post"}
       </Button>
+      {!signedIn && (
+        <p className="-mt-4 text-sm text-muted-foreground">
+          Next you sign in and come straight back here, with everything you typed kept. Nothing is paid until you confirm.
+        </p>
+      )}
     </form>
   );
 }

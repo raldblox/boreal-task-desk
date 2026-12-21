@@ -79,7 +79,7 @@ export function registerHireTools(server: McpServer, tool: Tool): void {
       title: "Offer a task to one worker",
       description:
         "post_task, offered to one worker you've worked with (or found by their profile): only they see it once it's screened. Same " +
-        "money path and limits as any task: fund it with fund_task, it's screened once funded, and they're paid in full when the result " +
+        "money path and limits as any task: fund it with fund_task, it's screened once funded, and they're paid when the result " +
         "passes review. They accept it by claiming it; if they decline, or their claim lapses, the task closes and the money is released in full.",
       inputSchema: postTaskInput.omit({ fulfillers: true, independentOf: true }).extend(who),
     },

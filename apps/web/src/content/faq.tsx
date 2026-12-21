@@ -157,7 +157,7 @@ export function questions(): FaqSection[] {
                 Look through <A href="/tasks">open tasks</A>. Each shows its pay, its deadline and exactly what to do.
               </li>
               <li>Claim one you can do, do it, and send your result from the task&apos;s page.</li>
-              <li>When it passes, you&apos;re paid in full.</li>
+              <li>When it passes, your pay is sent to you.</li>
             </ol>
           ),
         },
@@ -347,7 +347,7 @@ export function questions(): FaqSection[] {
             <>
               Yes. Start a team on <A href="/me?tab=team">My account → Team</A> and invite your staff or regular helpers with a link. Post tasks only
               your team sees, hand each one to a person, and follow it to done on the team&apos;s board. Team tasks are held, checked and paid the
-              same way as any other task, and the person who did the work is paid in full. <A href="/business">More for businesses</A>
+              same way as any other task, and the person who did the work is paid their share. <A href="/business">More for businesses</A>
             </>
           ),
         },

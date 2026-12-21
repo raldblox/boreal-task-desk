@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, type CSSProperties } from "react";
 
 import { boot, bootTasks } from "@/components/boot";
 import { H as SKY_H, W as SKY_W } from "@/components/boreal-backdrop";
-import { INTRO_OFF_ID, introOff } from "@/components/intro";
+import { introOff } from "@/components/intro";
 import { SKY_HORIZON, SKY_TOP } from "@/components/night-land";
 import { poleAt, starPoints } from "@/components/night-stars";
 
@@ -16,18 +16,8 @@ import { poleAt, starPoints } from "@/components/night-stars";
  * make the familiar shape; turned, they come apart: Merak, Phecda, Megrez, Alioth and Mizar travel
  * together about 80 light-years away, while Dubhe (the orange one) and Alkaid lie well behind.
  *
- * The opening (components/intro.ts) plays each time the home page loads, before the words arrive,
- * and holds nearly all the motion:
- *   1. the night sky turns slowly about the pole star, as a star map does, and the Plough lights
- *      up where it really is in it while its lines draw in;
- *   2. the turn runs back, and the Plough flies into the hero, still as seen from Earth, while the
- *      sky's other stars lift off and stream after it to become the stars around the model (the
- *      backdrop gives them up: data-stars-taken on <html>, globals.css);
- *   3. the model turns to its resting view and the floor grid comes up under it. Then the header
- *      and the hero's words come in.
- * Meanwhile it does the loading the page needs (components/boot.ts: the fonts, the aurora's first
- * frame, the next pages, the pictures), says so in one quiet line, and lets the words in only when
- * that is done (or a short while after the picture is ready, on a slow network).
+ * There is no opening (cut 2026-12-21): the page comes up whole, and the model settles in with
+ * the words. The opening's code below stays dormant (`intro` is always null) until it is removed.
  * Each star is a step of a task. After the opening a slow tour walks the steps: one star at a
  * time lights up, the path to it brightens, and its card opens beside it, set in the model's space
  * (it turns with the model). Pointing at or focusing a star takes over from the tour.
@@ -426,8 +416,7 @@ export function PloughArt({ className = "" }: { className?: string }) {
     const lines = root.querySelector<SVGGElement>("[data-lines]");
     const tracer = root.querySelector<SVGGElement>("[data-tracer]");
     const marker = root.querySelector<SVGGElement>("[data-marker]");
-    const status = box.querySelector<HTMLElement>("[data-boot]");
-    if (!floor || !lines || !tracer || !marker || !status) return;
+    if (!floor || !lines || !tracer || !marker) return;
     // Only what changed is written: at rest most values hold from frame to frame, and the field's
     // few hundred stars would otherwise restyle every frame.
     const written = new WeakMap<Element, Record<string, string>>();
@@ -486,16 +475,11 @@ export function PloughArt({ className = "" }: { className?: string }) {
     light(-1);
     delete box.dataset.settled;
 
-    // The opening plays each time the page loads at its top, on a screen that shows the model.
-    let intro: Opening | null = null;
+    // No opening: the page comes up at once, and the model simply settles in (globals.css). The
+    // traced, flown-in opening was cut on 2026-12-21: it held the words back for seconds.
+    let intro = null as Opening | null;
     const shown = root.getClientRects().length > 0;
-    // The opening is for wide screens: on a phone the page comes up at once and the sky keeps its stars.
     const wide = window.matchMedia("(min-width: 64rem)").matches;
-    if (shown && wide && !still.matches && scrollY < 40) {
-      // A visit earlier in this tab left the page shown; the opening hides it again first.
-      document.getElementById(INTRO_OFF_ID)?.remove();
-      intro = opening(root);
-    }
     // The header and the hero's words wait for the opening only while it plays (data-hold on this
     // stage, globals.css); without one they come in at once.
     if (intro) box.dataset.hold = "";
@@ -510,21 +494,9 @@ export function PloughArt({ className = "" }: { className?: string }) {
     if (takes) html.dataset.starsTaken = "";
     let giveBack = 0;
 
-    // The loading the page needs, done while the opening plays (and quietly when it doesn't).
+    // Quietly ready the next pages and the pictures in the background (components/boot.ts).
     let booted = false;
-    const bar = status.querySelector<HTMLElement>("[data-bar]");
-    let loaded = 0;
-    let shownLoad = 0;
-    // html[data-booting] hides the deck's rail meanwhile: a flag on the root, not a :has() rule
-    // on [data-on], which every lit step would make the browser restyle the whole page for.
-    if (intro) {
-      status.dataset.on = "";
-      html.dataset.booting = "";
-    }
-    void boot(bootTasks((href) => router.prefetch(href)), (share) => {
-      // The opening's own loop draws the line; nothing to wake here.
-      loaded = share;
-    }).then(() => {
+    void boot(bootTasks((href) => router.prefetch(href)), () => {}).then(() => {
       booted = true;
       wake();
     });
@@ -533,7 +505,6 @@ export function PloughArt({ className = "" }: { className?: string }) {
       if (!intro) return;
       intro.spin?.cancel();
       intro = null;
-      delete status.dataset.on;
       delete html.dataset.booting;
       // Played through, the header and words are already coming in: let them finish. Skipped
       // before that, show them at once.
@@ -649,12 +620,6 @@ export function PloughArt({ className = "" }: { className?: string }) {
       drawn = now;
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
-      if (intro && shownLoad < 0.9995) {
-        // The progress line eases toward what has really loaded.
-        shownLoad += (loaded - shownLoad) * (1 - Math.exp(-dt / 0.25));
-        if (loaded >= 1 && shownLoad > 0.995) shownLoad = 1;
-        if (bar) bar.style.scale = `${r3(shownLoad)} 1`;
-      }
       const calm = still.matches;
       let view: View;
       if (intro) {
@@ -822,7 +787,7 @@ export function PloughArt({ className = "" }: { className?: string }) {
   return (
     // data-hold: rendered on, so the server's page holds the header for the opening; the effect
     // takes it off at once when the opening doesn't play.
-    <div ref={wrap} data-hold="" className={`plough-stage intro-stage relative size-full ${className}`}>
+    <div ref={wrap} className={`plough-stage intro-stage relative size-full ${className}`}>
       <svg
         ref={svg}
         viewBox={`0 0 ${W} ${H}`}
@@ -963,18 +928,6 @@ export function PloughArt({ className = "" }: { className?: string }) {
           );
         })}
       </svg>
-
-      {/* A welcome at the foot of the screen, over a thin line showing how much has loaded. */}
-      <p
-        data-boot=""
-        role="status"
-        className="plough-boot pointer-events-none fixed inset-x-0 bottom-8 z-50 flex flex-col items-center gap-2.5 font-mono text-[11px] tracking-[0.12em] text-muted-foreground"
-      >
-        <span>Welcome to boreal.work</span>
-        <span aria-hidden className="h-px w-40 overflow-hidden bg-foreground/15">
-          <span data-bar="" className="block h-full origin-left bg-primary" style={{ scale: "0 1" }} />
-        </span>
-      </p>
 
       {/* On phones: the lit step as a caption under the picture, with buttons to step through. */}
       <div className="plough-caption absolute inset-x-0 top-full mt-3 flex items-center gap-3 lg:hidden">

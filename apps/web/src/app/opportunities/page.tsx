@@ -4,13 +4,13 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { DoorMemo } from "@/components/door-memo";
 import { JobAlertsSlot } from "@/components/job-alerts-slot";
 import { Container, Cta, Figure, MoreLink, PageHero, Section, SectionHead } from "@/components/page";
 import { RelatedQuestions } from "@/components/related-questions";
 import { RuleRef } from "@/components/rule-refs";
 import { ConstellationMap } from "@/components/constellation-map";
 import { WORK_SKY } from "@/content/constellations";
+import { WORKER_SHARE } from "@/content/fees";
 import { orList, payoutWays, verifyWays } from "@/server/audience";
 import { getDesk } from "@/server/desk";
 
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   title: "Opportunities",
   alternates: { canonical: "/opportunities" },
   description:
-    "Paid tasks for verified people: remote work from a screen, anywhere, and checks in person. The money is held before you see a task, and you keep your pay in full.",
+    "Paid tasks for verified people: remote work from a screen, anywhere, and checks in person. Every task's pay is held before you see it, and paid to you when your result passes review.",
 };
 
 // The workers' door: what the work is (remote, from a screen, and in person), how to get in, how
@@ -41,14 +41,21 @@ function KindNote({ icon: Icon, heading, children }: { icon: typeof Monitor; hea
   );
 }
 
-async function LiveCounts() {
+/** What's open right now, before anyone signs in: a live count, never an estimate. */
+async function OpenNow() {
   await connection();
-  const c = await getDesk().trustCounts();
+  const { tasks } = await getDesk().trustCounts();
   return (
-    <div className="grid w-full grid-cols-2 gap-6 rounded-2xl border bg-card/80 p-6 lg:w-80">
-      <Figure label="Verified people" value={n(c.workers.verified)} />
-      <Figure label="Tasks passed" value={n(c.tasks.passed)} />
-      <p className="col-span-2 text-xs text-muted-foreground">Live, without test accounts.</p>
+    <div className="flex w-full flex-col gap-5 rounded-2xl border bg-card/80 p-6 lg:w-80">
+      <div className="grid grid-cols-2 gap-6">
+        <Figure label="Open tasks now" value={n(tasks.open)} />
+        <Figure label="Of them remote" value={n(tasks.openRemote)} />
+      </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        {tasks.open > 0
+          ? "Live, each one already paid for. Sign in to claim one."
+          : "None open this minute. Tasks come in as people post them: turn on alerts below to hear first."}
+      </p>
     </div>
   );
 }
@@ -76,19 +83,18 @@ export default function OpportunitiesPage() {
     },
     {
       icon: Banknote,
-      title: "Get paid in full",
-      body: `When it passes, ${payouts.length ? orList(payouts) : "on the task's own payment rail"}. Workers pay no fees.`,
+      title: "Get paid",
+      body: `When it passes, your pay goes ${payouts.length ? orList(payouts) : "out on the task's own payment rail"}. Each task shows its pay to you before you claim it.`,
     },
   ];
 
   return (
     <main className="flex-1">
-      <DoorMemo door="workers" />
       <PageHero
         size="display"
         kicker="Opportunities"
         title="Help people and AI get the real world right."
-        lede="Use the eyes and judgement you already have. Some tasks you do from a screen, anywhere: compare two options, check a fact online, transcribe, sort. Others you do in person: a supplier's address, a shelf price. Each result helps someone decide on facts instead of a guess, and you're paid in full when it passes review."
+        lede="Use the eyes and judgement you already have. Some tasks you do from a screen, anywhere: compare two options, check a fact online, transcribe, sort. Others you do in person: a supplier's address, a shelf price. Each result helps someone decide on facts instead of a guess, and you're paid when it passes review."
         actions={
           <>
             <Cta href="/tasks?kind=remote">See remote tasks</Cta>
@@ -102,7 +108,7 @@ export default function OpportunitiesPage() {
         }
         aside={
           <Suspense fallback={null}>
-            <LiveCounts />
+            <OpenNow />
           </Suspense>
         }
       />
@@ -148,7 +154,7 @@ export default function OpportunitiesPage() {
               Somewhere you can reach. Photos are checked against the task&apos;s place and a word you get when you claim it.
             </KindNote>
           </div>
-          <p className="text-xs text-muted-foreground">Typical pay, for illustration. Each task shows its own, and the rulebook asks that it be fair for the time it takes.</p>
+          <p className="text-xs text-muted-foreground">Typical pay to you, for illustration. Each task shows its own, and the rulebook asks that it be fair for the time it takes.</p>
         </Container>
       </section>
 
@@ -173,9 +179,9 @@ export default function OpportunitiesPage() {
         <ul className="grid gap-x-16 border-t md:grid-cols-2">
           {[
             { title: "Tasks come and go", body: "They appear when someone posts and funds one, and the first verified person to claim it gets it. Some days there are many, some days few. This isn't a salary." },
-            { title: "Each task is paid on a pass", body: "The pay is held before you see the task, and it's yours in full when your result passes review. A fail says which check was missed and why." },
+            { title: "Each task is paid on a pass", body: `The pay to you (${WORKER_SHARE} of the task's price) is held before you see the task, and sent when your result passes review. A fail says which check was missed and why.` },
             { title: "Verified once, private always", body: `You prove you're a real person once${ways.length ? `, with ${orList(ways.map((w) => w.name))}` : ""}. Requesters see a pseudonym, never your name.` },
-            { title: "Paid out to you", body: `${payouts.length ? `Pay goes ${orList(payouts)}.` : "Pay goes out on the task's own payment rail."} Workers pay no fees.` },
+            { title: "Paid out to you", body: `${payouts.length ? `Pay goes ${orList(payouts)}.` : "Pay goes out on the task's own payment rail."} The amount on each task is what reaches you.` },
             { title: "Remote work is judged on the checks", body: "An opinion is judged on whether it has the form and reasons asked for, never on whether the reviewer agrees." },
             { title: "Pay is per task, not per hour", body: "Each task shows its pay and deadline before you claim it. Take the ones worth your time." },
           ].map(({ title, body }) => (

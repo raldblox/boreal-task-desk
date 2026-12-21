@@ -2,7 +2,6 @@ import { POLICY, quoteFees } from "@boreal/core";
 import { FileCheck2, Gauge, Link2, ScrollText } from "lucide-react";
 import type { Metadata } from "next";
 
-import { DoorMemo } from "@/components/door-memo";
 import { Container, Cta, Fold, LinkTile, MoreLink, PageHero, Section, SectionHead } from "@/components/page";
 import { RelatedQuestions } from "@/components/related-questions";
 import { RuleRef } from "@/components/rule-refs";
@@ -33,7 +32,6 @@ export default function BusinessPage() {
 
   return (
     <main className="flex-1">
-      <DoorMemo door="business" />
       <PageHero
         size="display"
         kicker="For business"
@@ -41,7 +39,7 @@ export default function BusinessPage() {
         lede="Diligence used to stop where your data ends. boreal.work puts a verified person at the supplier's gate, on the shop floor or on site, and judges the evidence against criteria you write. The money is held up front; the worker is paid only when the evidence passes."
         actions={
           <>
-            <Cta href="/post">Commission a check</Cta>
+            <Cta href="/check">Commission a check</Cta>
             <Cta href={`${CONTACT.page}?topic=business`} variant="outline">
               Talk to us
             </Cta>
@@ -60,12 +58,13 @@ export default function BusinessPage() {
           {/* What can be checked, as a night sky: each figure a kind of check, every star a sample
               with the decision it protects (components/constellation-map.tsx). */}
           <ConstellationMap
+            payTo="buyer"
             sky={CHECK_SKY}
             label="What can be checked, with examples"
-            links={{ Remote: { href: "/post", label: "Commission a check like this" }, "In person": { href: "/post", label: "Commission a check like this" } }}
+            links={{ Remote: { href: "/post", label: "Post a task like this" }, "In person": { href: "/check", label: "Commission a check like this" } }}
             heading={<SectionHead kicker="Where it pays for itself" title="A few dollars of evidence, ahead of the decisions that cost real money." />}
           />
-          <p className="text-xs text-muted-foreground">Typical pay and stakes, for illustration. You set the pay; the rulebook asks that it be fair for the time a task takes.</p>
+          <p className="text-xs text-muted-foreground">Typical prices and stakes, for illustration. You set the price; the person who does the work gets {WORKER_SHARE} of it, and the rulebook asks that it be fair for the time it takes.</p>
         </Container>
       </section>
 
@@ -74,7 +73,7 @@ export default function BusinessPage() {
         band
         kicker="Your own team"
         title="Run your own people here, and add verified hands when you need them."
-        description="Invite your staff or regular contractors to a private team. Post work only they see, give each task to someone, and follow it to done. The money path is the same as every task: held first, checked against the rulebook, judged against your checks, and paid in full to the person who did it."
+        description="Invite your staff or regular contractors to a private team. Post work only they see, give each task to someone, and follow it to done. The money path is the same as every task: held first, checked against the rulebook, judged against your checks, and paid to the person who did it."
       >
         <ul className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-3">
           {[
@@ -93,7 +92,7 @@ export default function BusinessPage() {
         </ul>
         <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
           When your team is stretched, post the same task to the open pool instead: verified people near the work take it, under the same rules. Team tasks cost
-          the same one fee as any task, and each person keeps their pay in full.
+          the same as any task, and each person is paid their {WORKER_SHARE} share when their work passes.
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <Cta href="/me?tab=team">Start a team</Cta>
