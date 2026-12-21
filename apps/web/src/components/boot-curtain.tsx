@@ -72,10 +72,17 @@ const RAYS = Array.from({ length: 118 }, (_, i) => {
   };
 });
 
+/** When this page load first mounted the curtain: the hydration of the page the opening played on. */
+let firstMount: number | null = null;
+
 export function BootCurtain() {
   useLayoutEffect(() => {
     const html = document.documentElement;
+    firstMount ??= performance.now();
     if (html.dataset.boot !== "play") {
+      // "played": the curtain lifted before hydration. On this load's own page keep it, so the
+      // hero's entrance runs on (boot-script.ts); React's development re-run comes within moments.
+      if (html.dataset.boot === "played" && performance.now() - firstMount < 500) return;
       // A client-side visit, or nothing to play: make sure nothing holds the page.
       if (html.dataset.boot !== "done") html.dataset.boot = "done";
       return;
@@ -89,7 +96,11 @@ export function BootCurtain() {
     for (const e of ["pointerdown", "keydown", "wheel", "touchstart"]) window.addEventListener(e, lift, opts);
     return () => {
       for (const e of ["pointerdown", "keydown", "wheel", "touchstart"]) window.removeEventListener(e, lift);
-      html.dataset.boot = "done";
+      // Leaving the page mid-opening ends it. Only once the curtain is really gone: React's
+      // development re-run calls this and mounts again at once, with the curtain still there.
+      window.setTimeout(() => {
+        if (html.dataset.boot === "play" && !document.querySelector(".boot-curtain")) html.dataset.boot = "done";
+      });
     };
   }, []);
 

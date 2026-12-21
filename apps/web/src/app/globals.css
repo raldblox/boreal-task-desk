@@ -823,12 +823,14 @@ html[data-boot="skip"] .boot-curtain {
 @keyframes boot-name {
   from { opacity: 0; letter-spacing: 0.45em; }
 }
-/* While it plays, the header and the hero's words wait, and come in as the curtain lifts. */
+/* While it plays, the header and the hero's words wait, and come in as the curtain lifts. The same
+   rules hold once it has "played" (boot-script.ts), so the entrance runs on instead of restarting;
+   a skip ("skip", then "done") drops them and the words take their ordinary short entrance. */
 @media (prefers-reduced-motion: no-preference) {
-  html[data-boot="play"] [data-site-header] {
+  html:is([data-boot="play"], [data-boot="played"]) [data-site-header] {
     animation: header-drop 800ms var(--ease-north) 1850ms both;
   }
-  html[data-boot="play"] [data-hero] .rise-in {
+  html:is([data-boot="play"], [data-boot="played"]) [data-hero] .rise-in {
     animation: intro-in 1100ms var(--ease-north) both;
     animation-delay: calc(1900ms + min(var(--i, 0), 8) * 100ms);
   }
