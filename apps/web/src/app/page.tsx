@@ -11,6 +11,7 @@ import { ConstellationMap } from "@/components/constellation-map";
 import { InView } from "@/components/in-view";
 import { Container, Cta, Kicker, MoreLink, Section, SectionHead } from "@/components/page";
 import { PageDeck, type DeckSlide } from "@/components/page-deck";
+import { BootCurtain } from "@/components/boot-curtain";
 import { PloughArt } from "@/components/plough-art";
 import { SITE } from "@/content/agent-guide";
 import { WORK_SKY } from "@/content/constellations";
@@ -131,6 +132,7 @@ export default function Home() {
 
   return (
     <main className="flex-1">
+      <BootCurtain />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(concordium)) }} />
 
       {/* The night behind the whole page: fixed to the screen, under every section and the

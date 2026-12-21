@@ -747,6 +747,124 @@ body > main {
   }
 }
 
+/* ------------------------------------------------------------------ the curtain
+   The home page's opening (components/boot-curtain.tsx), the first full load of a tab only.
+   Hidden unless the head script chose to play it (html[data-boot]), so with no script, reduced
+   motion or a later visit there is nothing to see. Light runs along the needles west to east, a
+   ray of the aurora rises from each north point, the name settles, then the curtain lifts.
+   Transform and opacity only. Timeline (ms): stars 0-600, needles 150-1160, rays 250-1400,
+   name 700-1500, figure out 1650-2100, curtain lifts 1850-2450. The hero's words come in as it lifts. */
+.boot-curtain {
+  display: none;
+}
+html[data-boot="play"] .boot-curtain,
+html[data-boot="skip"] .boot-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 70% at 50% 108%, oklch(0.26 0.05 190 / 0.9), transparent 60%),
+    linear-gradient(to bottom, oklch(0.11 0.02 220), oklch(0.155 0.016 215));
+  animation: boot-lift 600ms cubic-bezier(0.5, 0, 0.75, 0) 1850ms both;
+}
+html[data-boot="skip"] .boot-curtain {
+  animation: boot-lift 240ms ease-out both;
+}
+@keyframes boot-lift {
+  to { opacity: 0; visibility: hidden; }
+}
+.boot-stars i {
+  position: absolute;
+  border-radius: 9999px;
+  background: oklch(0.96 0.01 200);
+  opacity: 0;
+  animation: boot-star 900ms ease-out both;
+}
+@keyframes boot-star {
+  to { opacity: var(--o); }
+}
+@keyframes boot-fade {
+  to { opacity: 1; }
+}
+.boot-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  --lift: 9vh;
+  translate: 0 var(--lift);
+  animation: boot-rise 450ms cubic-bezier(0.7, 0, 0.84, 0) 1650ms both;
+}
+@keyframes boot-rise {
+  to { opacity: 0; translate: 0 calc(var(--lift) - 18px); }
+}
+@media (max-width: 40rem) {
+  .boot-figure { --lift: 3vh; }
+}
+.boot-mark {
+  width: clamp(96px, 12.5vw, 164px);
+  height: auto;
+  overflow: visible;
+}
+.boot-lit,
+.boot-flash {
+  opacity: 0;
+}
+.boot-lit {
+  animation: boot-fade 520ms var(--ease-north) calc(150ms + var(--n) * 85ms) both;
+}
+.boot-flash {
+  animation: boot-flash 700ms ease-out calc(150ms + var(--n) * 85ms) both;
+}
+@keyframes boot-flash {
+  25% { opacity: 0.85; }
+  to { opacity: 0; }
+}
+.boot-ray {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  scale: 1 0;
+  opacity: 0;
+  animation:
+    boot-ray 1000ms var(--ease-north) var(--d) both,
+    boot-shimmer var(--f) ease-in-out calc(var(--d) + 1000ms) infinite alternate;
+}
+@keyframes boot-ray {
+  to { scale: 1 1; opacity: var(--o); }
+}
+@keyframes boot-shimmer {
+  from { scale: 1 1; opacity: var(--o); }
+  to { scale: 1 1.12; opacity: calc(var(--o) * 0.45); }
+}
+.boot-sheet {
+  opacity: 0;
+  animation: boot-fade 1400ms var(--ease-north) 350ms both;
+}
+.boot-name {
+  font-size: clamp(1.25rem, 2vw, 1.6rem);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+  animation: boot-name 800ms var(--ease-north) 700ms both;
+}
+@keyframes boot-name {
+  from { opacity: 0; letter-spacing: 0.45em; }
+}
+/* While it plays, the header and the hero's words wait, and come in as the curtain lifts. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-boot="play"] [data-site-header] {
+    animation: header-drop 800ms var(--ease-north) 1850ms both;
+  }
+  html[data-boot="play"] [data-hero] .rise-in {
+    animation: intro-in 1100ms var(--ease-north) both;
+    animation-delay: calc(1900ms + min(var(--i, 0), 8) * 100ms);
+  }
+}
+
 /* The stars the hero gathers up leave the sky behind it; the faintest dust stays. */
 .sky-stars path {
   transition: opacity 1.2s var(--ease-north);
