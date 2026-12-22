@@ -12,6 +12,7 @@ import { InView } from "@/components/in-view";
 import { Container, Cta, Kicker, MoreLink, Section, SectionHead } from "@/components/page";
 import { PageDeck, type DeckSlide } from "@/components/page-deck";
 import { PloughArt } from "@/components/plough-art";
+import { StarGuide } from "@/components/star-guide";
 import { SITE } from "@/content/agent-guide";
 import { WORK_SKY } from "@/content/constellations";
 import { PROCESSING_FEE, WORKER_SHARE } from "@/content/fees";
@@ -121,6 +122,14 @@ const SLIDES: DeckSlide[] = [
   { id: "footer", label: "Everything else" },
 ];
 
+/** Which of the hero's stars sit on a row of three cards (components/star-guide.tsx): along the top
+ *  edge, and along the foot. */
+const TOP_STARS = [6, 4, 0];
+const FOOT_STARS = [5, 2, 1];
+
+/** The Plough as the sky shows it from the ground, in percent of its box: Dubhe to Alkaid. */
+const SKY_PLOUGH = [[100, 31], [95.4, 92.6], [65.3, 100], [63.3, 45.6], [44.4, 22], [30.1, 0], [0, 16.2]];
+
 /** A "works with" entry: a small mark and its name. */
 const agentLink = "inline-flex h-6 items-center gap-1.5 rounded-sm font-medium text-foreground/90 transition-colors hover:text-foreground";
 
@@ -139,6 +148,8 @@ export default function Home() {
 
       {/* The page turns like a deck of slides, one section to a screen (components/page-deck.tsx). */}
       <PageDeck slides={SLIDES} />
+      {/* The hero's seven stars, which fly on to each slide and take a place there. */}
+      <StarGuide />
 
       {/* Hero: the one promise, and a way in for whoever needs something checked and whoever wants to earn. */}
       <section data-hero="full" data-deck="hero" className="dark relative isolate flex min-h-[calc(100svh-var(--header-h))] items-center text-foreground">
@@ -185,7 +196,9 @@ export default function Home() {
       <Section deck="audiences" kicker="Who it's for" title="Three ways in, one set of rules.">
         <ul className="reveal-list grid gap-px overflow-hidden rounded-2xl border bg-border md:grid-cols-3">
           {doors.map(({ id, label, hook, proof, action, more }, i) => (
-            <li key={id} className="flex flex-col gap-5 bg-background/90 p-6 sm:p-8" style={{ "--i": i } as React.CSSProperties}>
+            <li key={id} data-seat-host={TOP_STARS[i]} className="relative flex flex-col gap-5 bg-background/90 p-6 sm:p-8" style={{ "--i": i } as React.CSSProperties}>
+              <span aria-hidden data-seat={TOP_STARS[i]} className="absolute top-8 left-0 md:top-0 md:left-1/2" />
+              <span aria-hidden data-seat={FOOT_STARS[i]} data-seat-r="1.7" className="absolute right-0 bottom-8 md:right-auto md:bottom-0 md:left-1/2" />
               <span className="flex items-center gap-3 font-mono text-[11px] tracking-[0.16em] text-primary uppercase">
                 <span className="tabular-nums text-muted-foreground">0{i + 1}</span>
                 {label}
@@ -209,6 +222,15 @@ export default function Home() {
             </li>
           ))}
         </ul>
+        {/* Where the three ways' lines meet: the one set of rules. */}
+        <Link
+          href="/rules"
+          data-seat-host={3}
+          className="relative mx-auto -mb-6 flex flex-col items-center pt-12 font-mono text-[11px] tracking-[0.16em] text-muted-foreground uppercase transition-colors outline-none hover:text-foreground focus-visible:text-foreground"
+        >
+          <span aria-hidden data-seat={3} data-seat-r="3" className="absolute top-6 left-1/2" />
+          The rulebook
+        </Link>
       </Section>
 
       {/* The work, as a night sky: each figure a kind of task, each bright star an example with its
@@ -235,7 +257,8 @@ export default function Home() {
       <Section deck="how" kicker="How it works" title="Paid on proof, from start to finish." action={<MoreLink href="/rules">Read the rulebook</MoreLink>}>
         <ol className="reveal-list grid gap-px overflow-hidden rounded-2xl border bg-border md:grid-cols-3">
           {steps().map(({ title, body }, i) => (
-            <li key={title} className="flex flex-col gap-3 bg-background/90 p-6 sm:p-8" style={{ "--i": i } as React.CSSProperties}>
+            <li key={title} data-seat-host={TOP_STARS[i]} className="relative flex flex-col gap-3 bg-background/90 p-6 sm:p-8" style={{ "--i": i } as React.CSSProperties}>
+              <span aria-hidden data-seat={TOP_STARS[i]} className="absolute top-8 left-0 md:top-0 md:left-1/2" />
               <span className="font-mono text-xs tabular-nums text-primary">0{i + 1}</span>
               <h3 className="text-xl leading-snug font-light tracking-[-0.015em] text-balance">{title}</h3>
               <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
@@ -247,9 +270,11 @@ export default function Home() {
             "No task reaches anyone until its money is held.",
             "Judged only on the checks set when it was funded.",
             "Only verified people take tasks. One account each.",
-          ].map((line) => (
-            <li key={line} className="flex gap-3 border-t border-white/10 pt-3">
-              <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />
+          ].map((line, i) => (
+            <li key={line} data-seat-host={FOOT_STARS[i]} className="relative flex gap-3 border-t border-white/10 pt-3">
+              {/* A star takes the bullet's place when there is one to take it. */}
+              <span aria-hidden data-seat={FOOT_STARS[i]} data-seat-r="1.9" className="absolute top-[1.4rem] left-[3px]" />
+              <span aria-hidden className="seat-dot mt-2 size-1.5 shrink-0 rounded-full bg-primary" />
               {line}
             </li>
           ))}
@@ -266,6 +291,12 @@ export default function Home() {
           className="finale relative flex min-h-[100svh] flex-col lg:sticky lg:top-[var(--header-h)] lg:min-h-[calc(100svh-var(--header-h))]"
         >
           <div aria-hidden className="finale-shade pointer-events-none absolute inset-0" />
+          {/* The Plough again, back up in the sky: where its stars come to rest. */}
+          <div aria-hidden className="pointer-events-none absolute top-[7%] left-[19%] aspect-[196/68] w-[62%] lg:top-[11%] lg:left-[6%] lg:w-[21%]">
+            {SKY_PLOUGH.map(([x, y], i) => (
+              <span key={i} data-seat={i} data-seat-r="2.7" className="absolute" style={{ left: `${x}%`, top: `${y}%` }} />
+            ))}
+          </div>
           <Container className="relative flex flex-1 flex-col pt-[22svh] pb-12 md:pb-16 lg:pt-[19svh]">
             <ClosingBand />
           </Container>

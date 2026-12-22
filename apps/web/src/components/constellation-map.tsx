@@ -59,6 +59,9 @@ const BEND = GAP_X + IN;
  *  card waits before it may show. */
 const FIGURES_IN_MS = (n: number) => 900 + (n - 1) * 140;
 
+/** Which of the hero's stars goes to which figure, so they fan out without crossing. */
+const GUIDE_ORDER = [6, 4, 3, 0, 5, 2, 1];
+
 const KIND_ICON = { Remote: Monitor, "In person": MapPin } satisfies Record<TaskKindLabel, typeof Monitor>;
 
 export type MapLink = { href: string; label: string };
@@ -148,7 +151,7 @@ export function ConstellationMap({
           setSeen(true);
         }
       },
-      { threshold: [0, 0.4, 0.6, 0.8, 1] },
+      { threshold: [0, 0.4, 0.5, 0.6, 0.65, 0.7, 0.75, 0.8, 0.9, 1] },
     );
     io.observe(el);
     const onVisibility = () => setPageHidden(document.visibilityState === "hidden");
@@ -280,6 +283,18 @@ export function ConstellationMap({
           runs past the edges, a picture above the cards. */}
       <div className="cmap-stage -mx-5 overflow-x-clip sm:-mx-8 lg:mx-0 lg:min-h-0 lg:flex-1 lg:overflow-visible">
         <div className="cmap-sky relative mx-auto aspect-[1200/520] w-full max-lg:-mx-[20%] max-lg:w-[140%]">
+          {/* Where the hero's seven stars land on the home page, one to a figure: its featured star
+              (components/star-guide.tsx). */}
+          {sky.length === GUIDE_ORDER.length &&
+            sky.map((c, i) => (
+              <span
+                key={c.id}
+                aria-hidden
+                data-seat={GUIDE_ORDER[i]}
+                className="absolute"
+                style={{ left: `${(c.points[0][0] / VIEW_W) * 100}%`, top: `${(c.points[0][1] / VIEW_H) * 100}%` }}
+              />
+            ))}
           <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="absolute inset-0 block size-full overflow-visible" aria-hidden focusable="false">
             <defs>
               <radialGradient id="cmap-glow">

@@ -1110,6 +1110,26 @@ html[data-booting] .deck-rail {
   outline-offset: 4px;
 }
 
+/* The hero's stars on their way down the page (components/star-guide.tsx): once they leave, the
+   picture they left goes out behind them; the stars themselves at once, since the same stars are
+   now drawn in flight. */
+.plough-3d [data-floor],
+.plough-3d [data-num],
+.plough-3d .plough-lead,
+.plough-3d .plough-marker,
+.plough-cards {
+  transition: opacity 260ms var(--ease-north);
+}
+html[data-guide] .plough-3d :is([data-star], [data-lines], [data-floor], [data-num], .plough-lead, .plough-marker),
+html[data-guide] .plough-cards {
+  opacity: 0;
+}
+@media (min-width: 48rem) {
+  html[data-guide] .seat-dot {
+    opacity: 0;
+  }
+}
+
 /* The finale's ways in: frosted cards, so the aurora still shows through them. */
 .finale-card {
   background: color-mix(in oklab, var(--background) 40%, transparent);
