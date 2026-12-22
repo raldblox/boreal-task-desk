@@ -201,9 +201,9 @@ export function PageDeck({ slides }: { slides: DeckSlide[] }) {
               onClick={() => goTo.current(i)}
               aria-label={s.label}
               aria-current={i === current ? "true" : undefined}
-              className="deck-dot group flex h-7 items-center justify-end gap-3 outline-none"
+              className="deck-dot group relative flex h-7 min-w-7 items-center justify-end outline-none"
             >
-              <span className="deck-label font-mono text-[10px] tracking-[0.14em] text-muted-foreground uppercase">{s.label}</span>
+              <span className="deck-label pointer-events-none absolute right-full mr-3 whitespace-nowrap font-mono text-[10px] tracking-[0.14em] text-muted-foreground uppercase">{s.label}</span>
               <span className="deck-tick block h-px w-3 bg-foreground/35" />
             </button>
           </li>

@@ -179,3 +179,17 @@ export type Stop = { constellation: number; index: number; task: MapTask };
 export function stopsOf(sky: Constellation[]): Stop[] {
   return sky.flatMap((c, ci) => c.tasks.map((task, index) => ({ constellation: ci, index, task })));
 }
+
+/** The home page's galaxy (components/moon-story.tsx): the same work, its figures gathered into
+ *  clusters round the galaxy's heart, clear of the words down the left. */
+export const HOME_VIEW: [number, number] = [1200, 640];
+const HOME_AT: [number, number, number][] = [[566, 176, 146], [818, 104, 146], [1068, 170, 138], [1108, 376, 128], [972, 530, 122], [742, 544, 158], [528, 420, 176]];
+export const HOME_SKY: Constellation[] = WORK_SKY.map((c, i) => {
+  const xs = c.points.map((p) => p[0]);
+  const ys = c.points.map((p) => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const [cx, cy, wide] = HOME_AT[i];
+  const k = wide / (x1 - x0);
+  const points = c.points.map(([x, y]): [number, number] => [Math.round(cx + (x - (x0 + x1) / 2) * k), Math.round(cy + (y - (y0 + y1) / 2) * k)]);
+  return { ...c, points, label: [cx - wide / 2, Math.min(...points.map((p) => p[1])) - 24] };
+});

@@ -2,28 +2,29 @@
 
 import { useEffect, useRef } from "react";
 
-import { CRATERS, FACE, LAND, MOON, QUAD, STAR, STAR_VERT, TAIL, TAIL_VERT } from "@/components/moon-shaders";
+import { CRATERS, FACE, GLOW, LAND, MOON, QUAD, STAR, STAR_VERT, TAIL, TAIL_VERT } from "@/components/moon-shaders";
 
 /*
- * How boreal.work works, told by the sky. One moon stays beside the words while the slides turn,
- * and what happens to it is what each slide says:
- *   - the problem: a new moon. It is there, but nobody can see its face;
- *   - someone goes: a comet comes in from far away, and the light starts across;
- *   - the proof: the moon lit, every crater to be seen, with what comes back marked on it;
- *   - the money: a total eclipse holds the light back, then lets it go (the diamond ring).
- * Leaving the hero, its stars go out behind the dark moon; they come back as the comet's dust; and
- * after the eclipse they fly out to be the stars of the work map.
+ * How boreal.work works, told by one drawing in the sky. It is a single cloud of stars, never
+ * swapped for another, and what it makes on each slide is what the slide says:
+ *   - the hero: the Plough, which it leaves;
+ *   - the problem: the stars wind in and build a moon, and it is dark. It's there; you can't see it;
+ *   - someone goes: they stream off it as a comet, in from far away, and the light starts across;
+ *   - the proof: the comet goes round behind, and the moon stands lit, its path still round it;
+ *   - the money: the sun goes in. A total eclipse holds the light back, then lets it go;
+ *   - the work: let go, the light bursts and wheels into a galaxy, each cluster a kind of work.
  *
- * The scroll drives it, so it runs backwards too. It draws only while something moves: at rest,
- * only the comet and the corona do, at 30 frames a second. Under less motion each slide simply
- * shows its own sky. Without WebGL the words stand alone.
+ * The scroll says which scene; the sky takes its own time getting there (`shown` follows it), so a
+ * quick turn of the page still plays in full, and it all runs backwards too. Under less motion each
+ * slide simply shows its own sky. Without WebGL the words and the work's stars stand alone.
  */
 
-const DECK = ["hero", "problem", "goes", "proof", "money", "work"] as const;
-const COUNT = 420;
+const DECK = ["hero", "problem", "goes", "proof", "money", "work", "finale"] as const;
 const SPAN = 3.3; // how far the corona reaches, in moon radii
 const HELD_MS = 3200;
 const LAP_MS = 10500;
+/** The galaxy's heart, in the work map's own units (content/constellations.ts, HOME_SKY). */
+const CORE = [806, 326];
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -40,9 +41,11 @@ const key = (row: number[], s: number) => {
 const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 //                hero problem goes proof money work
-const SUN_AT = [174, 163, 84, 30, -180, -180]; // degrees round from in front of us; past 90 it is behind
-const WIDE_R = [0.36, 0.36, 0.29, 0.385, 0.235, 0.12];
-const SLIM_R = [0.19, 0.19, 0.155, 0.2, 0.13, 0.08];
+const SUN_AT = [176, 157, 80, 26, 180, 180]; // degrees round from in front of us; past 90 it is behind
+// The camera: how big the moon is (of the screen's height), and how far off its usual place.
+const WIDE = { r: [0.34, 0.5, 0.275, 0.39, 0.225, 0.03], x: [0, 0.1, 0.02, 0, 0, 0], y: [0, 0.05, 0.09, 0, 0, 0] };
+const SLIM = { r: [0.17, 0.235, 0.14, 0.2, 0.125, 0.02], x: [0, 0.06, 0.04, 0, 0, 0], y: [0, -0.045, 0.05, 0, 0, 0] };
+const REST = SLIM.r[3];
 
 export function MoonStory() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -71,19 +74,20 @@ export function MoonStory() {
         gl.deleteShader(s);
       }
       gl.bindAttribLocation(p, 0, vs === STAR_VERT ? "s" : "a");
+      if (vs === STAR_VERT) gl.bindAttribLocation(p, 1, "o");
       gl.linkProgram(p);
       const at: Record<string, WebGLUniformLocation | null> = {};
       return { p, u: (n: string) => (n in at ? at[n] : (at[n] = gl.getUniformLocation(p, n))) };
     };
     type Program = ReturnType<typeof make>;
-    let made: Record<"land" | "craters" | "face" | "moon" | "tail" | "dots", Program> | null = null;
+    let made: Record<"land" | "craters" | "face" | "moon" | "tail" | "dots" | "glow", Program> | null = null;
     let state: "waiting" | "compiling" | "ready" | "failed" = "waiting";
     /** Gets the programs ready without holding anything up; true once they are. */
     const prepared = () => {
       if (state === "ready") return true;
       if (state === "failed") return false;
       if (!made) {
-        made = { land: make(QUAD, LAND), craters: make(QUAD, CRATERS), face: make(QUAD, FACE), moon: make(QUAD, MOON), tail: make(TAIL_VERT, TAIL), dots: make(STAR_VERT, STAR) };
+        made = { land: make(QUAD, LAND), craters: make(QUAD, CRATERS), face: make(QUAD, FACE), moon: make(QUAD, MOON), tail: make(TAIL_VERT, TAIL), dots: make(STAR_VERT, STAR), glow: make(QUAD, GLOW) };
         state = "compiling";
         return false;
       }
@@ -99,7 +103,8 @@ export function MoonStory() {
     gl.bindBuffer(gl.ARRAY_BUFFER, quad);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const starBuf = gl.createBuffer();
-    const starData = new Float32Array(COUNT * 4);
+    const heroBuf = gl.createBuffer();
+    const COUNT = window.matchMedia("(pointer: coarse)").matches || innerWidth < 768 ? 4200 : 9000;
     gl.enableVertexAttribArray(0);
     const square = () => {
       gl.bindBuffer(gl.ARRAY_BUFFER, quad);
@@ -153,14 +158,19 @@ export function MoonStory() {
     let wide = true;
     let tops: number[] = [];
     let mid = { x: 0, y: 0 };
-    let mapAt: { x: number; y: number }[] = [];
-    let heroAt: { x: number; y: number }[] = [];
+    let core = { x: 0, y: 0 };
+    let unit = 1;
+    const kinds = new Float32Array(21);
+    const lit = new Float32Array(7);
     const marks = Array.from(slides[3].querySelectorAll<HTMLElement>(".moon-mark"));
     const words = slides.slice(1, 5).map((s) => s.querySelector<HTMLElement>("[data-words]"));
     const sheet = document.querySelector<HTMLElement>("[data-deck='work'] .cmap-sky");
-    const radius = (s: number) => {
-      const r = key(wide ? WIDE_R : SLIM_R, s) * (h - head);
-      return Math.min(r, w * (wide ? 0.235 : 0.37));
+    const map = document.querySelector<HTMLElement>("[data-deck='work'] .cmap");
+    /** Where the moon is and how big, at a point in the story. */
+    const place = (s: number) => {
+      const cam = wide ? WIDE : SLIM;
+      const tall = Math.min(h - head, w * (wide ? 0.6 : 1.9));
+      return { r: key(cam.r, s) * tall, x: mid.x + key(cam.x, s) * tall, y: mid.y + key(cam.y, s) * tall };
     };
     const pageTop = (el: HTMLElement) => el.getBoundingClientRect().top + scrollY;
     const measure = () => {
@@ -171,40 +181,63 @@ export function MoonStory() {
       canvas.height = Math.round(h * dpr);
       head = document.querySelector<HTMLElement>("[data-site-header]")?.offsetHeight ?? 0;
       wide = w >= 1024;
-      tops = slides.map((el) => pageTop(el) - head);
+      // The last slide is pinned, so it is its frame that says where it is on the page.
+      tops = slides.map((el, i) => pageTop(i === 6 ? el.parentElement! : el) - head);
       mid = wide ? { x: Math.min(w * 0.72, w / 2 + 380), y: head + (h - head) * 0.5 } : { x: w / 2, y: head + (h - head) * 0.265 };
       // What is written on or under the moon goes where the moon will be on that slide.
       slides.forEach((el, i) => {
-        const r = radius(i);
+        if (i > 5) return;
+        const { r, x: mx, y: my } = place(i);
         el.querySelectorAll<HTMLElement>("[data-moon-at]").forEach((m) => {
           const [x, y] = m.dataset.moonAt!.split(",").map(Number);
-          m.style.left = `${mid.x + x * r - el.getBoundingClientRect().left}px`;
-          m.style.top = `${mid.y - head + y * r}px`;
+          m.style.left = `${mx + x * r - el.getBoundingClientRect().left}px`;
+          m.style.top = `${my - head + y * r}px`;
         });
       });
       const box = sheet?.getBoundingClientRect();
       const vb = sheet?.querySelector("svg")?.viewBox.baseVal;
-      if (box && vb)
-        mapAt = Array.from(sheet!.querySelectorAll<SVGElement>("[data-map-star]")).map((c) => {
+      if (box && vb) {
+        unit = box.width / vb.width;
+        // As it will stand once the slide is in place.
+        const onto = (x: number, y: number) => ({ x: box.left + x * unit, y: box.top + scrollY - tops[5] + y * unit });
+        core = onto(CORE[0], CORE[1]);
+        const sums = Array.from({ length: 7 }, () => [0, 0, 0]);
+        sheet!.querySelectorAll<HTMLElement>("[data-map-star]").forEach((c) => {
           const [x, y] = c.dataset.mapStar!.split(",").map(Number);
-          return { x: box.left + (x / vb.width) * box.width, y: box.top + scrollY + (y / vb.height) * box.height };
+          const sum = sums[Number(c.dataset.fig)];
+          if (sum) [x, y, 1].forEach((v, i) => (sum[i] += v));
         });
-      heroAt = [];
+        sums.forEach(([x, y, n], i) => {
+          const c = onto(x / (n || 1), y / (n || 1));
+          kinds[i * 3] = c.x;
+          kinds[i * 3 + 1] = c.y;
+        });
+      }
+      readHero();
     };
-    /** The hero's own stars, read as they are left, so the flight starts where they stand. */
     const rand = seeded(41);
-    const seeds = Array.from({ length: COUNT }, () => [rand(), rand(), rand(), rand()]);
+    const seeds = new Float32Array(COUNT * 4).map(() => rand());
+    gl.bindBuffer(gl.ARRAY_BUFFER, starBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, seeds, gl.STATIC_DRAW);
+    /** The hero's own stars, read as they are left, so the flight starts where they stand. */
     const readHero = () => {
       const pic = document.querySelector(".plough-3d");
-      const stars = pic ? Array.from(pic.querySelectorAll("[data-star]")).slice(0, 7) : [];
       const b = pic?.getBoundingClientRect();
-      heroAt = seeds.map(([a, c, , d], i) => {
-        const s = stars[i]?.getBoundingClientRect();
-        if (s && s.width) return { x: s.left + s.width / 2, y: s.top + s.height / 2 + scrollY };
-        const t = a * Math.PI * 2;
-        const k = Math.sqrt(c) * (0.7 + 0.3 * d);
-        return b ? { x: b.left + b.width * (0.5 + 0.55 * k * Math.cos(t)), y: b.top + scrollY + b.height * (0.42 + 0.6 * k * Math.sin(t)) } : { x: w * a, y: h * c };
-      });
+      if (!b) return;
+      const stars = Array.from(pic!.querySelectorAll("[data-star]")).slice(0, 7);
+      const from = new Float32Array(COUNT * 3);
+      for (let i = 0; i < COUNT; i++) {
+        const [a, c, , d] = seeds.subarray(i * 4, i * 4 + 4);
+        const own = stars[i]?.getBoundingClientRect();
+        if (own?.width) from.set([own.left + own.width / 2, own.top + own.height / 2 + scrollY, 1], i * 3);
+        else {
+          const t = ((a * 7.7) % 1) * Math.PI * 2;
+          const k = Math.pow((c * 9.1) % 1, 0.8) * (0.5 + 1.1 * d * d);
+          from.set([b.left + b.width * (0.5 + 0.6 * k * Math.cos(t)), b.top + scrollY + b.height * (0.45 + 0.75 * k * Math.sin(t)), 0], i * 3);
+        }
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, heroBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, from, gl.STATIC_DRAW);
     };
 
     /** How far through the story the page is: 0 on the hero, 1 on the problem, and so on. */
@@ -220,7 +253,8 @@ export function MoonStory() {
     /* ------------------------------------------------------------ a frame */
     let raf = 0;
     let last = 0;
-    let shown = -1;
+    let shown = -1; // where the sky is in the story; -1 until it first shows
+    let speed = 0;
     let movedAt = -1e9;
     let since = 0; // when the eclipse came to rest
     let phase = "";
@@ -244,17 +278,33 @@ export function MoonStory() {
         bake(made);
         return wake();
       }
-      const { moon, tail, dots } = made;
-      const s = where();
-      const resting = now - movedAt > 220;
-      const alive = !still.matches && ((s > 1.2 && s < 2.9) || (s > 3.5 && s < 4.5));
-      if (resting && alive && now - last < 31) return wake();
-      const moved = s !== shown;
-      if (moved || !resting) movedAt = moved ? now : movedAt;
-      shown = s;
+      const { moon, tail, dots, glow } = made;
+      const goal = where();
+      // The sky follows the scroll at its own pace, easing off and in: about two seconds a scene.
+      const dt = Math.min(0.05, (now - last) / 1000);
+      if (shown < 0 || still.matches) {
+        shown = goal;
+        speed = 0;
+      } else if (goal !== shown || speed) {
+        if (now - last < 6) return wake();
+        const gap = goal - shown;
+        const top = Math.max(0.62, Math.abs(gap) * 0.95);
+        const pull = clamp(Math.abs(gap) * 2.6) * top * Math.sign(gap);
+        speed += (pull - speed) * (1 - Math.exp(-dt * 5.5));
+        shown += speed * dt;
+        if (Math.abs(goal - shown) < 0.0015 && Math.abs(speed) < 0.02) {
+          shown = goal;
+          speed = 0;
+        }
+        shown = Math.min(6, Math.max(0, shown));
+      }
+      const s = shown;
+      const going = s !== goal || now - movedAt < 220;
+      const alive = !still.matches && s > 0 && s < 6;
+      if (!going && alive && now - last < 31) return wake();
       last = now;
 
-      const gone = s > 0.002 && !("booting" in html.dataset);
+      const gone = Math.max(s, goal) > 0.002 && !("booting" in html.dataset);
       if (gone !== away) {
         away = gone;
         if (gone) {
@@ -267,30 +317,33 @@ export function MoonStory() {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       // On phones the words come up under the moon, and each line goes out as it reaches it.
-      const foot = mid.y + SLIM_R[3] * (h - head);
+      const foot = mid.y + REST * (h - head);
       const at = wide ? [] : words.map((el) => foot - (el?.getBoundingClientRect().top ?? h));
       words.forEach((el, i) => {
         if (el) el.style.maskImage = wide || at[i] < -44 ? "" : `linear-gradient(to bottom, transparent ${at[i].toFixed(0)}px, #000 ${(at[i] + 44).toFixed(0)}px)`;
       });
-      if (s <= 0.002 || s >= 4.999) {
+      if (Math.max(s, goal) <= 0.002 || s >= 5.999) {
         say("");
-        if (!resting) wake();
+        if (going) wake();
         return;
       }
 
       // The marks belong to the lit moon: they come on, one by one, once it is there.
-      marks.forEach((m, i) => (m.style.opacity = ramp(0.86 + i * 0.03, 0.91 + i * 0.03, 1 - Math.abs(s - 3)).toFixed(3)));
+      marks.forEach((m, i) => (m.style.opacity = ramp(0.88 + i * 0.025, 0.93 + i * 0.025, 1 - Math.max(Math.abs(s - 3), Math.abs(goal - 3) * 0.6)).toFixed(3)));
 
-      const time = still.matches ? 0 : now / 1000;
-      const r = radius(s);
-      // It rises into the first slide, and draws off as the work comes up.
-      const x = mid.x;
-      const y = mid.y + (1 - ramp(0.1, 1, s)) * (h * 0.42) - ramp(4, 4.8, s) * h * 0.16;
-      const alpha = ramp(0.08, 0.45, s) * (1 - ramp(4.2, 4.72, s));
-      const around = (key(SUN_AT, s) * Math.PI) / 180;
+      const time = still.matches ? 40 : (now / 1000) % 3600;
+      const { r, x: ax, y: ay } = place(s);
+      // At the end it draws away into the heart of the galaxy.
+      const past = Math.max(0, scrollY - tops[5]);
+      const back = ramp(4.05, 4.5, s);
+      const x = lerp(ax, core.x, back);
+      const y = lerp(ay, core.y - past, back);
+      // The stars build it, and only then is it solid.
+      const alpha = ramp(0.52, 0.94, s) * (1 - ramp(4.36, 4.46, s));
+      const around = ((key(SUN_AT, s) + (still.matches ? 0 : 2.2 * Math.sin(time * 0.22) * (1 - ramp(2.6, 3.2, s)))) * Math.PI) / 180;
       const lean = 0.13 * Math.cos(around / 2);
       const sun = [Math.sin(around) * Math.cos(lean), Math.sin(lean), Math.cos(around) * Math.cos(lean)];
-      const corona = ramp(3.62, 3.98, s);
+      const corona = ramp(3.66, 3.97, s);
 
       // The eclipse: the light is held, let go, and held again for the next task.
       let jewel = 0;
@@ -299,13 +352,57 @@ export function MoonStory() {
         const t = (now - since) % LAP_MS;
         jewel = still.matches ? 0.75 : ramp(HELD_MS, HELD_MS + 1500, t) * (1 - ramp(LAP_MS - 1700, LAP_MS - 300, t));
       }
-      say(corona < 0.9 ? "" : still.matches ? "both" : jewel > 0.25 ? "paid" : "held");
+      const cue = jewel;
+      // The last bead of sun as it goes in, and all of it at once as it is let go.
+      jewel = Math.max(jewel * (1 - ramp(4.5, 4.7, s)), 1.5 * ramp(3.6, 3.7, s) * (1 - ramp(3.74, 3.92, s)), 3 * ramp(4.02, 4.3, s));
+      say(corona < 0.9 || s > 4.2 ? "" : still.matches ? "both" : cue > 0.25 ? "paid" : "held");
 
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
+      // The galaxy's light, and the burst it opens with.
+      const burst = ramp(4.1, 4.38, s) * (1 - ramp(4.42, 4.95, s));
+      const galaxy = ramp(4.4, 4.98, s) * (1 - ramp(5.05, 5.7, s));
+      if (galaxy > 0.003 || burst > 0.003) {
+        const G = 560 * unit;
+        gl.useProgram(glow.p);
+        square();
+        gl.uniform4f(glow.u("box"), (x / w) * 2 - 1, 1 - (y / h) * 2, (G / w) * 2, (G / h) * 2);
+        gl.uniform1f(glow.u("alpha"), galaxy);
+        gl.uniform1f(glow.u("flash"), still.matches ? 0 : burst);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+
+      // The comet: small and far off at first, it comes down past us and slows over the moon; then
+      // it goes round behind, and the light goes with it.
+      const inn = 1 - (1 - clamp((s - 1.16) / 0.84)) ** 3;
+      const out = ramp(2, 2.72, s);
+      const swing = lerp(-2.2, -0.05, out);
+      const far = lerp(1.5, 1.06, out);
+      const hang = { x: Math.cos(-2.2) * 1.5, y: Math.sin(-2.2) * 1.5 };
+      const cx = x + r * (s < 2 ? lerp(-3.4, hang.x, inn) : Math.cos(swing) * far) + Math.sin(time * 0.21) * 3;
+      const cy = y + r * (s < 2 ? lerp(-3.1, hang.y, inn) + 0.5 * Math.sin(Math.PI * inn) : Math.sin(swing) * far) + Math.sin(time * 0.33) * 2;
+      const behind = out > 0.3;
+      const angle = Math.PI + 0.2 + 0.35 * (1 - inn) - 0.5 * out;
+      const dir = { x: Math.cos(angle), y: Math.sin(angle) };
+      const long = Math.min(r * 3.1, w * 0.72) * lerp(0.3, 1, inn) * (1 - 0.45 * out);
+      const light = ramp(1.16, 1.4, s) * (1 - ramp(2.5, 2.8, s)) * (1 + 0.5 * Math.sin(Math.PI * inn));
+      const comet = () => {
+        if (light < 0.003) return;
+        gl.useProgram(tail.p);
+        square();
+        gl.uniform2f(tail.u("head"), cx, cy);
+        gl.uniform2f(tail.u("along"), dir.x, dir.y);
+        gl.uniform2f(tail.u("view"), w, h);
+        gl.uniform1f(tail.u("len"), long);
+        gl.uniform1f(tail.u("alpha"), Math.min(1.25, light));
+        gl.uniform1f(tail.u("time"), time);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      };
+
+      if (behind) comet();
       if (alpha > 0.003) {
-        const span = corona > 0 ? SPAN : 1.02;
+        const span = corona > 0 || jewel > 0.01 ? SPAN : 1.02;
         gl.useProgram(moon.p);
         square();
         gl.uniform4f(moon.u("box"), (x / w) * 2 - 1, 1 - (y / h) * 2, ((r * span) / w) * 2, ((r * span) / h) * 2);
@@ -313,93 +410,48 @@ export function MoonStory() {
         gl.uniform1f(moon.u("span"), span);
         gl.uniform1f(moon.u("px"), 0.9 / (r * dpr));
         gl.uniform1f(moon.u("alpha"), alpha);
-        gl.uniform1f(moon.u("corona"), corona);
+        gl.uniform1f(moon.u("corona"), Math.max(corona, 0.001));
         gl.uniform1f(moon.u("jewel"), jewel);
         gl.uniform1f(moon.u("time"), time);
-        gl.uniform1f(moon.u("earth"), 0.13 * (1 - ramp(1.2, 2.4, s)) + 0.012);
+        gl.uniform1f(moon.u("earth"), 0.17 * (1 - ramp(1.2, 2.4, s)) + 0.012);
         gl.bindTexture(gl.TEXTURE_2D, surface);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
+      if (!behind) comet();
 
-      // The comet: in from far off to the west, close over the moon, and round behind it.
-      const c = clamp((s - 1.4) / 1.4);
-      const bx = lerp(-2.3, 1.45, c);
-      const cx = x + bx * r;
-      const cy = y - r * (1.33 - 0.2 * bx * bx * (bx < 0 ? 0.35 : 1.4)) + Math.sin(time * 0.25) * 1.5;
-      const slope = bx < 0 ? 0.14 * bx : 0.56 * bx;
-      const angle = Math.atan2(-slope - 0.16, -1);
-      const dir = { x: Math.cos(angle), y: Math.sin(angle) };
-      const long = Math.min(r * 2.7, w * 0.62) * (0.72 + 0.28 * ramp(1.3, 2, s));
-      const light = ramp(1.56, 1.86, s) * (1 - ramp(2.35, 2.78, s));
-      if (light > 0.003) {
-        gl.useProgram(tail.p);
-        square();
-        gl.uniform2f(tail.u("head"), cx, cy);
-        gl.uniform2f(tail.u("along"), dir.x, dir.y);
-        gl.uniform2f(tail.u("view"), w, h);
-        gl.uniform1f(tail.u("len"), long);
-        gl.uniform1f(tail.u("alpha"), light);
-        gl.uniform1f(tail.u("time"), time);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      // The stars, last: they are in front of everything they aren't behind.
+      const open = Number(map?.dataset.fig ?? 0);
+      for (let i = 0; i < 7; i++) {
+        const want = i === open ? 1 : 0;
+        lit[i] = still.matches ? want : lit[i] + (want - lit[i]) * (1 - Math.exp(-dt * 5));
+        kinds[i * 3 + 2] = lit[i];
       }
-
-      if (!still.matches) {
-        const y0 = scrollY;
-        for (let i = 0; i < COUNT; i++) {
-          const [a, b, e, d] = seeds[i];
-          let px = 0;
-          let py = 0;
-          let size = 0.5 + 0.75 * d * d;
-          let l = 0;
-          if (s < 1.15) {
-            // Behind the moon: drawn in to its edge, and out.
-            const k = ramp(0.04 + a * 0.22, 0.62 + a * 0.36, s);
-            const o = heroAt[i] ?? { x: 0, y: 0 };
-            const ox = o.x - x;
-            const oy = o.y - y0 - y;
-            const turn = k * k * 1.15;
-            const far = Math.hypot(ox, oy);
-            const q = lerp(far, r * 0.94, k);
-            const t = Math.atan2(oy, ox) + turn;
-            px = x + Math.cos(t) * q;
-            py = y + Math.sin(t) * q;
-            if (i < 7) size = lerp(3, 1.4, k);
-            l = ramp(0, 0.05, s) * clamp((q - r) / (r * 0.12)) * (0.55 + 0.45 * d);
-          } else if (s < 3) {
-            // The comet's dust.
-            const run = (e + time * (0.012 + 0.012 * d)) % 1;
-            const off = (b - 0.5) * 0.3 * run + 0.2 * run * run;
-            px = cx + (dir.x * run - dir.y * off) * long;
-            py = cy + (dir.y * run + dir.x * off) * long;
-            size *= 0.75;
-            l = light * (1 - run) * (0.25 + 0.6 * d) * ramp(0, 0.03, run);
-          } else if (s > 4 && mapAt.length) {
-            // Let go with the light: out to the work map, each to one of its stars.
-            const m = mapAt[i % mapAt.length];
-            const loose = i >= mapAt.length ? 26 : 0;
-            const k = ramp(0.12 + a * 0.2, 0.7 + a * 0.28, s - 4);
-            const t = b * Math.PI * 2;
-            const sx = x + Math.cos(t) * r * 1.02;
-            const sy = y + Math.sin(t) * r * 1.02;
-            const ex = m.x + (e - 0.5) * 2 * loose;
-            const ey = m.y - y0 + (d - 0.5) * 2 * loose;
-            const bow = Math.sin(Math.PI * k) * 0.16;
-            px = lerp(sx, ex, k) + (ey - sy) * bow;
-            py = lerp(sy, ey, k) - (ex - sx) * bow;
-            if (!loose) size = lerp(size, 1.7, k);
-            l = ramp(0.08, 0.3, s - 4) * lerp(1, clamp((Math.hypot(px - x, py - y) - r) / (r * 0.1)), clamp(alpha * 2)) * (wide ? 1 : 0.6) * (loose ? 0.75 * (1 - ramp(0.72, 0.98, s - 4)) : 0.95);
-          }
-          starData.set([px, py, size, l], i * 4);
-        }
-        gl.useProgram(dots.p);
-        gl.bindBuffer(gl.ARRAY_BUFFER, starBuf);
-        gl.bufferData(gl.ARRAY_BUFFER, starData, gl.DYNAMIC_DRAW);
-        gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
-        gl.uniform2f(dots.u("view"), w, h);
-        gl.uniform1f(dots.u("dpr"), dpr);
-        gl.drawArrays(gl.POINTS, 0, COUNT);
-      }
-      if (alive || !resting) wake();
+      const seen = kinds.slice();
+      for (let i = 0; i < 7; i++) seen[i * 3 + 1] -= past;
+      gl.useProgram(dots.p);
+      gl.bindBuffer(gl.ARRAY_BUFFER, starBuf);
+      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, heroBuf);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+      gl.uniform2f(dots.u("view"), w, h);
+      gl.uniform2f(dots.u("comet"), cx, cy);
+      gl.uniform2f(dots.u("along"), dir.x, dir.y);
+      gl.uniform2f(dots.u("core"), core.x, core.y - past);
+      gl.uniform3f(dots.u("moon"), x, y, r);
+      gl.uniform4f(dots.u("burn"), long, light, behind ? -1 : 1, alpha);
+      gl.uniform1f(dots.u("dpr"), dpr);
+      gl.uniform1f(dots.u("p"), s);
+      gl.uniform1f(dots.u("time"), time);
+      // The hero's stars stay where they were on screen as the page leaves from under them.
+      gl.uniform1f(dots.u("scroll"), Math.min(scrollY, Math.max(tops[0], tops[1] - h + head)));
+      gl.uniform1f(dots.u("jewel"), Math.min(jewel, 1.5));
+      gl.uniform1f(dots.u("unit"), unit);
+      gl.uniform1f(dots.u("words"), wide ? ramp(0.45, 0.9, s) * (1 - ramp(4.05, 4.4, s)) : 0);
+      gl.uniform3fv(dots.u("kinds"), seen);
+      gl.drawArrays(gl.POINTS, 0, COUNT);
+      gl.disableVertexAttribArray(1);
+      if (alive || going) wake();
     };
     const wake = () => {
       if (!raf && !document.hidden && !gl.isContextLost()) raf = requestAnimationFrame(draw);
@@ -441,6 +493,7 @@ export function MoonStory() {
       gl.deleteFramebuffer(target);
       gl.deleteBuffer(quad);
       gl.deleteBuffer(starBuf);
+      gl.deleteBuffer(heroBuf);
     };
   }, []);
 

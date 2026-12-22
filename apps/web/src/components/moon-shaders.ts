@@ -195,14 +195,138 @@ void main(){
   gl_FragColor = vec4(min(c, 1.0), min(1.0, max(c.r, max(c.g, c.b))));
 }`;
 
-/** Loose stars: small hard points of light. */
+/*
+ * The one cloud of stars that every picture on the page is made of. Each star has a place in each
+ * picture (the hero, the ring round the moon, the comet's tail, the corona, the galaxy) and
+ * travels from one to the next, a little out of step with its neighbours.
+ */
 export const STAR_VERT = `
-attribute vec4 s; // x, y, radius (px), light
-uniform vec2 view;
-uniform float dpr;
-varying float l; varying float r;
-void main(){ l = s.w; r = s.z * dpr; gl_PointSize = r * 2.0 + 2.0; gl_Position = vec4(s.x / view.x * 2.0 - 1.0, 1.0 - s.y / view.y * 2.0, 0.0, 1.0); }`;
+precision highp float;
+attribute vec4 s; // four seeds
+attribute vec3 o; // where it stood on the hero (page px), and 1 for the hero's own seven
+uniform vec2 view, comet, along, core;
+uniform vec3 moon; // x, y, radius
+uniform vec4 burn; // comet: length, light, behind the moon; how solid the moon is
+uniform float dpr, p, time, scroll, jewel, unit, still, words;
+uniform vec3 kinds[7]; // the work's clusters: x, y, lit
+varying float l; varying float r; varying vec3 tint;
+mat2 rot(float a){ float c = cos(a), q = sin(a); return mat2(c, q, -q, c); }
+float ease(float x){ x = clamp(x, 0.0, 1.0); return x * x * x * (x * (x * 6.0 - 15.0) + 10.0); }
+float late;
+float leg(float n){ return ease((p - n - late * 0.34) / 0.66); }
+// Around the moon, on a tilted disc: x, y from its centre, and z towards us.
+vec3 orbit(float a, float far, float tilt, float roll){
+  float th = a * 6.2832 + time * 0.10 / pow(far, 1.5);
+  vec2 q = rot(roll) * vec2(cos(th) * far, sin(th) * far * tilt);
+  return vec3(q * moon.z, sin(th));
+}
+vec2 bend(vec2 a, vec2 b, float k, float by){ vec2 d = b - a; return a + d * k + vec2(-d.y, d.x) * sin(3.1416 * k) * by; }
+void main(){
+  float a = s.x, b = s.y, e = s.z, d = s.w;
+  late = fract(e * 7.31 + b * 3.7);
+  float g1 = fract(a * 73.1) + fract(d * 91.7) + fract(e * 57.3) - 1.5, g2 = fract(b * 61.3) + fract(a * 37.9) + fract(d * 43.1) - 1.5;
+  float k1 = leg(0.0), k2 = leg(1.0), k3 = leg(2.0), k4 = leg(3.0), k5 = leg(4.0), k6 = leg(5.0);
+  float big = pow(d, 7.0), size = 0.62 + 0.5 * d + 1.5 * big, glow = 0.30 + 0.45 * d + 0.9 * big;
+  vec2 at; float z = 1.0, light;
+  vec3 ivory = vec3(1.0, 0.95, 0.86), ice = vec3(0.80, 0.91, 1.0), teal = vec3(0.45, 0.93, 0.87);
+  tint = mix(ivory, ice, smoothstep(0.25, 0.7, fract(e * 13.7)));
+
+  // The moon is built from the hero's stars: some land on its face, the rest keep circling it.
+  bool face = b < 0.5;
+  vec3 ring = orbit(a, 1.24 + 0.78 * pow(e, 1.6) + 0.02 * g1, 0.17, -0.34);
+  if (face) {
+    float up = b * 4.0 - 1.0, w = sqrt(max(0.0, 1.0 - up * up)), th = a * 6.2832 + p * 1.5;
+    ring = vec3(cos(th) * w, up, sin(th) * w) * vec3(moon.z, moon.z, 1.0);
+  }
+  float shell = smoothstep(0.30, 0.55, p) * (1.0 - smoothstep(0.70, 0.98, p));
+  float l1 = face ? glow * mix(1.0, 0.75 * step(0.0, ring.z) * (0.35 + 0.65 * smoothstep(-1.0, 1.0, ring.x / moon.z)), k1) * mix(1.0, shell, k1) : glow * 0.62;
+  if (p < 1.0) {
+    vec2 from = vec2(o.x, o.y - scroll) - moon.xy;
+    at = moon.xy + rot(-2.6 * k1 * (1.0 - k1) - 1.1 * (1.0 - k1) * k1) * mix(from, ring.xy, k1);
+    z = mix(1.0, ring.z, smoothstep(0.6, 1.0, k1));
+    light = l1 * (o.z > 0.5 ? 1.0 : smoothstep(0.02 + 0.2 * late, 0.12 + 0.3 * late, p));
+    size = mix(o.z > 0.5 ? 3.0 : size * 0.8, size * (face ? 0.8 : 0.9), k1);
+  } else if (p < 3.0) {
+    // The comet's dust, thrown back from its head, away from the sun.
+    float run = fract(a + time * (0.014 + 0.02 * d)), fan = g2 * 0.17 * pow(run, 0.8) + 0.23 * run * run;
+    vec2 tail = comet + (along * run * 1.1 + vec2(-along.y, along.x) * fan) * burn.x;
+    float lt = burn.y * glow * pow(1.0 - run, 1.5) * smoothstep(0.0, 0.03, run) * 0.62;
+    if (p < 2.0) {
+      at = bend(moon.xy + ring.xy, tail, k2, 0.22 * (b - 0.2)); light = mix(l1, lt, k2); z = mix(ring.z, 1.0, k2);
+      if (face) light = lt * k2;
+    } else {
+      // What it leaves behind keeps going round: the path there and back.
+      vec3 path = orbit(a, 1.20 + 0.020 * g1 + 0.34 * pow(e, 9.0), 0.24, 0.30);
+      at = bend(tail, moon.xy + path.xy, k3, -0.2 * b); light = mix(lt, glow * 0.4, k3); z = mix(burn.z, path.z, k3);
+    }
+    tint = mix(tint, ivory, 0.5 * k2 * (1.0 - k3));
+  } else {
+    vec3 path = orbit(a, 1.20 + 0.020 * g1 + 0.34 * pow(e, 9.0), 0.24, 0.30);
+    // The corona: streaming off the edge, along the sun's rays.
+    float go = fract(e + time * (0.022 + 0.03 * d)), th = a * 6.2832;
+    th += 0.16 * sin(th * 7.0) + 0.05 * sin(th * 19.0 + 1.0);
+    vec2 ray = vec2(cos(th), sin(th)) * moon.z * (1.01 + 2.3 * go * (0.45 + 0.55 * pow(abs(sin(th * 2.5 + 0.6)), 2.0)));
+    float lr = glow * pow(1.0 - go, 1.7) * smoothstep(0.0, 0.05, go) * (0.55 + 0.5 * jewel);
+    if (p < 4.0) {
+      at = moon.xy + bend(path.xy, ray, k4, 0.25); light = mix(glow * 0.4, lr, k4); z = mix(path.z, 1.0, k4);
+    } else {
+      // The galaxy: a heart, two arms, and in them a cluster for each kind of work.
+      vec2 q; float lg = glow, lit = 0.0; vec3 tone = tint;
+      float G = 505.0 * unit;
+      if (b < 0.17) {
+        float far = 0.115 * sqrt(-log(1.0 - 0.985 * a)); th = e * 6.2832 + time * 0.03;
+        q = core + rot(-0.22) * vec2(cos(th), sin(th) * 0.66) * far * G; lg *= 0.42; size *= mix(1.0, 0.72, k5); tone = mix(ivory, tint, 0.25);
+      } else if (b < 0.33) {
+        int n = int(floor(fract(e * 3.3) * 6.999)); vec3 c = kinds[0];
+        for (int i = 1; i < 7; i++) if (i == n) c = kinds[i];
+        q = c.xy + rot(-0.22) * vec2(g1, g2 * 0.62) * 84.0 * unit; lit = c.z; size *= mix(1.0, 0.85, k5); lg *= 0.62 + 1.05 * lit; tone = mix(tint, teal, 0.55 * lit);
+      } else {
+        float run = fract(a + time * 0.0022), far = 0.07 + 0.97 * pow(run, 1.12);
+        th = 3.1416 * step(0.5, fract(e * 5.1)) + log(far / 0.08) * 2.9 + g1 * (0.34 + 0.30 * step(0.72, d));
+        q = core + rot(-0.22) * vec2(cos(th) * far, sin(th) * far * 0.45 + g2 * 0.018) * G;
+        size *= mix(1.0, 0.8, k5); lg *= 0.85 * smoothstep(0.0, 0.05, run) * mix(0.55, 1.0, smoothstep(0.0, 0.3, run)) * (1.0 - smoothstep(0.72, 1.0, run)); tone = mix(tint, ice, 0.4);
+      }
+      vec2 mid = mix(moon.xy, core, k5), from = moon.xy + ray - moon.xy, to = q - core;
+      at = mid + rot(-2.3 * (1.0 - k5) * k5 * 1.6) * mix(from, to, k5) * (1.0 + 0.9 * sin(3.1416 * k5) * (0.4 + d));
+      light = mix(lr, lg, k5) * (1.0 + 0.8 * sin(3.1416 * k5)); tint = mix(tint, tone, k5);
+      // On to the last slide: it thins out into the night it was made from.
+      at += (at - core) * (0.9 + d) * k6; light *= 1.0 - k6;
+    }
+  }
+  // Behind the moon, and out of the way of the words.
+  float off = length(at - moon.xy);
+  if (z < 0.0) light *= mix(1.0, smoothstep(moon.z * 0.985, moon.z * 1.01, off), burn.w);
+  light *= mix(1.0, mix(0.16, 1.0, smoothstep(view.x * 0.40, view.x * 0.53, at.x)), words);
+  light *= 0.86 + 0.14 * sin(time * (0.8 + 2.0 * d) + a * 40.0);
+  l = light; r = size * dpr;
+  gl_PointSize = light < 0.004 ? 0.0 : r * 5.0 + 1.0;
+  gl_Position = vec4(at.x / view.x * 2.0 - 1.0, 1.0 - at.y / view.y * 2.0, 0.0, 1.0);
+}`;
+/** A star as a lens sees it: a small bright core in a soft fall of light. */
 export const STAR = `
 precision mediump float;
-varying float l; varying float r;
-void main(){ float d = length(gl_PointCoord - 0.5) * (r * 2.0 + 2.0); float k = l * (1.0 - smoothstep(r - 0.6, r + 0.7, d)); gl_FragColor = vec4(vec3(0.93, 0.96, 1.0) * k, k); }`;
+varying float l; varying float r; varying vec3 tint;
+void main(){
+  float d = length(gl_PointCoord - 0.5) * (r * 5.0 + 1.0) / r;
+  float k = l * (exp(-d * d * 1.9) + 0.13 * exp(-d * 1.7) * smoothstep(2.5, 1.2, d));
+  gl_FragColor = vec4(mix(tint, vec3(1.0), 0.45 * exp(-d * d * 3.0)) * k, 0.0);
+}`;
+
+/** The galaxy's own light, under its stars: the warm heart and the glow along its arms. */
+export const GLOW = `
+precision highp float;
+varying vec2 v;
+uniform float alpha, flash;
+${NOISE}
+void main(){
+  float c = cos(0.22), q = sin(0.22);
+  vec2 u = vec2(v.x, -v.y); u = vec2(c * u.x - q * u.y, q * u.x + c * u.y);
+  float heart = exp(-length(u * vec2(1.0, 1.65)) * 15.0) * 0.85 + exp(-length(u * vec2(1.0, 1.9)) * 6.0) * 0.20;
+  u.y /= 0.45; float far = length(u), th = atan(u.y, u.x);
+  float arm = 0.5 + 0.5 * cos(2.0 * (th - log(max(far, 0.02) / 0.08) * 2.9));
+  float lane = fbm(u * 5.0 + 3.0);
+  float arms = pow(arm, 1.6) * exp(-far * 2.7) * smoothstep(0.95, 0.5, far) * smoothstep(0.30, 0.62, lane) * 0.24;
+  float burst = flash * (exp(-length(v) * 8.0) * 1.3 + exp(-abs(v.y) * 60.0) * exp(-abs(v.x) * 2.4) * 0.6) * smoothstep(1.0, 0.6, length(v));
+  vec3 col = vec3(1.0, 0.90, 0.76) * heart + vec3(0.58, 0.78, 0.92) * arms + vec3(1.0, 0.97, 0.92) * burst / max(alpha, 0.001);
+  gl_FragColor = vec4(min(col * alpha, 1.0), 0.0);
+}`;

@@ -8,12 +8,12 @@ import { ClosingBand } from "@/components/closing-band";
 import { SiteFooter } from "@/components/site-header";
 import { ConstellationMap } from "@/components/constellation-map";
 import { InView } from "@/components/in-view";
-import { Container, Cta, Kicker, MoreLink, SectionHead } from "@/components/page";
+import { Container, Cta, Kicker, MoreLink } from "@/components/page";
 import { PageDeck, type DeckSlide } from "@/components/page-deck";
 import { PloughArt } from "@/components/plough-art";
 import { MoonStory } from "@/components/moon-story";
 import { SITE } from "@/content/agent-guide";
-import { WORK_SKY } from "@/content/constellations";
+import { HOME_SKY, HOME_VIEW } from "@/content/constellations";
 import { PROCESSING_FEE, WORKER_SHARE } from "@/content/fees";
 import { moneyParts } from "@/lib/format";
 import { concordiumFirst, payoutWays, postingAnswer } from "@/server/audience";
@@ -106,7 +106,7 @@ export default function Home() {
 
       {/* The page turns like a deck of slides, one section to a screen (components/page-deck.tsx). */}
       <PageDeck slides={SLIDES} />
-      {/* The moon beside the next four slides: what happens to it is what each one says. */}
+      {/* The one drawing behind the story: what it becomes is what each slide says. */}
       <MoonStory />
 
       {/* Hero: the one promise, and a way in for whoever needs something checked and whoever wants to earn. */}
@@ -150,7 +150,7 @@ export default function Home() {
         </Container>
       </section>
 
-      {/* The story, told by one moon: new, waxing, full, and in eclipse. */}
+      {/* The story, told by one cloud of stars: a dark moon, a comet, the moon lit, an eclipse. */}
       <SkySlide
         id="problem"
         kicker="The problem"
@@ -215,21 +215,22 @@ export default function Home() {
         </dl>
       </SkySlide>
 
-      {/* The work, as a night sky: each figure a kind of task, each bright star an example with its
+      {/* The work, as a galaxy: each cluster a kind of task, each bright star an example with its
           typical pay to the person who does it (components/constellation-map.tsx). */}
       <section data-deck="work" className="scroll-mt-20">
         <Container>
           <ConstellationMap
-            sky={WORK_SKY}
+            sky={HOME_SKY}
+            galaxy={HOME_VIEW}
             label="Kinds of paid work, with examples"
             links={{ Remote: { href: "/tasks?kind=remote", label: "See remote tasks" }, "In person": { href: "/tasks?kind=in_person", label: "See tasks in person" } }}
             heading={
-              <SectionHead
-                kicker="The work"
-                title="What people get paid to check."
-                description="Each figure is a kind of work, each star an example: from a screen anywhere, or in person nearby. The amounts are typical pay to the person who does it."
-                action={<MoreLink href="/opportunities">Find work</MoreLink>}
-              />
+              <div className="flex flex-col items-start gap-4">
+                <Kicker>The work</Kicker>
+                <h2 className="text-[2.1rem] leading-[1.05] font-light tracking-[-0.035em] text-balance sm:text-5xl">What people get paid to check.</h2>
+                <p data-spare className="leading-relaxed text-foreground/80">Each cluster is a kind of work, and each star a task. Point at one to see it and what it pays.</p>
+                <MoreLink href="/opportunities">Find work</MoreLink>
+              </div>
             }
           />
         </Container>

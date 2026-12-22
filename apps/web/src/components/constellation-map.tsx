@@ -57,6 +57,8 @@ const RING = 19;
 const BEND = GAP_X + IN;
 /** How long the figures take to draw in once seen (globals.css: .cmap-fig), and so how long a
  *  card waits before it may show. */
+/** The galaxy takes shape first; its figures come up in it. */
+const GALAXY_IN_MS = 1300;
 const FIGURES_IN_MS = (n: number) => 900 + (n - 1) * 140;
 
 const KIND_ICON = { Remote: Monitor, "In person": MapPin } satisfies Record<TaskKindLabel, typeof Monitor>;
@@ -69,6 +71,7 @@ export function ConstellationMap({
   label,
   links,
   heading,
+  galaxy,
   className,
 }: {
   sky: Constellation[];
@@ -80,8 +83,12 @@ export function ConstellationMap({
   links: Record<TaskKindLabel, MapLink>;
   /** The section's heading row, laid out above the sky. */
   heading?: React.ReactNode;
+  /** On the home page the sky behind it is a galaxy (components/moon-story.tsx), drawn to this map's
+   *  own units: the words stand over its corner, and only the open figure is joined up. */
+  galaxy?: [number, number];
   className?: string;
 }) {
+  const [viewW, viewH] = galaxy ?? [VIEW_W, VIEW_H];
   // The samples' amounts are prices; a worker sees their share of each (quoteFees, the desk's split).
   const sky = useMemo(
     () => (payTo === "worker" ? skyIn.map((c) => ({ ...c, tasks: c.tasks.map((t) => ({ ...t, pay: quoteFees(t.pay).budget })) })) : skyIn),
@@ -191,9 +198,9 @@ export function ConstellationMap({
   useEffect(() => {
     if (!seen || ready) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const t = window.setTimeout(() => setReady(true), still ? 0 : FIGURES_IN_MS(sky.length));
+    const t = window.setTimeout(() => setReady(true), still ? 0 : FIGURES_IN_MS(sky.length) + (galaxy ? GALAXY_IN_MS : 0));
     return () => window.clearTimeout(t);
-  }, [seen, ready, sky.length]);
+  }, [seen, ready, sky.length, galaxy]);
 
   // Swiping the phone row picks the card nearest its middle, once per frame.
   useEffect(() => {
@@ -251,12 +258,12 @@ export function ConstellationMap({
   const stop = stops[active];
   const fig = sky[stop.constellation];
   const [sx, sy] = fig.points[stop.index];
-  const px = sx / VIEW_W;
-  const py = sy / VIEW_H;
+  const px = sx / viewW;
+  const py = sy / viewH;
   // The card opens on the side of the star with room: right of it in the west, left in the east;
   // below it in the upper sky, above it in the lower.
   const east = px > 0.58;
-  const low = py > 0.55;
+  const low = py > (galaxy ? 0.72 : 0.55) || (Boolean(galaxy) && east && py > 0.5);
 
   return (
     <section
@@ -264,6 +271,8 @@ export function ConstellationMap({
       aria-roledescription="carousel"
       aria-label={label}
       data-running={running || undefined}
+      data-galaxy={galaxy ? "" : undefined}
+      data-fig={stop.constellation}
       data-seen={seen || undefined}
       data-ready={ready || undefined}
       data-live={onScreen || undefined}
@@ -274,15 +283,25 @@ export function ConstellationMap({
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
       }}
     >
-      {heading}
+      {galaxy ? (
+        <div className="cmap-words">
+          {heading}
+          {/* Wide screens: the open star's task, always in the same place, so nothing covers the sky. */}
+          <div key={active} className="cmap-dock mt-7 max-lg:hidden" onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(true)} onPointerLeave={(e) => e.pointerType === "mouse" && setHovered(false)}>
+            <SampleCard id={cardId} stop={stop} sky={sky} links={links} note={note} full className="min-h-[15.5rem]" />
+          </div>
+        </div>
+      ) : (
+        heading
+      )}
 
       {/* The sky. On wide screens it takes the rest of the screen, at its own proportions; on phones it
           runs past the edges, a picture above the cards. */}
       <div className="cmap-stage -mx-5 overflow-x-clip sm:-mx-8 lg:mx-0 lg:min-h-0 lg:flex-1 lg:overflow-visible">
-        <div className="cmap-sky relative mx-auto aspect-[1200/520] w-full max-lg:-mx-[20%] max-lg:w-[140%]">
-          {/* Where the home page's flying stars land, one to each star (components/moon-story.tsx). */}
-          {sky.flatMap((c) => c.points.map(([x, y], i) => <span key={`${c.id}${i}`} hidden data-map-star={`${x},${y}`} />))}
-          <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="absolute inset-0 block size-full overflow-visible" aria-hidden focusable="false">
+        <div className="cmap-sky relative mx-auto w-full max-lg:-mx-[20%] max-lg:w-[140%]" style={{ aspectRatio: `${viewW} / ${viewH}`, "--sky-ratio": viewW / viewH } as React.CSSProperties}>
+          {/* Where the galaxy's clusters gather, one to each figure (components/moon-story.tsx). */}
+          {galaxy && sky.flatMap((c, ci) => c.points.map(([x, y], i) => <span key={`${c.id}${i}`} hidden data-fig={ci} data-map-star={`${x},${y}`} />))}
+          <svg viewBox={`0 0 ${viewW} ${viewH}`} className="absolute inset-0 block size-full overflow-visible" aria-hidden focusable="false">
             <defs>
               <radialGradient id="cmap-glow">
                 <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.5" />
@@ -297,7 +316,7 @@ export function ConstellationMap({
             </defs>
 
             <g className="text-foreground">
-              {DUST.map((d, i) => (
+              {!galaxy && DUST.map((d, i) => (
                 <circle
                   key={i}
                   cx={d.x}
@@ -381,7 +400,7 @@ export function ConstellationMap({
                   onClick={() => setActive(i)}
                   onKeyDown={(e) => onStarKey(e, i)}
                   className="cmap-hit absolute size-9 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full outline-none"
-                  style={{ left: `${px100(x / VIEW_W)}%`, top: `${px100(y / VIEW_H)}%` }}
+                  style={{ left: `${px100(x / viewW)}%`, top: `${px100(y / viewH)}%` }}
                 />
               );
             })}
@@ -389,30 +408,43 @@ export function ConstellationMap({
 
           {/* Wide screens: the open star's card, beside it. A new box for each star, so a card
               appearing elsewhere never counts as content moving (CLS). */}
-          <div
-            key={active}
-            className="cmap-pop absolute z-10 w-[21rem] max-lg:hidden"
-            data-east={east || undefined}
-            data-low={low || undefined}
-            style={
-              {
-                "--lead-x": `${GAP_X}px`,
-                "--lead-y": `${GAP_Y}px`,
-                ...(east ? { right: `calc(${px100(1 - px)}% + ${GAP_X}px)` } : { left: `calc(${px100(px)}% + ${GAP_X}px)` }),
-                ...(low ? { bottom: `calc(${px100(1 - py)}% + ${GAP_Y}px)` } : { top: `calc(${px100(py)}% + ${GAP_Y}px)` }),
-              } as unknown as React.CSSProperties
-            }
-            onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(true)}
-            onPointerLeave={(e) => e.pointerType === "mouse" && setHovered(false)}
-          >
-            {/* The leader: from the marker's dashed ring on a slant, then straight into the card,
-                ending in a dot. */}
-            <svg aria-hidden className="cmap-lead" width={BEND} height={GAP_Y} viewBox={`0 0 ${BEND} ${GAP_Y}`}>
-              <path d={`M${RING * Math.SQRT1_2} ${RING * Math.SQRT1_2}L${BEND} ${BEND}L${BEND} ${GAP_Y}`} pathLength={1} className="lead-line" />
-              <circle cx={BEND} cy={GAP_Y} r={2.5} className="lead-dot" />
-            </svg>
-            <SampleCard id={cardId} stop={stop} sky={sky} links={links} note={note} />
-          </div>
+          {galaxy ? (
+            <p
+              key={active}
+              aria-hidden
+              className="cmap-tip absolute z-10 flex max-lg:hidden"
+              data-east={px > 0.8 || undefined}
+              style={{ top: `${px100(py)}%`, ...(px > 0.8 ? { right: `calc(${px100(1 - px)}% + 1.75rem)` } : { left: `calc(${px100(px)}% + 1.75rem)` }) }}
+            >
+              {stop.task.title}
+              <span className="text-primary tabular-nums">{moneyParts(stop.task.pay).main}</span>
+            </p>
+          ) : (
+            <div
+              key={active}
+              className="cmap-pop absolute z-10 w-[21rem] max-lg:hidden"
+              data-east={east || undefined}
+              data-low={low || undefined}
+              style={
+                {
+                  "--lead-x": `${GAP_X}px`,
+                  "--lead-y": `${GAP_Y}px`,
+                  ...(east ? { right: `calc(${px100(1 - px)}% + ${GAP_X}px)` } : { left: `calc(${px100(px)}% + ${GAP_X}px)` }),
+                  ...(low ? { bottom: `calc(${px100(1 - py)}% + ${GAP_Y}px)` } : { top: `calc(${px100(py)}% + ${GAP_Y}px)` }),
+                } as unknown as React.CSSProperties
+              }
+              onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(true)}
+              onPointerLeave={(e) => e.pointerType === "mouse" && setHovered(false)}
+            >
+              {/* The leader: from the marker's dashed ring on a slant, then straight into the card,
+                  ending in a dot. */}
+              <svg aria-hidden className="cmap-lead" width={BEND} height={GAP_Y} viewBox={`0 0 ${BEND} ${GAP_Y}`}>
+                <path d={`M${RING * Math.SQRT1_2} ${RING * Math.SQRT1_2}L${BEND} ${BEND}L${BEND} ${GAP_Y}`} pathLength={1} className="lead-line" />
+                <circle cx={BEND} cy={GAP_Y} r={2.5} className="lead-dot" />
+              </svg>
+              <SampleCard id={cardId} stop={stop} sky={sky} links={links} note={note} />
+            </div>
+          )}
         </div>
       </div>
 
@@ -442,8 +474,8 @@ export function ConstellationMap({
       </div>
 
       {/* Where the tour is, and its controls. */}
-      <div className="flex items-center justify-center gap-4 sm:gap-6">
-        <p className="flex items-baseline gap-3 font-mono text-sm tabular-nums text-muted-foreground" aria-hidden>
+      <div className="cmap-tour flex items-center justify-center gap-4 sm:gap-6">
+        <p className="flex items-baseline gap-3 whitespace-nowrap font-mono text-sm tabular-nums text-muted-foreground" aria-hidden>
           <span>
             <span className="text-foreground">{String(stop.constellation + 1).padStart(2, "0")}</span> / {String(sky.length).padStart(2, "0")}
           </span>
@@ -489,6 +521,7 @@ function SampleCard({
   active,
   slide,
   note,
+  full,
   className,
 }: {
   ref?: React.Ref<HTMLElement>;
@@ -501,6 +534,8 @@ function SampleCard({
   slide?: string;
   /** What the amount is: "to you" or "price". */
   note: string;
+  /** All of it shown, with nothing to open. */
+  full?: boolean;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -537,7 +572,7 @@ function SampleCard({
           <span className="font-mono text-[11px] text-muted-foreground">{pay.aside ? `${pay.aside} ${note}, est.` : `${note}, est.`}</span>
         </p>
       </div>
-      <div id={detailsId} className="cmap-more" hidden={!open}>
+      <div id={detailsId} className="cmap-more" hidden={!open && !full}>
         <div className="flex flex-col gap-3 pt-4">
           <p className="text-sm leading-relaxed text-foreground/85">{stop.task.brief}</p>
           {stop.task.stake && (
@@ -556,7 +591,7 @@ function SampleCard({
           </Link>
         </div>
       </div>
-      <button
+      {!full && <button
         type="button"
         aria-expanded={open}
         aria-controls={detailsId}
@@ -566,7 +601,7 @@ function SampleCard({
       >
         {open ? "Less" : "Details"}
         <ChevronDown className="cmap-chev size-3.5" aria-hidden />
-      </button>
+      </button>}
     </article>
   );
 }
