@@ -651,8 +651,15 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
   const scrolled = () => Math.min(1, Math.max(0, window.scrollY / docRoom));
   // How much of the page's last screen (the finale, app/page.tsx) is in view, 0 to 1.
   const finale = () => Math.min(1, Math.max(0, 1 - (finaleTop - window.scrollY) / viewH));
-  // How far the camera has come down from the hero's sky to the finale's land, 0 to 1.
-  const descent = () => Math.min(1, Math.max(0, window.scrollY / finaleStop));
+  // How far the camera has come down from the hero's sky to the finale's land, 0 to 1. Between them
+  // it keeps to the clear sky, sinking only a little, so no mountain or tree ever comes up behind
+  // the words; the land arrives once, with the turn to the finale.
+  const descent = () => {
+    const y = window.scrollY;
+    const turn = Math.max(1, finaleStop - viewH);
+    if (y <= turn) return 0.03 * Math.max(0, y / turn);
+    return 0.03 + 0.97 * Math.min(1, (y - turn) / Math.max(1, finaleStop - turn));
+  };
 
   // What the scroll moves, written straight onto those elements (not as a custom property on the
   // night root, which would restyle its whole SVG subtree every frame): the land's depths, the
@@ -664,7 +671,7 @@ function runSky(canvas: HTMLCanvasElement, live: boolean) {
   const shade = (p: number, end: number) => {
     // Past the hero the words get an even shade; it clears as the finale comes up, whose own
     // gradient (globals.css, .finale-shade) shades only where its words are.
-    const read = 0.72 * smooth(0.015, 0.09, p) * (1 - 0.94 * smooth(0.2, 0.95, end));
+    const read = 0.5 * smooth(0.015, 0.09, p) * (1 - 0.94 * smooth(0.2, 0.95, end));
     if (Math.abs(read - shaded) < 0.004) return;
     shaded = read;
     if (readShade) readShade.style.opacity = read.toFixed(3);
