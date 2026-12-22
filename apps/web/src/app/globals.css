@@ -656,7 +656,7 @@ body > main {
   opacity: 0.55;
   transition: opacity 600ms var(--ease-north);
 }
-/* The numbers come in once the model has settled. */
+/* The numbers come in once the opening has settled, not while the stars are in flight. */
 .plough-stage:not([data-settled]) .plough-num {
   opacity: 0;
 }
@@ -702,121 +702,74 @@ body > main {
   }
 }
 
-/* The hero's picture comes in with a short rise until its script marks it ready (plough-art.tsx);
-   it shows anyway if that never comes. Also used by the curtain's hand-over (below). */
+/* ------------------------------------------------------------------ the opening
+   Every load of the home page at its top (components/intro.ts, plough-art.tsx, night-wheel.ts): the
+   night turns on a canvas over the backdrop's own sky, whose stars wait for it to come to rest on
+   them (data-sky-home); the header and the hero's words wait for the sky to gather into the hero
+   (data-intro-reveal). A skip, reduced motion or a page opened part-way down cancels all of it.
+   data-hold is on the stage only while an opening is to play or playing: the server renders it, and
+   the opening's effect takes it off when there is none and when the page is left, so the header on
+   other pages (where Next keeps this page mounted, hidden) never waits. If the script never runs,
+   everything comes in by itself after 7s. */
 @keyframes intro-in {
   from { opacity: 0; translate: 0 18px; }
+}
+/* The header comes from the top of the screen, so it drops down into place rather than rising.
+   Two names each, so the reveal restarts the animation the fallback started. */
+@keyframes rise-in-held {
+  from { opacity: 0; translate: 0 10px; }
 }
 @keyframes header-drop {
   from { opacity: 0; translate: 0 -14px; }
 }
-@media (prefers-reduced-motion: no-preference) and (min-width: 64rem) {
+@keyframes header-drop-in {
+  from { opacity: 0; translate: 0 -14px; }
+}
+@keyframes sky-held {
+  from { opacity: 0; }
+}
+@keyframes sky-home {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:has(.intro-stage[data-hold]) [data-site-header] {
+    animation: header-drop 900ms var(--ease-north) 7s both;
+  }
+  body:has(.intro-stage[data-hold]) [data-hero] .rise-in {
+    animation-name: rise-in-held;
+    animation-delay: calc(7s + min(var(--i, 0), 8) * 110ms);
+  }
   .intro-stage:not([data-ready]) {
-    animation: rise-in 600ms var(--ease-north) both;
+    animation: rise-in 600ms var(--ease-north) 7s both;
+  }
+  body:has(.intro-stage[data-hold]) .night-hero .sky-stars {
+    animation: sky-held 900ms linear 7s both;
+  }
+  html[data-sky-home] body:has(.intro-stage[data-hold]) .night-hero .sky-stars {
+    animation: sky-home 900ms linear both;
+  }
+  html[data-intro-reveal] body:has(.intro-stage[data-hold]) [data-site-header] {
+    animation: header-drop-in 900ms var(--ease-north) 250ms both;
+  }
+  /* The words settle in slowly, each a beat after the last, on a long soft ease-out. */
+  html[data-intro-reveal] body:has(.intro-stage[data-hold]) [data-hero] .rise-in {
+    animation: intro-in 1200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(min(var(--i, 0), 8) * 110ms);
   }
 }
-
-/* ------------------------------------------------------------------ the curtain
-   The home page's opening (components/boot-curtain.tsx), the first full load of a tab only.
-   Hidden unless the head script chose to play it (html[data-boot]), so with no script, reduced
-   motion or a later visit there is nothing to see. Star dust turns about the mark while light runs
-   along its needles, pours into it, bursts out along a horizon line and flies out over the page
-   (the dust is drawn on the canvas: boot-script.ts, BOOT_DUST_SCRIPT). Transform and opacity only.
-   Timeline (ms): needles 150-1110, name 450-1150, mark and name out 1420-1720, the night's ink
-   thins 1500-2150 so the page shows through the flying dust, the last of it gone 2350-2650. The
-   header and the hero's words come in from 1650. */
-.boot-curtain {
-  display: none;
+/* The phones' caption belongs to the settled picture. */
+.plough-caption {
+  transition: opacity 600ms var(--ease-north);
 }
-html[data-boot="play"] .boot-curtain,
-html[data-boot="skip"] .boot-curtain {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  pointer-events: none;
-  animation: boot-lift 300ms ease-out 2350ms both;
-}
-html[data-boot="skip"] .boot-curtain {
-  animation: boot-lift 240ms ease-out both;
-}
-@keyframes boot-lift {
-  to { opacity: 0; visibility: hidden; }
-}
-.boot-veil {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(120% 70% at 50% 108%, oklch(0.26 0.05 190 / 0.9), transparent 60%),
-    linear-gradient(to bottom, oklch(0.11 0.02 220), oklch(0.155 0.016 215));
-  animation: boot-veil 650ms cubic-bezier(0.5, 0, 0.75, 0) 1500ms both;
-}
-@keyframes boot-veil {
-  to { opacity: 0; }
-}
-.boot-dust {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-@keyframes boot-fade {
-  to { opacity: 1; }
-}
-.boot-figure {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.5rem;
-  translate: 0 4vh;
-  animation: boot-out 300ms ease-in 1420ms both;
-}
-@keyframes boot-out {
-  to { opacity: 0; }
-}
-.boot-mark {
-  width: clamp(80px, 10vw, 132px);
-  height: auto;
-  overflow: visible;
-}
-.boot-lit,
-.boot-flash {
+html[data-booting] .plough-caption {
   opacity: 0;
 }
-.boot-lit {
-  animation: boot-fade 520ms var(--ease-north) calc(150ms + var(--n) * 85ms) both;
+/* The turning night, going out over the sky it came to rest on. */
+.sky-wheel {
+  transition: opacity 900ms linear;
 }
-.boot-flash {
-  animation: boot-flash 700ms ease-out calc(150ms + var(--n) * 85ms) both;
-}
-@keyframes boot-flash {
-  25% { opacity: 0.85; }
-  to { opacity: 0; }
-}
-.boot-name {
-  font-size: clamp(1.1rem, 1.7vw, 1.4rem);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--foreground);
-  animation: boot-name 700ms var(--ease-north) 450ms both;
-}
-@keyframes boot-name {
-  from { opacity: 0; letter-spacing: 0.45em; }
-}
-/* While it plays, the header and the hero's words wait, and come in as the curtain lifts. The same
-   rules hold once it has "played" (boot-script.ts), so the entrance runs on instead of restarting;
-   a skip ("skip", then "done") drops them and the words take their ordinary short entrance. */
-@media (prefers-reduced-motion: no-preference) {
-  html:is([data-boot="play"], [data-boot="played"]) [data-site-header] {
-    animation: header-drop 800ms var(--ease-north) 1650ms both;
-  }
-  html:is([data-boot="play"], [data-boot="played"]) [data-hero] .rise-in {
-    animation: intro-in 1100ms var(--ease-north) both;
-    animation-delay: calc(1650ms + min(var(--i, 0), 8) * 100ms);
-  }
+html[data-sky-home] .sky-wheel {
+  opacity: 0;
 }
 
 /* The stars the hero gathers up leave the sky behind it; the faintest dust stays. */
@@ -1119,7 +1072,7 @@ html[data-stars-taken] .sky-stars path:not([data-o="0.14"]) {
 .deck-rail {
   transition: opacity 600ms var(--ease-north);
 }
-html[data-boot="play"] .deck-rail {
+html[data-booting] .deck-rail {
   opacity: 0;
   pointer-events: none;
 }

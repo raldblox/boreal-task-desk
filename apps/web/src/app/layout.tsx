@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono, Manrope, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-import { BOOT_SCRIPT } from "@/components/boot-script";
 import { NightBackdrop } from "@/components/night-backdrop";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { NETWORK, SITE } from "@/content/agent-guide";
@@ -49,8 +48,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`dark ${manrope.variable} ${jetbrainsMono.variable} ${concordiumInter.variable} ${concordiumJakarta.variable} h-full antialiased`}
     >
       <body className="relative isolate min-h-full flex flex-col">
-        {/* Decides before first paint whether the home page's opening plays (boot-curtain.tsx). */}
-        <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
         {/* The still night at the top of every page; the home hero draws its live one over it. */}
         <NightBackdrop className="bb-root top-0" />
         <SiteHeader />

@@ -41,7 +41,7 @@ const BRIGHT: CatalogStar[] = [
 ];
 
 /** The observer's latitude and the sidereal time (hours) at sky time 0. */
-const LAT = (65 * Math.PI) / 180;
+export const LAT = (65 * Math.PI) / 180;
 const LST0 = 22.4;
 
 const RAD = Math.PI / 180;
